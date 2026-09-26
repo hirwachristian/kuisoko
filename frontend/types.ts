@@ -31,6 +31,11 @@ export interface Product {
   featured?: boolean;
   /** Admin opt-in for "buy together" group orders on this product - see GroupOrderPage. */
   groupBuyEnabled?: boolean;
+  /** When true (default) and this product has no color/size or per-image-stock variants, its
+   * photos are treated as angles/features of one item - Add to Cart/Buy Now always attach
+   * images[0] regardless of which photo was on screen. Irrelevant once either variant system is
+   * in use - those already have their own well-defined selection. */
+  isSingleProduct?: boolean;
   reviewsList?: Review[]; // Added reviews list
   variants: ProductVariant[]; // Added variants for size/color
   /** Count of (non-hidden) reviews at each star level, for the rating-breakdown hover popover. */

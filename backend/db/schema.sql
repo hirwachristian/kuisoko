@@ -158,6 +158,7 @@ CREATE TABLE products (
   color_images   JSONB NOT NULL DEFAULT '{}'::jsonb,                -- maps a variant color to one of `images`, so picking that color can jump the gallery to its photo
   image_details  JSONB NOT NULL DEFAULT '{}'::jsonb,                -- maps an image URL to an optional { name?, description? } override; unset images fall back to the product's own name/description
   group_buy_enabled BOOLEAN NOT NULL DEFAULT false,                 -- admin opt-in for "buy together" group orders on this product
+  is_single_product BOOLEAN NOT NULL DEFAULT true,                  -- when true (default) and this product has no color/size or per-image-stock variants, its photos are treated as angles/features of one item - Add to Cart/Buy Now always attach images[0] regardless of which photo was on screen. Admin can uncheck this for a plain product where the currently-viewed photo should still be attached instead.
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );

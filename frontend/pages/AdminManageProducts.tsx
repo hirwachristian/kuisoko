@@ -90,6 +90,9 @@ const AdminManageProducts: React.FC = () => {
   const [newProductDiscount, setNewProductDiscount] = useState<string>('0');
   const [newProductFeatured, setNewProductFeatured] = useState(false);
   const [newProductGroupBuyEnabled, setNewProductGroupBuyEnabled] = useState(false);
+  // Checked by default: a fresh product's photos are assumed to be angles of one item until the
+  // admin sets up real color/size or per-image-stock variants below.
+  const [newProductIsSingleProduct, setNewProductIsSingleProduct] = useState(true);
   const [newProductVariants, setNewProductVariants] = useState<ProductVariant[]>([]);
   // Subset of newProductImagePreviews chosen as the card/listing thumbnail(s) - independent of
   // variants, so it works even for a product with no color/size/image-stock variants at all.
@@ -113,6 +116,7 @@ const AdminManageProducts: React.FC = () => {
   const [editingProductDiscount, setEditingProductDiscount] = useState<string>('0');
   const [editingProductFeatured, setEditingProductFeatured] = useState(false);
   const [editingProductGroupBuyEnabled, setEditingProductGroupBuyEnabled] = useState(false);
+  const [editingProductIsSingleProduct, setEditingProductIsSingleProduct] = useState(true);
   const [editingProductVariants, setEditingProductVariants] = useState<ProductVariant[]>([]);
   const [editingProductThumbnailImages, setEditingProductThumbnailImages] = useState<string[]>([]);
   const [editingProductColorImages, setEditingProductColorImages] = useState<Record<string, string>>({});
@@ -276,6 +280,7 @@ const AdminManageProducts: React.FC = () => {
     setNewProductDiscount('0');
     setNewProductFeatured(false);
     setNewProductGroupBuyEnabled(false);
+    setNewProductIsSingleProduct(true);
     setNewProductVariants([]);
     setNewProductImageDetails({});
     setAddFormErrors({});
@@ -326,6 +331,7 @@ const AdminManageProducts: React.FC = () => {
       stock: parseInt(newProductStock),
       featured: newProductFeatured,
       groupBuyEnabled: newProductGroupBuyEnabled,
+      isSingleProduct: newProductIsSingleProduct,
       variants: newProductVariants,
       colorImages: newProductColorImages,
       imageDetails: newProductImageDetails,
@@ -355,6 +361,7 @@ const AdminManageProducts: React.FC = () => {
     setEditingProductStock(product.stock.toString());
     setEditingProductFeatured(!!product.featured); // Ensure boolean
     setEditingProductGroupBuyEnabled(!!product.groupBuyEnabled);
+    setEditingProductIsSingleProduct(product.isSingleProduct ?? true);
     setEditingProductVariants(product.variants || []);
     setEditingProductColorImages(product.colorImages || {});
     setEditingProductImageDetails(product.imageDetails || {});
@@ -412,6 +419,7 @@ const AdminManageProducts: React.FC = () => {
       stock: parseInt(editingProductStock),
       featured: editingProductFeatured,
       groupBuyEnabled: editingProductGroupBuyEnabled,
+      isSingleProduct: editingProductIsSingleProduct,
       variants: editingProductVariants,
       colorImages: editingProductColorImages,
       imageDetails: editingProductImageDetails,
@@ -837,6 +845,22 @@ const AdminManageProducts: React.FC = () => {
               </div>
 
               <div className="col-span-full">
+                <div className="flex items-center gap-3">
+                  <input
+                    id="productIsSingleProduct"
+                    type="checkbox"
+                    checked={newProductIsSingleProduct}
+                    onChange={(e) => setNewProductIsSingleProduct(e.target.checked)}
+                    className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                  />
+                  <label htmlFor="productIsSingleProduct" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Single product (multiple angles)</label>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-8">
+                  Checked (default): these photos are all views of one item - Add to Cart/Buy Now always use the first photo, no matter which one the shopper is looking at. Uncheck only if this product has no colors/sizes or per-image stock below, but you still want whichever photo is on screen to be the one added to the cart.
+                </p>
+              </div>
+
+              <div className="col-span-full">
                 <AdminVariantManager
                   variants={newProductVariants}
                   onChange={setNewProductVariants}
@@ -1101,6 +1125,22 @@ const AdminManageProducts: React.FC = () => {
                   className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
                 />
                 <label htmlFor="editProductGroupBuyEnabled" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Allow Group Buying ("Buy Together")</label>
+              </div>
+
+              <div className="col-span-full">
+                <div className="flex items-center gap-3">
+                  <input
+                    id="editProductIsSingleProduct"
+                    type="checkbox"
+                    checked={editingProductIsSingleProduct}
+                    onChange={(e) => setEditingProductIsSingleProduct(e.target.checked)}
+                    className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                  />
+                  <label htmlFor="editProductIsSingleProduct" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Single product (multiple angles)</label>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-8">
+                  Checked (default): these photos are all views of one item - Add to Cart/Buy Now always use the first photo, no matter which one the shopper is looking at. Uncheck only if this product has no colors/sizes or per-image stock below, but you still want whichever photo is on screen to be the one added to the cart.
+                </p>
               </div>
 
               <div className="col-span-full">

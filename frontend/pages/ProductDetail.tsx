@@ -162,6 +162,11 @@ const ProductDetail: React.FC = () => {
   const imageStockVariant = hasImageStockVariants
     ? (product.variants || []).find((v) => v.imageUrl === currentImage)
     : undefined;
+  // For a plain product (neither variant system), whichever photo is used in the cart/order line
+  // depends on the admin's own "Single product (multiple angles)" checkbox: checked (the default)
+  // means the photos are just views of one item, so the first/main image is always used; unchecked
+  // restores the older behavior of attaching whichever photo happened to be on screen.
+  const plainProductCartImage = (product.isSingleProduct ?? true) ? product.images[0] : currentImage;
 
   // A variant (color/size OR per-image) left at price 0 means "no override - use the common/base
   // price", not "free", so every variant's *effective* price folds that in before computing
@@ -248,7 +253,7 @@ const ProductDetail: React.FC = () => {
       ...product,
       price: imageStockVariant.price || product.price,
       selectedImage: currentImage,
-    } : { ...product, selectedImage: product.images[0] };
+    } : { ...product, selectedImage: plainProductCartImage };
     navigate('/cart?step=2', { state: { directBuyProduct: itemToBuy, quantity: qty } });
   };
 
@@ -295,7 +300,7 @@ const ProductDetail: React.FC = () => {
       ...product,
       price: imageStockVariant.price || product.price,
       selectedImage: currentImage,
-    } : { ...product, selectedImage: product.images[0] };
+    } : { ...product, selectedImage: plainProductCartImage };
     flyToCart(itemToAdd.images[0], e.currentTarget);
     addToCart(itemToAdd, qty);
   };
