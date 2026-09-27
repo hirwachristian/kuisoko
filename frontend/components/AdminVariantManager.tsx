@@ -23,15 +23,31 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
 
+  // Generates whichever combination the admin actually filled in: both colors and sizes (the
+  // full color x size cross product, as before), colors only (one variant per color, no size
+  // dimension), or sizes only (one variant per size, no color dimension - falls into the "Sizes
+  // without a color" bucket below, same as a manually-added size-only row). Previously this only
+  // ever produced anything when BOTH were filled in - selecting colors with no sizes (or vice
+  // versa) silently generated nothing, since the inner forEach over an empty list never runs.
   const generateVariants = () => {
     const sizes = bulkSizes.split(',').map(s => s.trim()).filter(s => s !== '');
     const newVariants: ProductVariant[] = [];
 
-    selectedBulkColors.forEach(color => {
-      sizes.forEach(size => {
-        newVariants.push({ id: newId(), sku: `${color}-${size}-${Date.now()}`, color, size, price: 0, stock: 0 });
+    if (selectedBulkColors.length > 0 && sizes.length > 0) {
+      selectedBulkColors.forEach(color => {
+        sizes.forEach(size => {
+          newVariants.push({ id: newId(), sku: `${color}-${size}-${Date.now()}`, color, size, price: 0, stock: 0 });
+        });
       });
-    });
+    } else if (selectedBulkColors.length > 0) {
+      selectedBulkColors.forEach(color => {
+        newVariants.push({ id: newId(), sku: `${color}-${Date.now()}`, color, size: '', price: 0, stock: 0 });
+      });
+    } else if (sizes.length > 0) {
+      sizes.forEach(size => {
+        newVariants.push({ id: newId(), sku: `${size}-${Date.now()}`, color: '', size, price: 0, stock: 0 });
+      });
+    }
 
     onChange([...variants, ...newVariants]);
     setSelectedBulkColors([]);
@@ -111,8 +127,11 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     <div className="space-y-6">
       <div className="p-4 border border-indigo-100 dark:border-indigo-900 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 space-y-4">
         <h4 className="text-sm font-semibold text-indigo-900 dark:text-indigo-300 flex items-center gap-2"><Wand2 size={16} /> Bulk Generate Variants</h4>
+        <p className="text-xs text-indigo-700 dark:text-indigo-400 -mt-2">
+          Fill in both to generate every color+size combination, or just one side for a product that only varies by color, or only by size.
+        </p>
         <div>
-          <label className="text-xs text-indigo-700 dark:text-indigo-400 mb-1 block">Select Colors</label>
+          <label className="text-xs text-indigo-700 dark:text-indigo-400 mb-1 block">Select Colors (optional)</label>
           <div className="flex flex-wrap gap-2">
             {AVAILABLE_COLORS.map(color => (
               <button
@@ -127,10 +146,17 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
           </div>
         </div>
         <div>
-          <label className="text-xs text-indigo-700 dark:text-indigo-400 mb-1 block">Sizes (comma separated: S, M, L or 40, 41)</label>
+          <label className="text-xs text-indigo-700 dark:text-indigo-400 mb-1 block">Sizes (optional - comma separated: S, M, L or 40, 41)</label>
           <input type="text" value={bulkSizes} onChange={(e) => setBulkSizes(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white" placeholder="e.g., S, M, L" />
         </div>
-        <button type="button" onClick={generateVariants} className="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-emerald-700">Generate Variants</button>
+        <button
+          type="button"
+          onClick={generateVariants}
+          disabled={selectedBulkColors.length === 0 && bulkSizes.trim() === ''}
+          className="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600"
+        >
+          Generate Variants
+        </button>
       </div>
 
       {/* Grouped by color - each card owns its sizes, stock, and representative photo together */}
