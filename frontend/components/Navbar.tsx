@@ -389,7 +389,7 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-1 sm:px-1.5 lg:px-1.5">
         <div className="flex justify-between items-center h-20 gap-1">
           <Link to="/" className="flex items-center shrink-0 lg:mr-12 xl:mr-16">
-            <KuISOKOLogoSVG className="h-7 lg:h-8 w-auto" />
+            <KuISOKOLogoSVG className="h-11 lg:h-14 w-auto" />
           </Link>
 
           {/* Desktop Search Input - only at lg+, where there's room; phones and tablets use the mobile menu's search instead */}
