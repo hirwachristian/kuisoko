@@ -111,14 +111,16 @@ const AboutSection: React.FC = () => {
       <div className="mb-10 text-center">
         <span className="text-emerald-800 dark:text-emerald-400 font-black text-[10px] uppercase tracking-widest mb-1.5 block">{t('about_mission_title')}</span>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-14">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-14">
         {values.map((v, i) => (
-          <div key={i} className="bg-white dark:bg-slate-900 rounded-[2rem] p-8 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-emerald-800 dark:text-emerald-300 mb-5">
-              <v.icon size={26} />
+          <div key={i} className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-start gap-3.5">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-emerald-800 dark:text-emerald-300">
+              <v.icon size={20} />
             </div>
-            <h3 className="font-black text-slate-900 dark:text-emerald-50 text-lg mb-2 tracking-tight">{t(v.titleKey)}</h3>
-            <p className="text-slate-500 dark:text-emerald-300 text-sm leading-relaxed">{t(v.bodyKey)}</p>
+            <div className="min-w-0">
+              <h3 className="font-black text-slate-900 dark:text-emerald-50 text-sm mb-1 tracking-tight">{t(v.titleKey)}</h3>
+              <p className="text-slate-500 dark:text-emerald-300 text-xs leading-relaxed line-clamp-3">{t(v.bodyKey)}</p>
+            </div>
           </div>
         ))}
       </div>
