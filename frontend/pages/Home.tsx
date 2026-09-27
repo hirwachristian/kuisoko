@@ -107,7 +107,7 @@ const Home: React.FC = () => {
 
   return (
     <div className="space-y-20 pb-24">
-      <section className="relative h-[650px] overflow-hidden bg-emerald-950">
+      <section className="relative h-[calc(100vh-var(--header-offset,96px))] min-h-[560px] max-h-[900px] overflow-hidden bg-emerald-950">
         {/* One-time entrance on page load, separate from the ongoing slide-rotation cross-fade
             nested inside it - this only ever plays once, when the hero first mounts. */}
         <motion.div
