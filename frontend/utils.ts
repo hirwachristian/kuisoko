@@ -6,9 +6,11 @@ const LETTER_SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '2XL
 
 /** The image to show for this product on cards/listings: the admin's first chosen thumbnail if
  * any are set, otherwise the first gallery image - every card/listing call site should resolve
- * through this instead of reaching for images[0] directly. */
+ * through this instead of reaching for images[0] directly. thumbnailImages can also hold a starred
+ * VIDEO (it opens the product detail page on it instead of a photo) - a card can only ever show a
+ * still image, so a video entry is skipped here in favor of the next real image, or images[0]. */
 export const getProductThumbnail = (product: Product): string | undefined =>
-  (product.thumbnailImages && product.thumbnailImages.length > 0 ? product.thumbnailImages[0] : product.images[0]);
+  product.thumbnailImages?.find((url) => product.images.includes(url)) ?? product.images[0];
 
 /** Compares two product variant sizes so they can always be shown smallest-to-largest, whether
  * they're numeric (shoe/measurement sizes like "39", "40.5") or letter sizes (S/M/L/XL). Numeric

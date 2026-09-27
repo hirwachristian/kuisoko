@@ -257,12 +257,21 @@ const AdminManageProducts: React.FC = () => {
     setThumbnails(prev => (prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]));
   }, []);
 
-  // Video removal (no validation needed - videos are always optional)
+  // Video removal (no validation needed - videos are always optional). Also strips the removed
+  // video out of its thumbnail selection, if starred - same reasoning as handleRemoveImage above.
   const handleRemoveVideo = useCallback((
     indexToRemove: number,
-    setVideoUrls: React.Dispatch<React.SetStateAction<string[]>>
+    setVideoUrls: React.Dispatch<React.SetStateAction<string[]>>,
+    setThumbnails?: React.Dispatch<React.SetStateAction<string[]>>
   ) => {
-    setVideoUrls(prev => prev.filter((_, index) => index !== indexToRemove));
+    setVideoUrls(prev => {
+      const removedUrl = prev[indexToRemove];
+      const updated = prev.filter((_, index) => index !== indexToRemove);
+      if (setThumbnails && removedUrl) {
+        setThumbnails(prevThumbs => prevThumbs.filter((url) => url !== removedUrl));
+      }
+      return updated;
+    });
   }, []);
 
 
@@ -804,21 +813,35 @@ const AdminManageProducts: React.FC = () => {
                 {isUploadingNewVideo && <p className="text-emerald-600 text-xs mt-1">Uploading...</p>}
 
                 {newProductVideoUrls.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    {newProductVideoUrls.map((url, index) => (
-                      <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
-                        <video src={url} controls className="w-full h-24 bg-black object-contain" />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveVideo(index, setNewProductVideoUrls)}
-                          className="absolute top-1 right-1 bg-white/70 backdrop-blur-sm rounded-full p-0.5 text-slate-500 hover:text-rose-600 hover:bg-white transition-all opacity-0 group-hover:opacity-100"
-                          title="Remove video"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                  <>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-3">Click the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</p>
+                    <div className="mt-2 flex flex-wrap gap-3">
+                      {newProductVideoUrls.map((url, index) => {
+                        const isThumbnail = newProductThumbnailImages.includes(url);
+                        return (
+                          <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
+                            <video src={url} controls className="w-full h-24 bg-black object-contain" />
+                            <button
+                              type="button"
+                              onClick={() => toggleThumbnailImage(url, setNewProductThumbnailImages)}
+                              className={`absolute bottom-1 left-1 rounded-full p-0.5 backdrop-blur-sm transition-all ${isThumbnail ? 'bg-amber-400 text-white opacity-100' : 'bg-white/70 text-slate-500 hover:text-amber-500 hover:bg-white opacity-0 group-hover:opacity-100'}`}
+                              title={isThumbnail ? 'Used as thumbnail' : 'Set as thumbnail'}
+                            >
+                              <Star size={14} fill={isThumbnail ? 'currentColor' : 'none'} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveVideo(index, setNewProductVideoUrls, setNewProductThumbnailImages)}
+                              className="absolute top-1 right-1 bg-white/70 backdrop-blur-sm rounded-full p-0.5 text-slate-500 hover:text-rose-600 hover:bg-white transition-all opacity-0 group-hover:opacity-100"
+                              title="Remove video"
+                            >
+                              <X size={16} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -1087,21 +1110,35 @@ const AdminManageProducts: React.FC = () => {
                 {isUploadingEditVideo && <p className="text-emerald-600 text-xs mt-1">Uploading...</p>}
 
                 {editingProductVideoUrls.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    {editingProductVideoUrls.map((url, index) => (
-                      <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
-                        <video src={url} controls className="w-full h-24 bg-black object-contain" />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveVideo(index, setEditingProductVideoUrls)}
-                          className="absolute top-1 right-1 bg-white/70 backdrop-blur-sm rounded-full p-0.5 text-slate-500 hover:text-rose-600 hover:bg-white transition-all opacity-0 group-hover:opacity-100"
-                          title="Remove video"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                  <>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-3">Click the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</p>
+                    <div className="mt-2 flex flex-wrap gap-3">
+                      {editingProductVideoUrls.map((url, index) => {
+                        const isThumbnail = editingProductThumbnailImages.includes(url);
+                        return (
+                          <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
+                            <video src={url} controls className="w-full h-24 bg-black object-contain" />
+                            <button
+                              type="button"
+                              onClick={() => toggleThumbnailImage(url, setEditingProductThumbnailImages)}
+                              className={`absolute bottom-1 left-1 rounded-full p-0.5 backdrop-blur-sm transition-all ${isThumbnail ? 'bg-amber-400 text-white opacity-100' : 'bg-white/70 text-slate-500 hover:text-amber-500 hover:bg-white opacity-0 group-hover:opacity-100'}`}
+                              title={isThumbnail ? 'Used as thumbnail' : 'Set as thumbnail'}
+                            >
+                              <Star size={14} fill={isThumbnail ? 'currentColor' : 'none'} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveVideo(index, setEditingProductVideoUrls, setEditingProductThumbnailImages)}
+                              className="absolute top-1 right-1 bg-white/70 backdrop-blur-sm rounded-full p-0.5 text-slate-500 hover:text-rose-600 hover:bg-white transition-all opacity-0 group-hover:opacity-100"
+                              title="Remove video"
+                            >
+                              <X size={16} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
 

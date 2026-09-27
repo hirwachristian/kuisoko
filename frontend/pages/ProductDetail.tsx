@@ -83,10 +83,25 @@ const ProductDetail: React.FC = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
     setQty(1);
-    setActiveImgIndex(0);
     fetchReviews();
   }, [id, fetchReviews]);
 
+  // Opens on the starred thumbnail, whether it's an image (displayImages, below, already puts it
+  // at index 0) or a video - a starred video isn't reachable through that reordering (it lives in
+  // a separate array/gallery slot from images), so it's jumped to explicitly here instead. Keyed
+  // on product?.id (not the wider `products` array) so an unrelated catalog refresh mid-browse
+  // never resets whichever photo/video the shopper is actually looking at.
+  useEffect(() => {
+    if (!product) return;
+    const thumb = product.thumbnailImages && product.thumbnailImages.length > 0 ? product.thumbnailImages[0] : undefined;
+    const videoIdx = thumb ? (product.videoUrls || []).indexOf(thumb) : -1;
+    if (videoIdx >= 0) {
+      setActiveVideoIndex(videoIdx);
+    } else {
+      setActiveImgIndex(0);
+      setActiveVideoIndex(null);
+    }
+  }, [product?.id]);
 
   // A signup is scoped to whichever product/variant was out of stock at the time - switching color
   // or size (or navigating to a different product) means it no longer applies, so the confirmation
@@ -143,6 +158,11 @@ const ProductDetail: React.FC = () => {
   const displayImages = explicitThumbnail && product.images.includes(explicitThumbnail)
     ? [explicitThumbnail, ...product.images.filter((img) => img !== explicitThumbnail)]
     : product.images || [];
+  const displayVideos = product.videoUrls || [];
+  // A starred video isn't part of `displayImages` above (it lives in its own gallery slot), so
+  // whether the thumbnail IS a video is tracked separately - the effect that opens the gallery
+  // (near the top of this component) jumps straight to it via this same index.
+  const explicitThumbnailVideoIndex = explicitThumbnail ? displayVideos.indexOf(explicitThumbnail) : -1;
 
   // Whichever photo is on screen right now - reflects a color-variant jump (handleColorChange
   // moves activeImgIndex to match) AND a product with no variants at all where the shopper just
@@ -151,10 +171,13 @@ const ProductDetail: React.FC = () => {
   const currentImage = displayImages[activeImgIndex] ?? displayImages[0];
 
   // The thumbnail slide is a cover shot for the card/listing, not itself a specific item to buy -
-  // Add to Cart/Buy Now stay hidden while it's on screen and reappear the moment the shopper
-  // slides to any other photo. Only ever true for a deliberately-starred thumbnail, never for the
-  // plain "first photo" every other product opens on.
-  const isViewingThumbnailOnly = !!explicitThumbnail && currentImage === explicitThumbnail;
+  // Add to Cart/Buy Now stay hidden while it's on screen (whether it's this starred photo or a
+  // starred video) and reappear the moment the shopper slides to any other photo. Only ever true
+  // for a deliberately-starred thumbnail, never for the plain "first photo" every other product
+  // opens on.
+  const isViewingThumbnailOnly =
+    (!!explicitThumbnail && activeVideoIndex === null && currentImage === explicitThumbnail) ||
+    (explicitThumbnailVideoIndex >= 0 && activeVideoIndex === explicitThumbnailVideoIndex);
 
   // An alternative to color/size variants for a product that isn't meant to vary by either, but
   // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
@@ -340,7 +363,6 @@ const ProductDetail: React.FC = () => {
   const isOutOfStock = effectiveStock <= 0;
   const stockLevel = getStockLevel(effectiveStock);
 
-  const displayVideos = product.videoUrls || [];
   // Admin-set name/description override for whichever photo is currently on screen, if any -
   // absent unless that specific image was deliberately customized (AdminImageDetailsManager).
   const activeImageDetail = product.imageDetails?.[displayImages[activeImgIndex]];
@@ -518,9 +540,7 @@ const ProductDetail: React.FC = () => {
           )}
 
           <div className="space-y-4 sm:space-y-6 mb-6 sm:mb-10">
-            {isViewingThumbnailOnly ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400 italic">{t('detail_thumbnail_cover_hint')}</p>
-            ) : (
+            {!isViewingThumbnailOnly && (
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
                 <div className="flex items-center self-start border-2 border-slate-100 rounded-xl sm:rounded-2xl p-1">
                   <button
