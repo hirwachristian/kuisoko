@@ -393,7 +393,7 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop Search Input - only at lg+, where there's room; phones and tablets use the mobile menu's search instead */}
-          <div className="hidden lg:flex w-56 xl:w-80 shrink-0 relative">
+          <div className="hidden lg:flex w-72 xl:w-96 shrink-0 relative">
             <button
               type="button"
               onClick={() => submitSearch(navbarSearchQuery)}
