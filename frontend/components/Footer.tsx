@@ -40,7 +40,7 @@ const Footer = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
         <div className="col-span-1 md:col-span-1">
           <Link to="/" className="flex items-center gap-2 mb-4">
-            <KuISOKOLogoSVG className="h-6 w-auto" />
+            <KuISOKOLogoSVG className="h-12 w-auto" />
           </Link>
           <p className="text-sm leading-relaxed text-emerald-100/60 dark:text-slate-400 mb-5">
             {t('footer_tagline')}
