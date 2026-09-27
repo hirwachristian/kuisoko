@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Eye, EyeOff, Loader2, X } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 import { apiFetch } from '../api';
 
 type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
@@ -20,8 +21,13 @@ const SignUp: React.FC = () => {
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
   const [usernameSuggestions, setUsernameSuggestions] = useState<string[]>([]);
 
-  const { signup, t } = useAppContext();
+  const { signup, loginWithGoogle, t } = useAppContext();
   const navigate = useNavigate();
+
+  const handleGoogleCredential = async (credential: string) => {
+    const success = await loginWithGoogle(credential);
+    if (success) navigate('/');
+  };
 
   // Live, debounced "is this username taken" check - mirrors the Instagram/X pattern of showing
   // availability (and alternatives) as the person types, instead of only failing at submit time.
@@ -254,6 +260,14 @@ const SignUp: React.FC = () => {
             </button>
           </div>
         </form>
+
+        <div className="relative flex py-5 items-center">
+          <div className="flex-grow border-t border-slate-200" />
+          <span className="flex-shrink mx-4 text-sm text-slate-400 font-semibold">{t('auth_or')}</span>
+          <div className="flex-grow border-t border-slate-200" />
+        </div>
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} />
 
         <div className="text-center text-sm mt-6">
           <p className="text-slate-600">

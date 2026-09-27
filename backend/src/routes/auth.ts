@@ -2,10 +2,11 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { OAuth2Client } from 'google-auth-library';
 import { pool, withTransaction } from '../db.js';
 import { signToken, signTwoFactorPendingToken, verifyTwoFactorPendingToken } from '../lib/auth.js';
 import { authenticate } from '../middleware/auth.js';
-import { loginLimiter, signupLimiter, forgotPasswordLimiter, forgotPasswordLookupLimiter, twoFactorVerifyLimiter, twoFactorCodeLimiter, usernameCheckLimiter } from '../middleware/rateLimit.js';
+import { loginLimiter, signupLimiter, forgotPasswordLimiter, forgotPasswordLookupLimiter, twoFactorVerifyLimiter, twoFactorCodeLimiter, usernameCheckLimiter, googleAuthLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../lib/httpError.js';
 import { assertEmailAccountCapacity } from '../lib/accountLimits.js';
 import { getAppUrl } from '../lib/appUrl.js';
@@ -13,6 +14,11 @@ import { generateUserId, isUserIdCollision } from '../lib/userId.js';
 import { sendWelcomeEmail, sendPasswordResetEmail, sendTwoFactorCodeEmail } from '../lib/brevo.js';
 
 const router = Router();
+
+// Leave GOOGLE_CLIENT_ID unset to disable "Sign in with Google" entirely - POST /google returns
+// 503 until it's configured, same convention as MOMO_SUBSCRIPTION_KEY/PAYPACK_CLIENT_ID/BREVO_API_KEY.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
 const USER_COLUMNS = `id, name, username, email, phone_number AS "phoneNumber", address, role, profile_image AS "profileImage", is_active AS "isActive", two_factor_enabled AS "twoFactorEnabled", created_at AS "registrationDate", balance`;
 
@@ -184,7 +190,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     const matches = [];
     for (const row of result.rows) {
-      if (await bcrypt.compare(password, row.password_hash)) matches.push(row);
+      // A Google-only account (see /google below) has no password_hash to check against - it can
+      // only ever sign in via "Sign in with Google", never this form, so it's simply never a match.
+      if (row.password_hash && (await bcrypt.compare(password, row.password_hash))) matches.push(row);
     }
 
     if (matches.length === 0) {
@@ -218,6 +226,90 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     await linkGuestOrders(user.id, user.email);
     return res.json({ user, token });
   } catch (err) {
+    return next(err);
+  }
+});
+
+const googleAuthSchema = z.object({
+  // The ID token Google's Identity Services button hands back to the frontend - a signed JWT,
+  // not a raw password/secret, so there's nothing sensitive to redact if this ever ends up in a log.
+  credential: z.string().min(1, 'Missing Google credential.'),
+});
+
+// POST /api/auth/google - "Sign in with Google": verifies the ID token Google issued directly to
+// the browser (never trusting anything the client claims about who they are), then either logs
+// into the Google account's existing KuISOKO account or creates a fresh one.
+//
+// Deliberately does NOT search for an existing account by email and attach this Google identity to
+// it - one email can already back up to MAX_ACCOUNTS_PER_EMAIL separate accounts here (see
+// accountLimits.ts), so there'd be no single correct account to silently link to. A first-time
+// Google sign-in for a given Google account id always creates its own new account, same as a
+// normal signup would; a second one just logs back into that same account via google_id.
+router.post('/google', googleAuthLimiter, async (req, res, next) => {
+  if (!googleClient || !GOOGLE_CLIENT_ID) {
+    return res.status(503).json({ error: 'Sign in with Google is not available right now.' });
+  }
+  const parsed = googleAuthSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0].message });
+  }
+
+  try {
+    const ticket = await googleClient.verifyIdToken({ idToken: parsed.data.credential, audience: GOOGLE_CLIENT_ID });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.sub || !payload.email || !payload.email_verified) {
+      return res.status(401).json({ error: 'Could not verify your Google account.' });
+    }
+    const googleId = payload.sub;
+    const email = payload.email.toLowerCase();
+
+    const existing = await pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE google_id = $1`, [googleId]);
+    if (existing.rows[0]) {
+      const user = existing.rows[0];
+      if (!user.isActive) {
+        return res.status(403).json({ error: 'Unable to login, please contact KuISOKO for help.' });
+      }
+      const token = signToken({ sub: user.id, role: user.role });
+      await linkGuestOrders(user.id, user.email);
+      return res.json({ user, token });
+    }
+
+    // First time this Google account has signed in here - create a new account for it. Built the
+    // same way check-username's suggestions are: derived from something the person actually
+    // recognizes (their email's local part / Google name) rather than a random handle.
+    const name = payload.name?.trim() || email.split('@')[0];
+    const usernameBase = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20).padEnd(3, '0') || 'user';
+
+    let user;
+    for (let attempt = 0; ; attempt++) {
+      const username = attempt === 0 ? usernameBase : `${usernameBase.slice(0, 14)}${crypto.randomInt(100, 10000)}`;
+      try {
+        user = await withTransaction(async (client) => {
+          await assertEmailAccountCapacity(client, email);
+          const result = await client.query(
+            `INSERT INTO users (id, name, username, email, password_hash, role, profile_image, google_id)
+             VALUES ($1, $2, $3, $4, NULL, 'user', $5, $6)
+             RETURNING ${USER_COLUMNS}`,
+            [generateUserId(), name, username, email, payload.picture ?? null, googleId]
+          );
+          return result.rows[0];
+        });
+        break;
+      } catch (err) {
+        // Username or generated userId collided with an existing row - vanishingly rare, just
+        // retry with a fresh suffix rather than failing the whole sign-in over it.
+        if (err && typeof err === 'object' && 'code' in err && (err.code === '23505' || isUserIdCollision(err)) && attempt < 5) continue;
+        throw err;
+      }
+    }
+    const token = signToken({ sub: user.id, role: user.role });
+    await linkGuestOrders(user.id, user.email);
+    sendWelcomeEmail(user.email, user.name); // fire-and-forget, same as /signup
+    return res.status(201).json({ user, token });
+  } catch (err) {
+    if (err instanceof HttpError) {
+      return res.status(err.status).json({ error: err.message });
+    }
     return next(err);
   }
 });
@@ -372,7 +464,9 @@ router.post('/2fa/disable', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(`SELECT password_hash FROM users WHERE id = $1`, [req.authUser!.id]);
     const row = result.rows[0];
-    if (!row || !(await bcrypt.compare(parsed.data.password, row.password_hash))) {
+    // A Google-only account (see POST /google below) has no password_hash to check against -
+    // bcrypt.compare would throw on null rather than just failing the check.
+    if (!row || !row.password_hash || !(await bcrypt.compare(parsed.data.password, row.password_hash))) {
       return res.status(401).json({ error: 'Incorrect password.' });
     }
     const userResult = await pool.query(

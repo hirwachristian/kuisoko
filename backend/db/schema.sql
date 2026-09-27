@@ -27,7 +27,8 @@ CREATE TABLE users (
   name              TEXT NOT NULL,
   username          TEXT NOT NULL UNIQUE, -- public-facing handle, shown on reviews instead of name; login/password-reset identifier
   email             TEXT NOT NULL, -- not unique: one email may back up to MAX_ACCOUNTS_PER_EMAIL accounts (see lib/accountLimits.ts)
-  password_hash     TEXT NOT NULL,
+  password_hash     TEXT, -- null for a Google-only account (see google_id) - it has no password to check
+  google_id         TEXT UNIQUE, -- Google account's stable "sub" claim, set once signed in with Google at least once
   phone_number      TEXT,
   address           TEXT,
   role              user_role NOT NULL DEFAULT 'user',

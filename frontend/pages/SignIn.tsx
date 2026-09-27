@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Clock } from 'lucide-react';
 import KuISOKOLogoSVG from '../components/KuISOKOLogoSVG';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 import { useAppContext } from '../context/AppContext';
 
 const formatLockoutTime = (totalSeconds: number) => {
@@ -18,7 +19,7 @@ const SignIn: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [lockoutSecondsLeft, setLockoutSecondsLeft] = useState<number | null>(null);
-  const { login, user, t, twoFactorPending, verifyTwoFactorCode, resendTwoFactorCode, cancelTwoFactorLogin } = useAppContext();
+  const { login, loginWithGoogle, user, t, twoFactorPending, verifyTwoFactorCode, resendTwoFactorCode, cancelTwoFactorLogin } = useAppContext();
   const navigate = useNavigate();
 
   const [code, setCode] = useState('');
@@ -243,6 +244,8 @@ const SignIn: React.FC = () => {
           <span className="flex-shrink mx-4 text-sm text-slate-400 font-semibold">{t('auth_or')}</span>
           <div className="flex-grow border-t border-slate-200" />
         </div>
+
+        <GoogleSignInButton onCredential={(credential) => loginWithGoogle(credential)} />
 
         <div className="text-center text-sm">
           <p className="text-slate-600">

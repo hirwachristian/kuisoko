@@ -20,6 +20,17 @@ export const signupLimiter = rateLimit({
   message: { error: 'Too many accounts created from this address. Please try again later.' },
 });
 
+/** Sign in with Google: there's no password to brute-force here (the credential is a Google-signed
+ * token verified server-side), but this still caps how many verification calls one IP can trigger,
+ * so a malformed/garbage-token flood can't hammer Google's tokeninfo endpoint through this route. */
+export const googleAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again in a few minutes.' },
+});
+
 /** Forgot-password: caps how many reset emails one address can trigger in an hour - the
  * endpoint's response is identical whether or not the email exists, so this is the only
  * real defense against using it to spam an arbitrary inbox. */

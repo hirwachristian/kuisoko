@@ -109,7 +109,10 @@ router.patch('/me', authenticate, async (req, res, next) => {
     if (password) {
       const userResult = await pool.query(`SELECT password_hash FROM users WHERE id = $1`, [req.authUser!.id]);
       if (userResult.rowCount === 0) return res.status(404).json({ error: 'User not found.' });
-      if (!currentPassword || !(await bcrypt.compare(currentPassword, userResult.rows[0].password_hash))) {
+      const existingHash = userResult.rows[0].password_hash;
+      // A Google-only account (see auth.ts's POST /google) has no password yet - setting one for
+      // the first time can't require re-entering a password that was never set.
+      if (existingHash && (!currentPassword || !(await bcrypt.compare(currentPassword, existingHash)))) {
         return res.status(403).json({ error: 'Current password is incorrect.' });
       }
     }

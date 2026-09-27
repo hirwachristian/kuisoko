@@ -42,6 +42,7 @@ interface AppContextType {
   token: string | null; // JWT for the currently logged-in user
   login: (identifier: string, password: string) => Promise<{ success: boolean; retryAfterSeconds?: number }>;
   signup: (fullName: string, username: string, email: string, phoneNumber: string, password: string) => Promise<boolean>;
+  loginWithGoogle: (credential: string) => Promise<boolean>;
   logout: () => void;
   // Set by login() when the account has 2FA enabled - a correct password alone doesn't sign
   // anyone in at that point, this is what the sign-in page uses to show the "enter your code"
@@ -1057,6 +1058,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // Shared by the Google button on both SignIn and SignUp - the backend itself decides whether
+  // this Google account is signing in for the first time (creates an account) or returning
+  // (logs into the one it made last time), so there's nothing different to do here either way.
+  const loginWithGoogle = async (credential: string): Promise<boolean> => {
+    try {
+      const { user: googleUser, token: authToken } = await apiFetch<{ user: UserType; token: string }>(
+        '/auth/google',
+        { method: 'POST', body: JSON.stringify({ credential }) }
+      );
+      setUser(googleUser);
+      setToken(authToken);
+      showToast(`Welcome, ${googleUser.name.split(' ')[0]}!`, 'success');
+      return true;
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : 'Could not sign in with Google.', 'error');
+      return false;
+    }
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -1583,7 +1603,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   return (
     <AppContext.Provider value={{
-      cart, addToCart, removeFromCart, updateQuantity, clearCart, user, token, login, signup, logout,
+      cart, addToCart, removeFromCart, updateQuantity, clearCart, user, token, login, signup, loginWithGoogle, logout,
       twoFactorPending, verifyTwoFactorCode, resendTwoFactorCode, cancelTwoFactorLogin,
       start2FASetup, confirm2FASetup, disable2FA,
       categories, categoryHierarchy, categoryTranslations: dbCategoryTranslations,
