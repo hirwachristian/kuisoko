@@ -12,8 +12,8 @@ interface AdminVariantManagerProps {
   colorImages: Record<string, string>;
   onColorImagesChange: (colorImages: Record<string, string>) => void;
   /** Same idea, keyed by size instead of color - see Product.sizeImages. */
-  sizeImages: Record<string, string>;
-  onSizeImagesChange: (sizeImages: Record<string, string>) => void;
+  sizeImages: Record<string, string[]>;
+  onSizeImagesChange: (sizeImages: Record<string, string[]>) => void;
   /** The product's own overall stock count - variant stock is a breakdown of it, so it can never
    * add up to more than this. */
   productStock: number;
@@ -97,24 +97,18 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     onColorImagesChange({ ...colorImages, [color]: url });
   };
 
-  const setSizeImage = (size: string, url: string) => {
-    onSizeImagesChange({ ...sizeImages, [size]: url });
-  };
-
-  const clearSizeImage = (size: string) => {
-    const rest = { ...sizeImages };
-    delete rest[size];
-    onSizeImagesChange(rest);
-  };
-
-  // Checking a size's box for this photo assigns it (replacing whatever other photo that size
-  // was checked under, if any - a size only ever has one photo); unchecking clears it. A single
-  // photo can have any number of its size boxes checked at once.
+  // A size's checkbox toggles independently on every photo - checking it here never affects
+  // whether it's also checked on some other photo, and one photo can likewise have any number of
+  // its size boxes checked at once. Both directions are genuinely many-to-many.
   const toggleSizeForImage = (size: string, url: string) => {
-    if (sizeImages[size] === url) {
-      clearSizeImage(size);
+    const current = sizeImages[size] ?? [];
+    const next = current.includes(url) ? current.filter((u) => u !== url) : [...current, url];
+    if (next.length === 0) {
+      const rest = { ...sizeImages };
+      delete rest[size];
+      onSizeImagesChange(rest);
     } else {
-      setSizeImage(size, url);
+      onSizeImagesChange({ ...sizeImages, [size]: next });
     }
   };
 
@@ -131,6 +125,11 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     const size = v.size?.trim();
     if (size && !uniqueSizes.includes(size)) uniqueSizes.push(size);
   });
+
+  // Total stock for a size across every color/row it appears under - shown next to its checkbox
+  // below purely for reference while assigning photos, not something edited from here (stock is
+  // still only ever edited in the "Sizes, price & stock" rows above, per color).
+  const stockForSize = (size: string) => colorSizeVariants.filter((v) => v.size === size).reduce((sum, v) => sum + (v.stock || 0), 0);
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
   // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
@@ -286,15 +285,16 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             product page jumps the gallery to it, same as a color's own assigned photo does. Laid
             out photo-first (each photo on the left, every size as a checkbox on its right) so one
             photo can be checked for several sizes at once - e.g. a single size-chart photo
-            covering S, M and L - rather than assigning one size at a time. A size can only ever
-            be checked under one photo though (checking it here unchecks it wherever it was
-            before), since that's still just one photo per size underneath. */}
+            covering S, M and L - and, independently, one size can also be checked on more than
+            one photo (checking it here never unchecks it elsewhere) - both directions are
+            genuinely many-to-many. Each size's total stock (across every color it appears under)
+            is shown alongside it purely for reference. */}
         {uniqueSizes.length > 0 && (
           <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
             <div>
               <h5 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Photo per size</h5>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                For each photo, check off every size it should represent - one photo can stand for more than one size.
+                For each photo, check off every size it should represent - a photo can stand for more than one size, and a size can appear on more than one photo.
               </p>
             </div>
 
@@ -305,7 +305,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     <img src={url} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-800 shrink-0" />
                     <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
                       {uniqueSizes.map((size) => {
-                        const checked = sizeImages[size] === url;
+                        const checked = (sizeImages[size] ?? []).includes(url);
                         return (
                           <label key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
                             <input
@@ -315,6 +315,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                               className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-700 accent-emerald-700"
                             />
                             {size}
+                            <span className="text-slate-400 dark:text-slate-500">({stockForSize(size)})</span>
                           </label>
                         );
                       })}

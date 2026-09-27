@@ -98,7 +98,7 @@ const AdminManageProducts: React.FC = () => {
   // variants, so it works even for a product with no color/size/image-stock variants at all.
   const [newProductThumbnailImages, setNewProductThumbnailImages] = useState<string[]>([]);
   const [newProductColorImages, setNewProductColorImages] = useState<Record<string, string>>({});
-  const [newProductSizeImages, setNewProductSizeImages] = useState<Record<string, string>>({});
+  const [newProductSizeImages, setNewProductSizeImages] = useState<Record<string, string[]>>({});
   const [newProductImageDetails, setNewProductImageDetails] = useState<Record<string, { name?: string; description?: string }>>({});
   const [addFormErrors, setAddFormErrors] = useState<Record<string, string>>({});
 
@@ -121,7 +121,7 @@ const AdminManageProducts: React.FC = () => {
   const [editingProductVariants, setEditingProductVariants] = useState<ProductVariant[]>([]);
   const [editingProductThumbnailImages, setEditingProductThumbnailImages] = useState<string[]>([]);
   const [editingProductColorImages, setEditingProductColorImages] = useState<Record<string, string>>({});
-  const [editingProductSizeImages, setEditingProductSizeImages] = useState<Record<string, string>>({});
+  const [editingProductSizeImages, setEditingProductSizeImages] = useState<Record<string, string[]>>({});
   const [editingProductImageDetails, setEditingProductImageDetails] = useState<Record<string, { name?: string; description?: string }>>({});
   const [editFormErrors, setEditFormErrors] = useState<Record<string, string>>({});
 

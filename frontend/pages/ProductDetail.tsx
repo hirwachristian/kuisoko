@@ -246,7 +246,9 @@ const ProductDetail: React.FC = () => {
   // their own assigned photo - color defines the item's visual identity more than size does.
   const imagesForVariant = (color: string | undefined, size: string | undefined) => {
     const colorChosen = color ? product.colorImages?.[color] : undefined;
-    const sizeChosen = size ? product.sizeImages?.[size] : undefined;
+    // A size can have several photos checked (unlike a color) - the first one just stands in as
+    // "the" representative photo here, for cart/order purposes.
+    const sizeChosen = size ? product.sizeImages?.[size]?.[0] : undefined;
     const chosen =
       colorChosen && product.images.includes(colorChosen) ? colorChosen :
       sizeChosen && product.images.includes(sizeChosen) ? sizeChosen :
@@ -265,7 +267,8 @@ const ProductDetail: React.FC = () => {
   };
 
   const handleSizeChange = (size: string | null) => {
-    const image = size ? product.sizeImages?.[size] : undefined;
+    // Same "first photo stands in as the representative one" reasoning as imagesForVariant above.
+    const image = size ? product.sizeImages?.[size]?.[0] : undefined;
     if (!image) return;
     const index = displayImages.indexOf(image);
     if (index === -1) return;

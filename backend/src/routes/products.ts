@@ -254,8 +254,9 @@ const productSchema = z.object({
   // Maps a variant color to one of `images`, so the product page can jump the gallery to that
   // color's photo the moment it's picked.
   colorImages: z.record(z.string(), z.string()).default({}),
-  // Same idea, keyed by size instead of color.
-  sizeImages: z.record(z.string(), z.string()).default({}),
+  // Same idea, keyed by size instead of color, but a size can point at more than one photo
+  // (unlike a color) - each entry is the list of photos checked for that size.
+  sizeImages: z.record(z.string(), z.array(z.string())).default({}),
   // Maps an image URL to an optional name/description override - unset images (the common case)
   // just aren't a key in here, and the frontend falls back to the product's own name/description.
   imageDetails: z.record(z.string(), imageDetailSchema).default({}),
@@ -389,7 +390,7 @@ const productUpdateSchema = z.object({
   featured: z.boolean().optional(),
   variants: z.array(variantSchema).optional(),
   colorImages: z.record(z.string(), z.string()).optional(),
-  sizeImages: z.record(z.string(), z.string()).optional(),
+  sizeImages: z.record(z.string(), z.array(z.string())).optional(),
   imageDetails: z.record(z.string(), imageDetailSchema).optional(),
   groupBuyEnabled: z.boolean().optional(),
   isSingleProduct: z.boolean().optional(),
