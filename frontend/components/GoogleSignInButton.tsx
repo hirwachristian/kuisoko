@@ -12,14 +12,16 @@ declare global {
 }
 
 // Google Identity Services' own script - shared across however many times this component mounts
-// (SignIn and SignUp both use it) so it's only ever fetched/executed once per page load.
+// (SignIn and SignUp both use it) so it's only ever fetched/executed once per page load. `hl=en`
+// pins the button's own label to English regardless of the visitor's browser/OS language, rather
+// than Google auto-localizing it (e.g. to French).
 let scriptLoadPromise: Promise<void> | null = null;
 function loadGoogleScript(): Promise<void> {
   if (!scriptLoadPromise) {
     scriptLoadPromise = new Promise((resolve, reject) => {
       if (window.google?.accounts?.id) return resolve();
       const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
+      script.src = 'https://accounts.google.com/gsi/client?hl=en';
       script.async = true;
       script.defer = true;
       script.onload = () => resolve();
@@ -51,33 +53,30 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onCredential })
     if (!GOOGLE_CLIENT_ID) return;
     let cancelled = false;
 
-    const render = () => {
-      if (cancelled || !containerRef.current || !window.google) return;
-      containerRef.current.innerHTML = '';
-      window.google.accounts.id.renderButton(containerRef.current, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        width: Math.min(360, containerRef.current.offsetWidth),
-        text: 'continue_with',
-      });
-    };
-
     loadGoogleScript()
       .then(() => {
-        if (cancelled) return;
+        // Rendered exactly once, at whatever width the card has already settled into by the time
+        // Google's script finishes loading - re-rendering this on every window resize event (the
+        // previous approach) tore down and rebuilt Google's own iframe-based button repeatedly,
+        // which is what read as it "shaking" rather than sitting still.
+        if (cancelled || !containerRef.current || !window.google) return;
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
           callback: (response: { credential: string }) => onCredentialRef.current(response.credential),
         });
-        render();
+        window.google.accounts.id.renderButton(containerRef.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill', // fully rounded ends instead of the default sharp-cornered rectangle
+          width: Math.min(360, containerRef.current.offsetWidth),
+          text: 'continue_with',
+        });
       })
       .catch(() => {}); // no-op - the button just never appears if Google's script fails to load
 
-    window.addEventListener('resize', render);
     return () => {
       cancelled = true;
-      window.removeEventListener('resize', render);
     };
   }, []);
 
