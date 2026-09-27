@@ -1110,7 +1110,10 @@ const UserDashboard: React.FC = () => {
                                 </Link>
                                 <div className="mb-4 flex-1">
                                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{product.category}</span>
-                                  <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="block font-bold text-slate-900 dark:text-emerald-50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors line-clamp-1 mt-0.5">
+                                  {/* `line-clamp-1` sets its own `display: -webkit-box` - pairing it with `block` let
+                                      Tailwind's later-in-the-stylesheet `.block{display:block}` win on equal
+                                      specificity, silently cancelling the clamp and letting long names wrap freely. */}
+                                  <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="font-bold text-slate-900 dark:text-emerald-50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors line-clamp-1 mt-0.5">
                                     {product.name}
                                   </Link>
                                   <div className="flex items-center gap-2 pt-1.5">
