@@ -86,16 +86,16 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
                   title={outOfStock ? `${color} - out of stock` : color}
                   className={`relative px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium rounded-md border ${
                     selectedColor === color
-                      ? 'border-orange-500 bg-orange-100 text-orange-800'
+                      ? 'border-orange-500 bg-orange-100 text-orange-800 dark:bg-orange-500/10 dark:text-orange-300 dark:border-orange-400'
                       : outOfStock
-                      ? 'border-slate-200 text-slate-400 cursor-not-allowed'
-                      : 'border-slate-300 text-slate-900 hover:border-slate-400'
+                      ? 'border-slate-200 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:text-slate-600'
+                      : 'border-slate-300 text-slate-900 hover:border-slate-400 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500'
                   }`}
                 >
                   {color}
                   {outOfStock && (
                     <span className="absolute inset-0 flex items-center" aria-hidden="true">
-                      <span className="w-full h-[1.5px] bg-slate-300" />
+                      <span className="w-full h-[1.5px] bg-slate-300 dark:bg-slate-700" />
                     </span>
                   )}
                 </button>
@@ -121,16 +121,16 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
                   title={disabled ? (hasColors ? `${size} - out of stock in ${selectedColor}` : `${size} - out of stock`) : size}
                   className={`relative py-1.5 sm:py-2 text-xs sm:text-sm font-medium rounded-md border ${
                     selectedSize === size
-                      ? 'border-orange-500 bg-orange-100 text-orange-800'
+                      ? 'border-orange-500 bg-orange-100 text-orange-800 dark:bg-orange-500/10 dark:text-orange-300 dark:border-orange-400'
                       : disabled
-                      ? 'border-slate-200 text-slate-400 cursor-not-allowed'
-                      : 'border-slate-300 text-slate-900 hover:border-slate-400'
+                      ? 'border-slate-200 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:text-slate-600'
+                      : 'border-slate-300 text-slate-900 hover:border-slate-400 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500'
                   }`}
                 >
                   {size}
                   {disabled && (
                     <span className="absolute inset-0 flex items-center" aria-hidden="true">
-                      <span className="w-full h-[1.5px] bg-slate-300" />
+                      <span className="w-full h-[1.5px] bg-slate-300 dark:bg-slate-700" />
                     </span>
                   )}
                 </button>
