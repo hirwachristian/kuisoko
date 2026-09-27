@@ -1080,6 +1080,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = () => {
     setUser(null);
     setToken(null);
+    // Without this, Google Identity Services keeps "remembering" whichever Google account was
+    // last used on this browser for this site and silently signs back into it the next time the
+    // button is clicked - skipping the account chooser entirely, so logging out here wouldn't
+    // actually let someone pick a different Google account (or notice they'd been signed out at
+    // all). This is Google's own documented fix: it clears that remembered state so the next
+    // "Continue with Google" click shows the real account picker again. Optional-chained since the
+    // script is only ever loaded by GoogleSignInButton on the sign-in/sign-up pages - there's
+    // nothing to disable if it was never loaded this session.
+    window.google?.accounts?.id?.disableAutoSelect();
     showToast('You have been logged out.', 'info');
   };
 
