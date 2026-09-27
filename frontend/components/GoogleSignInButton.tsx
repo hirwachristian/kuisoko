@@ -71,6 +71,10 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onCredential })
           shape: 'pill', // fully rounded ends instead of the default sharp-cornered rectangle
           width: Math.min(360, containerRef.current.offsetWidth),
           text: 'continue_with',
+          // The script's own ?hl=en (above) isn't enough on its own - without this, Google falls
+          // back to the visiting browser's locale (or a signed-in Google session's own language
+          // preference) for the button's rendered text specifically.
+          locale: 'en',
         });
       })
       .catch(() => {}); // no-op - the button just never appears if Google's script fails to load
