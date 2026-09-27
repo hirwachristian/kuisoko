@@ -87,17 +87,6 @@ const ProductDetail: React.FC = () => {
     fetchReviews();
   }, [id, fetchReviews]);
 
-  // Whichever photo is starred as this product's thumbnail is also where the gallery opens, so
-  // what a shopper saw on the card matches what they see right after opening the product, instead
-  // of always defaulting to the first uploaded image regardless of what's starred. Keyed on
-  // product?.id (not on the wider `products` array) so an unrelated catalog refresh mid-browse
-  // never resets whichever photo the shopper is actually looking at back to the thumbnail.
-  useEffect(() => {
-    if (!product) return;
-    const thumb = getProductThumbnail(product);
-    const idx = thumb ? product.images.indexOf(thumb) : -1;
-    setActiveImgIndex(idx >= 0 ? idx : 0);
-  }, [product?.id]);
 
   // A signup is scoped to whichever product/variant was out of stock at the time - switching color
   // or size (or navigating to a different product) means it no longer applies, so the confirmation
@@ -144,11 +133,28 @@ const ProductDetail: React.FC = () => {
     );
   }
 
+  // A deliberately-starred thumbnail (product.thumbnailImages - not getProductThumbnail's
+  // images[0] fallback, which would wrongly mark every un-starred product's ordinary first photo
+  // as "the thumbnail" too) is meant to welcome the shopper here first as well, matching the card -
+  // moved to the front of the gallery/thumbnail strip rather than just auto-selected while still
+  // sitting wherever it was uploaded. Sliding through the rest of the gallery works exactly as
+  // before; this only changes what opens first.
+  const explicitThumbnail = product.thumbnailImages && product.thumbnailImages.length > 0 ? product.thumbnailImages[0] : undefined;
+  const displayImages = explicitThumbnail && product.images.includes(explicitThumbnail)
+    ? [explicitThumbnail, ...product.images.filter((img) => img !== explicitThumbnail)]
+    : product.images || [];
+
   // Whichever photo is on screen right now - reflects a color-variant jump (handleColorChange
   // moves activeImgIndex to match) AND a product with no variants at all where the shopper just
   // clicked a different thumbnail (e.g. picking "the second cap" among several plain photos with
   // nothing else to hang that choice on), so it covers both cases with one read.
-  const currentImage = product.images[activeImgIndex] ?? product.images[0];
+  const currentImage = displayImages[activeImgIndex] ?? displayImages[0];
+
+  // The thumbnail slide is a cover shot for the card/listing, not itself a specific item to buy -
+  // Add to Cart/Buy Now stay hidden while it's on screen and reappear the moment the shopper
+  // slides to any other photo. Only ever true for a deliberately-starred thumbnail, never for the
+  // plain "first photo" every other product opens on.
+  const isViewingThumbnailOnly = !!explicitThumbnail && currentImage === explicitThumbnail;
 
   // An alternative to color/size variants for a product that isn't meant to vary by either, but
   // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
@@ -334,7 +340,6 @@ const ProductDetail: React.FC = () => {
   const isOutOfStock = effectiveStock <= 0;
   const stockLevel = getStockLevel(effectiveStock);
 
-  const displayImages = product.images || [];
   const displayVideos = product.videoUrls || [];
   // Admin-set name/description override for whichever photo is currently on screen, if any -
   // absent unless that specific image was deliberately customized (AdminImageDetailsManager).
@@ -513,40 +518,44 @@ const ProductDetail: React.FC = () => {
           )}
 
           <div className="space-y-4 sm:space-y-6 mb-6 sm:mb-10">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-              <div className="flex items-center self-start border-2 border-slate-100 rounded-xl sm:rounded-2xl p-1">
-                <button
-                  onClick={() => setQty(q => Math.max(1, q - 1))}
-                  className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-slate-50 rounded-lg sm:rounded-xl transition-all"
-                >
-                  <Minus size={18} className="sm:w-5 sm:h-5" />
-                </button>
-                <span className="w-10 sm:w-12 text-center font-bold text-sm sm:text-lg text-slate-900 dark:text-emerald-100">{qty}</span>
-                <button
-                   onClick={() => setQty(q => Math.min(effectiveStock, q + 1))}
-                   disabled={isOutOfStock || qty >= effectiveStock}
-                   className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-slate-50 rounded-lg sm:rounded-xl transition-all disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                >
-                  <Plus size={18} className="sm:w-5 sm:h-5" />
-                </button>
+            {isViewingThumbnailOnly ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400 italic">{t('detail_thumbnail_cover_hint')}</p>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+                <div className="flex items-center self-start border-2 border-slate-100 rounded-xl sm:rounded-2xl p-1">
+                  <button
+                    onClick={() => setQty(q => Math.max(1, q - 1))}
+                    className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-slate-50 rounded-lg sm:rounded-xl transition-all"
+                  >
+                    <Minus size={18} className="sm:w-5 sm:h-5" />
+                  </button>
+                  <span className="w-10 sm:w-12 text-center font-bold text-sm sm:text-lg text-slate-900 dark:text-emerald-100">{qty}</span>
+                  <button
+                     onClick={() => setQty(q => Math.min(effectiveStock, q + 1))}
+                     disabled={isOutOfStock || qty >= effectiveStock}
+                     className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-slate-50 rounded-lg sm:rounded-xl transition-all disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                  >
+                    <Plus size={18} className="sm:w-5 sm:h-5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:flex sm:flex-1 gap-2.5 sm:gap-4">
+                  <button
+                    onClick={handleAddToCart}
+                    disabled={isOutOfStock}
+                    className="flex-1 bg-emerald-600 dark:bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-700 text-white h-11 sm:h-14 rounded-xl sm:rounded-2xl text-xs sm:text-base font-bold flex items-center justify-center gap-1.5 sm:gap-3 shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:hover:bg-emerald-600 disabled:cursor-not-allowed px-2"
+                  >
+                    <ShoppingCart size={16} className="shrink-0 sm:w-5 sm:h-5" /> <span className="truncate">{t('product_add_to_cart')}</span>
+                  </button>
+                  <button
+                    onClick={handleBuyNow}
+                    disabled={isOutOfStock}
+                    className="flex-1 bg-orange-500 dark:bg-orange-500 hover:bg-orange-600 dark:hover:bg-orange-600 text-white h-11 sm:h-14 rounded-xl sm:rounded-2xl text-xs sm:text-base font-bold flex items-center justify-center gap-1.5 sm:gap-3 shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:hover:bg-orange-500 disabled:cursor-not-allowed px-2"
+                  >
+                    <span className="truncate">{isOutOfStock ? t('product_sold_out') : t('product_buy_now')}</span>
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-2 sm:flex sm:flex-1 gap-2.5 sm:gap-4">
-                <button
-                  onClick={handleAddToCart}
-                  disabled={isOutOfStock}
-                  className="flex-1 bg-emerald-600 dark:bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-700 text-white h-11 sm:h-14 rounded-xl sm:rounded-2xl text-xs sm:text-base font-bold flex items-center justify-center gap-1.5 sm:gap-3 shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:hover:bg-emerald-600 disabled:cursor-not-allowed px-2"
-                >
-                  <ShoppingCart size={16} className="shrink-0 sm:w-5 sm:h-5" /> <span className="truncate">{t('product_add_to_cart')}</span>
-                </button>
-                <button
-                  onClick={handleBuyNow}
-                  disabled={isOutOfStock}
-                  className="flex-1 bg-orange-500 dark:bg-orange-500 hover:bg-orange-600 dark:hover:bg-orange-600 text-white h-11 sm:h-14 rounded-xl sm:rounded-2xl text-xs sm:text-base font-bold flex items-center justify-center gap-1.5 sm:gap-3 shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:hover:bg-orange-500 disabled:cursor-not-allowed px-2"
-                >
-                  <span className="truncate">{isOutOfStock ? t('product_sold_out') : t('product_buy_now')}</span>
-                </button>
-              </div>
-            </div>
+            )}
 
             {product.groupBuyEnabled && !isOutOfStock && (
               <div className="rounded-xl sm:rounded-2xl border-2 border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-4 sm:p-6">
