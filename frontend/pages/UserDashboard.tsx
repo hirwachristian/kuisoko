@@ -118,7 +118,7 @@ const UserDashboard: React.FC = () => {
   type WishlistSort = 'default' | 'priceLowHigh' | 'priceHighLow' | 'stockStatus';
   const [wishlistSort, setWishlistSort] = useState<WishlistSort>('default');
   const [wishlistPage, setWishlistPage] = useState(1);
-  const WISHLIST_PER_PAGE = 4;
+  const WISHLIST_PER_PAGE = 8; // two full rows at the xl 4-column grid breakpoint
 
   useEffect(() => { setWishlistPage(1); }, [wishlistSearch, wishlistCategory, wishlistSort]);
 
