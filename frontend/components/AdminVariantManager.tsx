@@ -11,6 +11,9 @@ interface AdminVariantManagerProps {
   /** Maps a variant color to one of `images` - see Product.colorImages. */
   colorImages: Record<string, string>;
   onColorImagesChange: (colorImages: Record<string, string>) => void;
+  /** Same idea, keyed by size instead of color - see Product.sizeImages. */
+  sizeImages: Record<string, string>;
+  onSizeImagesChange: (sizeImages: Record<string, string>) => void;
   /** The product's own overall stock count - variant stock is a breakdown of it, so it can never
    * add up to more than this. */
   productStock: number;
@@ -18,7 +21,7 @@ interface AdminVariantManagerProps {
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onChange, images, colorImages, onColorImagesChange, productStock }) => {
+const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onChange, images, colorImages, onColorImagesChange, sizeImages, onSizeImagesChange, productStock }) => {
   const [selectedBulkColors, setSelectedBulkColors] = useState<string[]>([]);
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
@@ -94,10 +97,23 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     onColorImagesChange({ ...colorImages, [color]: url });
   };
 
+  const setSizeImage = (size: string, url: string) => {
+    onSizeImagesChange({ ...sizeImages, [size]: url });
+  };
+
   // Image-stock rows (see AdminImageStockManager) share this same flat array but don't belong
   // here at all - without this filter they'd fall into the "no color" bucket below and render as
   // a bogus empty size/price/stock row.
   const colorSizeVariants = variants.filter((v) => !v.imageUrl);
+
+  // Every distinct size across ALL variants (whichever color, or none at all), in first-appearance
+  // order - a size can show up under several different colors (e.g. "M" for both Red and Blue), but
+  // only needs one photo assignment here, not one per color it happens to appear under.
+  const uniqueSizes: string[] = [];
+  colorSizeVariants.forEach((v) => {
+    const size = v.size?.trim();
+    if (size && !uniqueSizes.includes(size)) uniqueSizes.push(size);
+  });
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
   // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
@@ -247,6 +263,45 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             </div>
           );
         })}
+
+        {/* One photo per distinct size, independent of which color(s) it appears under - mirrors
+            the per-color photo picker above, but keyed by size instead. Picking that size on the
+            product page jumps the gallery to it, same as a color's own assigned photo does. */}
+        {uniqueSizes.length > 0 && (
+          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+            <h5 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Photo per size</h5>
+            {images.length > 0 ? (
+              uniqueSizes.map((size) => (
+                <div key={size} className="flex items-center gap-3 flex-wrap">
+                  <span className="text-xs font-bold text-slate-700 dark:text-white w-14 shrink-0 truncate" title={size}>{size}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {images.map((url) => {
+                      const isSelected = sizeImages[size] === url;
+                      return (
+                        <button
+                          key={url}
+                          type="button"
+                          onClick={() => setSizeImage(size, url)}
+                          title={`Use this photo for size ${size}`}
+                          className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 ${isSelected ? 'border-emerald-600' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300'}`}
+                        >
+                          <img src={url} alt="" className="w-full h-full object-cover" />
+                          {isSelected && (
+                            <span className="absolute inset-0 bg-emerald-600/30 flex items-center justify-center">
+                              <Check size={16} className="text-white" strokeWidth={3} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-amber-600 dark:text-amber-400">Upload product images above to assign one to a size.</p>
+            )}
+          </div>
+        )}
 
         {/* Variants with no color set - a plain size-only product, or a row still being filled in.
             "Add size" is the counterpart to "Add color" below, for a product that varies by size

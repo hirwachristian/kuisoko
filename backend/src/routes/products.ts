@@ -47,7 +47,7 @@ function updateProductImageEmbedding(productId: string, imageUrl: string | undef
 const PRODUCT_COLUMNS = `
   p.id, p.name, p.description, p.price, p.discount, c.name AS category,
   p.sub_category AS "subCategory", p.images, p.thumbnail_images AS "thumbnailImages", p.video_urls AS "videoUrls", p.rating, p.reviews_count AS reviews,
-  p.stock, p.featured, p.color_images AS "colorImages", p.image_details AS "imageDetails", p.group_buy_enabled AS "groupBuyEnabled",
+  p.stock, p.featured, p.color_images AS "colorImages", p.size_images AS "sizeImages", p.image_details AS "imageDetails", p.group_buy_enabled AS "groupBuyEnabled",
   p.is_single_product AS "isSingleProduct"
 `;
 
@@ -254,6 +254,8 @@ const productSchema = z.object({
   // Maps a variant color to one of `images`, so the product page can jump the gallery to that
   // color's photo the moment it's picked.
   colorImages: z.record(z.string(), z.string()).default({}),
+  // Same idea, keyed by size instead of color.
+  sizeImages: z.record(z.string(), z.string()).default({}),
   // Maps an image URL to an optional name/description override - unset images (the common case)
   // just aren't a key in here, and the frontend falls back to the product's own name/description.
   imageDetails: z.record(z.string(), imageDetailSchema).default({}),
@@ -332,10 +334,10 @@ async function createProduct(data: z.infer<typeof productSchema>) {
     if (!categoryId) throw new HttpError(400, `Category "${data.category}" not found.`);
 
     const result = await client.query(
-      `INSERT INTO products (name, description, price, discount, category_id, sub_category, images, thumbnail_images, video_urls, stock, featured, color_images, image_details, group_buy_enabled, is_single_product)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      `INSERT INTO products (name, description, price, discount, category_id, sub_category, images, thumbnail_images, video_urls, stock, featured, color_images, size_images, image_details, group_buy_enabled, is_single_product)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING id`,
-      [data.name, data.description ?? null, data.price, data.discount ?? null, categoryId, data.subCategory, data.images, data.thumbnailImages, data.videoUrls, data.stock, data.featured, JSON.stringify(data.colorImages), JSON.stringify(data.imageDetails), data.groupBuyEnabled, data.isSingleProduct]
+      [data.name, data.description ?? null, data.price, data.discount ?? null, categoryId, data.subCategory, data.images, data.thumbnailImages, data.videoUrls, data.stock, data.featured, JSON.stringify(data.colorImages), JSON.stringify(data.sizeImages), JSON.stringify(data.imageDetails), data.groupBuyEnabled, data.isSingleProduct]
     );
     const id = result.rows[0].id;
     await insertVariants(client, id, data.variants);
@@ -387,6 +389,7 @@ const productUpdateSchema = z.object({
   featured: z.boolean().optional(),
   variants: z.array(variantSchema).optional(),
   colorImages: z.record(z.string(), z.string()).optional(),
+  sizeImages: z.record(z.string(), z.string()).optional(),
   imageDetails: z.record(z.string(), imageDetailSchema).optional(),
   groupBuyEnabled: z.boolean().optional(),
   isSingleProduct: z.boolean().optional(),
@@ -414,14 +417,16 @@ async function updateProduct(id: string, data: z.infer<typeof productUpdateSchem
          stock = COALESCE($10, stock),
          featured = COALESCE($11, featured),
          color_images = COALESCE($12, color_images),
-         image_details = COALESCE($13, image_details),
-         group_buy_enabled = COALESCE($14, group_buy_enabled),
-         is_single_product = COALESCE($15, is_single_product)
-       WHERE id = $16`,
+         size_images = COALESCE($13, size_images),
+         image_details = COALESCE($14, image_details),
+         group_buy_enabled = COALESCE($15, group_buy_enabled),
+         is_single_product = COALESCE($16, is_single_product)
+       WHERE id = $17`,
       [
         data.name ?? null, data.description ?? null, data.price ?? null, data.discount ?? null,
         categoryId, data.subCategory ?? null, data.images ?? null, data.thumbnailImages ?? null, data.videoUrls ?? null,
         data.stock ?? null, data.featured ?? null, data.colorImages !== undefined ? JSON.stringify(data.colorImages) : null,
+        data.sizeImages !== undefined ? JSON.stringify(data.sizeImages) : null,
         data.imageDetails !== undefined ? JSON.stringify(data.imageDetails) : null,
         data.groupBuyEnabled ?? null, data.isSingleProduct ?? null, id,
       ]
@@ -465,7 +470,7 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-const CSV_COLUMNS = ['id', 'name', 'description', 'price', 'discount', 'category', 'subCategory', 'stock', 'featured', 'images', 'videoUrls', 'colorImages', 'variants'] as const;
+const CSV_COLUMNS = ['id', 'name', 'description', 'price', 'discount', 'category', 'subCategory', 'stock', 'featured', 'images', 'videoUrls', 'colorImages', 'sizeImages', 'variants'] as const;
 
 // GET /api/products/export/csv - admin: full catalog as a spreadsheet-editable CSV. Multi-value
 // fields (images, videoUrls) are pipe-separated and variants are packed as "color:size:price:stock"
@@ -489,6 +494,7 @@ router.get('/export/csv', authenticate, requireAdmin, async (_req, res, next) =>
       images: (p.images || []).join('|'),
       videoUrls: (p.videoUrls || []).join('|'),
       colorImages: p.colorImages && Object.keys(p.colorImages).length > 0 ? JSON.stringify(p.colorImages) : '',
+      sizeImages: p.sizeImages && Object.keys(p.sizeImages).length > 0 ? JSON.stringify(p.sizeImages) : '',
       variants: (p.variants || []).map((v: any) => `${v.color ?? ''}:${v.size ?? ''}:${v.price}:${v.stock}`).join(';'),
     }));
     const csv = stringifyCsv(rows, { header: true, columns: CSV_COLUMNS as unknown as string[] });
@@ -528,6 +534,13 @@ function parseCsvRow(row: Record<string, string>) {
       data.colorImages = JSON.parse(val('colorImages'));
     } catch {
       throw new Error('colorImages is not valid JSON.');
+    }
+  }
+  if (val('sizeImages')) {
+    try {
+      data.sizeImages = JSON.parse(val('sizeImages'));
+    } catch {
+      throw new Error('sizeImages is not valid JSON.');
     }
   }
   if (val('variants')) {

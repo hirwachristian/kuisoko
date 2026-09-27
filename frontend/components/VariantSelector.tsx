@@ -8,9 +8,11 @@ interface VariantSelectorProps {
   /** Fires the moment a color is picked, before a size is - lets the product page jump its
    * gallery to that color's photo right away rather than waiting on a full variant match. */
   onColorChange?: (color: string | null) => void;
+  /** Same idea, fired the moment a size is picked. */
+  onSizeChange?: (size: string | null) => void;
 }
 
-const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSelect, onColorChange }) => {
+const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSelect, onColorChange, onSizeChange }) => {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
 
@@ -63,6 +65,10 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
   useEffect(() => {
     onColorChange?.(selectedColor);
   }, [selectedColor, onColorChange]);
+
+  useEffect(() => {
+    onSizeChange?.(selectedSize);
+  }, [selectedSize, onSizeChange]);
 
   return (
     <div className="space-y-4 sm:space-y-6">

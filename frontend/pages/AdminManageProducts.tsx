@@ -98,6 +98,7 @@ const AdminManageProducts: React.FC = () => {
   // variants, so it works even for a product with no color/size/image-stock variants at all.
   const [newProductThumbnailImages, setNewProductThumbnailImages] = useState<string[]>([]);
   const [newProductColorImages, setNewProductColorImages] = useState<Record<string, string>>({});
+  const [newProductSizeImages, setNewProductSizeImages] = useState<Record<string, string>>({});
   const [newProductImageDetails, setNewProductImageDetails] = useState<Record<string, { name?: string; description?: string }>>({});
   const [addFormErrors, setAddFormErrors] = useState<Record<string, string>>({});
 
@@ -120,6 +121,7 @@ const AdminManageProducts: React.FC = () => {
   const [editingProductVariants, setEditingProductVariants] = useState<ProductVariant[]>([]);
   const [editingProductThumbnailImages, setEditingProductThumbnailImages] = useState<string[]>([]);
   const [editingProductColorImages, setEditingProductColorImages] = useState<Record<string, string>>({});
+  const [editingProductSizeImages, setEditingProductSizeImages] = useState<Record<string, string>>({});
   const [editingProductImageDetails, setEditingProductImageDetails] = useState<Record<string, { name?: string; description?: string }>>({});
   const [editFormErrors, setEditFormErrors] = useState<Record<string, string>>({});
 
@@ -343,6 +345,7 @@ const AdminManageProducts: React.FC = () => {
       isSingleProduct: newProductIsSingleProduct,
       variants: newProductVariants,
       colorImages: newProductColorImages,
+      sizeImages: newProductSizeImages,
       imageDetails: newProductImageDetails,
     };
 
@@ -373,6 +376,7 @@ const AdminManageProducts: React.FC = () => {
     setEditingProductIsSingleProduct(product.isSingleProduct ?? true);
     setEditingProductVariants(product.variants || []);
     setEditingProductColorImages(product.colorImages || {});
+    setEditingProductSizeImages(product.sizeImages || {});
     setEditingProductImageDetails(product.imageDetails || {});
     setEditFormErrors({});
     setShowEditProductModal(true);
@@ -431,6 +435,7 @@ const AdminManageProducts: React.FC = () => {
       isSingleProduct: editingProductIsSingleProduct,
       variants: editingProductVariants,
       colorImages: editingProductColorImages,
+      sizeImages: editingProductSizeImages,
       imageDetails: editingProductImageDetails,
       rating: products.find(p => p.id === editingProductId)?.rating || 4.5, // Preserve existing rating
       reviews: products.find(p => p.id === editingProductId)?.reviews || 0, // Preserve existing reviews
@@ -890,6 +895,8 @@ const AdminManageProducts: React.FC = () => {
                   images={newProductImagePreviews}
                   colorImages={newProductColorImages}
                   onColorImagesChange={setNewProductColorImages}
+                  sizeImages={newProductSizeImages}
+                  onSizeImagesChange={setNewProductSizeImages}
                   productStock={parseInt(newProductStock) || 0}
                 />
               </div>
@@ -1187,6 +1194,8 @@ const AdminManageProducts: React.FC = () => {
                   images={editingProductImagePreviews}
                   colorImages={editingProductColorImages}
                   onColorImagesChange={setEditingProductColorImages}
+                  sizeImages={editingProductSizeImages}
+                  onSizeImagesChange={setEditingProductSizeImages}
                   productStock={parseInt(editingProductStock) || 0}
                 />
               </div>

@@ -44,6 +44,8 @@ export interface Product {
    * page jumps the gallery straight to its photo. Admin-assigned; a color with no entry here
    * just leaves the gallery where it was. */
   colorImages?: Record<string, string>;
+  /** Same idea as colorImages, but keyed by size (e.g. "M") instead of color. */
+  sizeImages?: Record<string, string>;
   /** Per-image name/description override, keyed by image URL (one of `images`) - both optional,
    * and an image with neither set just has no entry here. Falls back to this product's own
    * name/description wherever an image is shown without an override. */

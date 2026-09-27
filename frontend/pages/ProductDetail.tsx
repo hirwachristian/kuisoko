@@ -237,20 +237,35 @@ const ProductDetail: React.FC = () => {
     ? getFormattedPrice(selectedOriginalPrice)
     : null;
 
-  // Selecting a color jumps the gallery straight to its photo (if the admin assigned one) - the
-  // moment a size is also picked and add-to-cart/buy-now fires, this same photo (not necessarily
+  // Selecting a color (or, failing that, a size) jumps the gallery straight to its photo (if the
+  // admin assigned one) - the moment add-to-cart/buy-now fires, this same photo (not necessarily
   // images[0]) needs to be what's actually attached to the cart/order line, since that's what
   // ends up on the cart page, checkout, invoice, and admin order view. Since none of those read
   // anything but images[0], the simplest way to make all of them show the right photo without
-  // touching each one is to just move it to the front here.
-  const imagesForColor = (color: string | undefined) => {
-    const chosen = color ? product.colorImages?.[color] : undefined;
-    if (!chosen || !product.images.includes(chosen)) return product.images;
+  // touching each one is to just move it to the front here. Color wins over size when both have
+  // their own assigned photo - color defines the item's visual identity more than size does.
+  const imagesForVariant = (color: string | undefined, size: string | undefined) => {
+    const colorChosen = color ? product.colorImages?.[color] : undefined;
+    const sizeChosen = size ? product.sizeImages?.[size] : undefined;
+    const chosen =
+      colorChosen && product.images.includes(colorChosen) ? colorChosen :
+      sizeChosen && product.images.includes(sizeChosen) ? sizeChosen :
+      undefined;
+    if (!chosen) return product.images;
     return [chosen, ...product.images.filter((img) => img !== chosen)];
   };
 
   const handleColorChange = (color: string | null) => {
     const image = color ? product.colorImages?.[color] : undefined;
+    if (!image) return;
+    const index = displayImages.indexOf(image);
+    if (index === -1) return;
+    setActiveImgIndex(index);
+    setActiveVideoIndex(null);
+  };
+
+  const handleSizeChange = (size: string | null) => {
+    const image = size ? product.sizeImages?.[size] : undefined;
     if (!image) return;
     const index = displayImages.indexOf(image);
     if (index === -1) return;
@@ -273,7 +288,7 @@ const ProductDetail: React.FC = () => {
     // regardless of whichever photo happened to be on screen when Buy Now was clicked.
     const itemToBuy = selectedVariant ? {
       ...product,
-      images: imagesForColor(selectedVariant.color),
+      images: imagesForVariant(selectedVariant.color, selectedVariant.size),
       price: selectedVariant.price || product.price,
       selectedColor: selectedVariant.color,
       selectedSize: selectedVariant.size,
@@ -320,7 +335,7 @@ const ProductDetail: React.FC = () => {
     // item, not a selection, so Add to Cart always uses the first/main image.
     const itemToAdd = selectedVariant ? {
       ...product,
-      images: imagesForColor(selectedVariant.color),
+      images: imagesForVariant(selectedVariant.color, selectedVariant.size),
       price: selectedVariant.price || product.price,
       selectedColor: selectedVariant.color,
       selectedSize: selectedVariant.size,
@@ -550,7 +565,7 @@ const ProductDetail: React.FC = () => {
 
           {hasColorSizeVariants && (
             <div className="mb-4 sm:mb-6">
-              <VariantSelector variants={product.variants.filter((v) => !v.imageUrl)} onVariantSelect={setSelectedVariant} onColorChange={handleColorChange} />
+              <VariantSelector variants={product.variants.filter((v) => !v.imageUrl)} onVariantSelect={setSelectedVariant} onColorChange={handleColorChange} onSizeChange={handleSizeChange} />
             </div>
           )}
 
