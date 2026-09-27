@@ -25,6 +25,9 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const [selectedBulkColors, setSelectedBulkColors] = useState<string[]>([]);
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
+  // Which sizes are checked for the "assign one photo to several sizes at once" tool below -
+  // mirrors the Bulk Generate colors chips above, but for photo assignment instead of variants.
+  const [selectedSizesForPhoto, setSelectedSizesForPhoto] = useState<string[]>([]);
 
   // Generates whichever combination the admin actually filled in: both colors and sizes (the
   // full color x size cross product, as before), colors only (one variant per color, no size
@@ -99,6 +102,26 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
 
   const setSizeImage = (size: string, url: string) => {
     onSizeImagesChange({ ...sizeImages, [size]: url });
+  };
+
+  const clearSizeImage = (size: string) => {
+    const rest = { ...sizeImages };
+    delete rest[size];
+    onSizeImagesChange(rest);
+  };
+
+  const toggleSizeForPhoto = (size: string) => {
+    setSelectedSizesForPhoto((prev) => (prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]));
+  };
+
+  // Assigns one photo to every currently-checked size in one shot - e.g. a size chart photo
+  // shared by S, M and L, instead of clicking the same photo three separate times.
+  const assignPhotoToSelectedSizes = (url: string) => {
+    if (selectedSizesForPhoto.length === 0) return;
+    const updated = { ...sizeImages };
+    selectedSizesForPhoto.forEach((size) => { updated[size] = url; });
+    onSizeImagesChange(updated);
+    setSelectedSizesForPhoto([]);
   };
 
   // Image-stock rows (see AdminImageStockManager) share this same flat array but don't belong
@@ -266,24 +289,54 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
 
         {/* One photo per distinct size, independent of which color(s) it appears under - mirrors
             the per-color photo picker above, but keyed by size instead. Picking that size on the
-            product page jumps the gallery to it, same as a color's own assigned photo does. */}
+            product page jumps the gallery to it, same as a color's own assigned photo does.
+            Sizes are selected in bulk (same chip pattern as Bulk Generate's colors above) so one
+            photo - e.g. a size chart - can be assigned to several sizes in a single click instead
+            of repeating the same picker once per size. */}
         {uniqueSizes.length > 0 && (
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
-            <h5 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Photo per size</h5>
+          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+            <div>
+              <h5 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Photo per size</h5>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Select one or more sizes, then click a photo to assign it to all of them at once - handy when several sizes share the same photo (e.g. a size chart).
+              </p>
+            </div>
+
             {images.length > 0 ? (
-              uniqueSizes.map((size) => (
-                <div key={size} className="flex items-center gap-3 flex-wrap">
-                  <span className="text-xs font-bold text-slate-700 dark:text-white w-14 shrink-0 truncate" title={size}>{size}</span>
+              <>
+                <div>
+                  <label className="text-xs text-slate-500 dark:text-slate-400 mb-1.5 block">Select sizes</label>
+                  <div className="flex flex-wrap gap-2">
+                    {uniqueSizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => toggleSizeForPhoto(size)}
+                        className={`px-3 py-1 rounded-full text-xs font-medium border ${selectedSizesForPhoto.includes(size) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800'}`}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-500 dark:text-slate-400 mb-1.5 block">
+                    {selectedSizesForPhoto.length > 0
+                      ? `Click a photo to assign it to ${selectedSizesForPhoto.join(', ')}`
+                      : 'Select at least one size above, then pick its photo below'}
+                  </label>
                   <div className="flex flex-wrap gap-2">
                     {images.map((url) => {
-                      const isSelected = sizeImages[size] === url;
+                      const isSelected = selectedSizesForPhoto.length > 0 && selectedSizesForPhoto.every((s) => sizeImages[s] === url);
                       return (
                         <button
                           key={url}
                           type="button"
-                          onClick={() => setSizeImage(size, url)}
-                          title={`Use this photo for size ${size}`}
-                          className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 ${isSelected ? 'border-emerald-600' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300'}`}
+                          disabled={selectedSizesForPhoto.length === 0}
+                          onClick={() => assignPhotoToSelectedSizes(url)}
+                          title={selectedSizesForPhoto.length > 0 ? `Assign to ${selectedSizesForPhoto.join(', ')}` : 'Select a size first'}
+                          className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${isSelected ? 'border-emerald-600' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300'}`}
                         >
                           <img src={url} alt="" className="w-full h-full object-cover" />
                           {isSelected && (
@@ -296,7 +349,31 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     })}
                   </div>
                 </div>
-              ))
+
+                {/* Read-only summary of what's currently assigned, for a quick glance or a single
+                    one-off override without having to (de)select the bulk chips above for it. */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <label className="text-xs text-slate-500 dark:text-slate-400 block">Current assignment per size</label>
+                  {uniqueSizes.map((size) => (
+                    <div key={size} className="flex items-center gap-3">
+                      <span className="text-xs font-bold text-slate-700 dark:text-white w-14 shrink-0 truncate" title={size}>{size}</span>
+                      {sizeImages[size] ? (
+                        <button
+                          type="button"
+                          onClick={() => clearSizeImage(size)}
+                          title="Clear this size's photo"
+                          className="group relative w-9 h-9 rounded-md overflow-hidden border border-slate-200 dark:border-slate-800 shrink-0"
+                        >
+                          <img src={sizeImages[size]} alt="" className="w-full h-full object-cover" />
+                          <span className="absolute inset-0 bg-rose-600/0 group-hover:bg-rose-600/60 flex items-center justify-center text-white text-[9px] font-bold opacity-0 group-hover:opacity-100 transition-all">Clear</span>
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500 italic">No photo assigned</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : (
               <p className="text-xs text-amber-600 dark:text-amber-400">Upload product images above to assign one to a size.</p>
             )}
