@@ -498,6 +498,11 @@ const UserDashboard: React.FC = () => {
           >
             <Icon size={20} />
             {t(labelKey)}
+            {key === 'wishlist' && wishlist.length > 0 && (
+              <span className="ml-auto bg-rose-500 text-white text-[10px] font-black min-w-[18px] h-4.5 px-1 flex items-center justify-center rounded-full">
+                {wishlist.length}
+              </span>
+            )}
           </button>
         ))}
 
