@@ -368,20 +368,34 @@ const ProductDetail: React.FC = () => {
   const activeImageDetail = product.imageDetails?.[displayImages[activeImgIndex]];
   const similarProducts = products.filter(p => p.subCategory === product.subCategory && p.id !== product.id);
 
-  // Images and videos stay in their own arrays for the existing thumbnail click behavior, but
-  // swiping needs one ordered sequence (images first, then videos) to know what "next"/"previous"
-  // means across both.
-  const mediaCount = displayImages.length + displayVideos.length;
-  const activeMediaIndex = activeVideoIndex !== null ? displayImages.length + activeVideoIndex : activeImgIndex;
+  // Images and videos stay in their own state (activeImgIndex/activeVideoIndex) and arrays, but the
+  // thumbnail strip and swipe navigation both need one ordered sequence across both - normally
+  // every image (thumbnail-first, see displayImages above) followed by every video, but a starred
+  // VIDEO thumbnail needs to lead the whole sequence, not just win within its own type, so it
+  // visually opens first exactly like a starred image does.
+  type MediaItem = { type: 'image'; url: string; imgIndex: number } | { type: 'video'; url: string; videoIndex: number };
+  const mediaItems: MediaItem[] = (() => {
+    const imageItems: MediaItem[] = displayImages.map((url, imgIndex) => ({ type: 'image', url, imgIndex }));
+    const videoItems: MediaItem[] = displayVideos.map((url, videoIndex) => ({ type: 'video', url, videoIndex }));
+    if (explicitThumbnailVideoIndex < 0) return [...imageItems, ...videoItems];
+    const thumbVideoItem = videoItems[explicitThumbnailVideoIndex];
+    const restVideoItems = videoItems.filter((_, i) => i !== explicitThumbnailVideoIndex);
+    return [thumbVideoItem, ...imageItems, ...restVideoItems];
+  })();
+  const mediaCount = mediaItems.length;
+  const activeMediaIndex = mediaItems.findIndex((item) =>
+    item.type === 'image' ? activeVideoIndex === null && item.imgIndex === activeImgIndex : activeVideoIndex === item.videoIndex
+  );
 
   const goToMediaIndex = (index: number) => {
     if (mediaCount === 0) return;
     const wrapped = ((index % mediaCount) + mediaCount) % mediaCount;
-    if (wrapped < displayImages.length) {
-      setActiveImgIndex(wrapped);
+    const item = mediaItems[wrapped];
+    if (item.type === 'image') {
+      setActiveImgIndex(item.imgIndex);
       setActiveVideoIndex(null);
     } else {
-      setActiveVideoIndex(wrapped - displayImages.length);
+      setActiveVideoIndex(item.videoIndex);
     }
   };
 
@@ -486,28 +500,29 @@ const ProductDetail: React.FC = () => {
             </div>
           )}
           <div className="flex gap-2 sm:gap-4 flex-wrap">
-            {displayImages.map((img, i) => (
-              <div key={`img-${i}`} className="flex flex-col items-center gap-1">
+            {mediaItems.map((item) =>
+              item.type === 'image' ? (
+                <div key={`img-${item.imgIndex}`} className="flex flex-col items-center gap-1">
+                  <button
+                    onClick={() => { setActiveImgIndex(item.imgIndex); setActiveVideoIndex(null); }}
+                    className={`w-14 h-14 sm:w-24 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden bg-white border-2 transition-all ${activeVideoIndex === null && activeImgIndex === item.imgIndex ? 'border-emerald-600 shadow-lg' : 'border-slate-100 opacity-60'}`}
+                    aria-label={t('detail_view_image', { n: item.imgIndex + 1 })}
+                  >
+                    <img src={item.url} alt={product.imageDetails?.[item.url]?.name || `${product.name} thumbnail ${item.imgIndex + 1}`} className="w-full h-full object-contain p-1 sm:p-1.5" />
+                  </button>
+                </div>
+              ) : (
                 <button
-                  onClick={() => { setActiveImgIndex(i); setActiveVideoIndex(null); }}
-                  className={`w-14 h-14 sm:w-24 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden bg-white border-2 transition-all ${activeVideoIndex === null && activeImgIndex === i ? 'border-emerald-600 shadow-lg' : 'border-slate-100 opacity-60'}`}
-                  aria-label={t('detail_view_image', { n: i + 1 })}
+                  key={`video-${item.videoIndex}`}
+                  onClick={() => setActiveVideoIndex(item.videoIndex)}
+                  className={`relative w-14 h-14 sm:w-24 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden bg-slate-900 border-2 transition-all flex items-center justify-center ${activeVideoIndex === item.videoIndex ? 'border-emerald-600 shadow-lg' : 'border-slate-100 opacity-60'}`}
+                  aria-label={t('detail_view_video', { n: item.videoIndex + 1 })}
                 >
-                  <img src={img} alt={product.imageDetails?.[img]?.name || `${product.name} thumbnail ${i + 1}`} className="w-full h-full object-contain p-1 sm:p-1.5" />
+                  <video src={item.url} className="w-full h-full object-cover opacity-70" muted />
+                  <Play size={18} className="absolute text-white fill-white drop-shadow sm:w-7 sm:h-7" />
                 </button>
-              </div>
-            ))}
-            {displayVideos.map((videoUrl, i) => (
-              <button
-                key={`video-${i}`}
-                onClick={() => setActiveVideoIndex(i)}
-                className={`relative w-14 h-14 sm:w-24 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden bg-slate-900 border-2 transition-all flex items-center justify-center ${activeVideoIndex === i ? 'border-emerald-600 shadow-lg' : 'border-slate-100 opacity-60'}`}
-                aria-label={t('detail_view_video', { n: i + 1 })}
-              >
-                <video src={videoUrl} className="w-full h-full object-cover opacity-70" muted />
-                <Play size={18} className="absolute text-white fill-white drop-shadow sm:w-7 sm:h-7" />
-              </button>
-            ))}
+              )
+            )}
           </div>
         </div>
 
