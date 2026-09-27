@@ -1078,6 +1078,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    const loggedOutEmail = user?.email;
     setUser(null);
     setToken(null);
     // Without this, Google Identity Services keeps "remembering" whichever Google account was
@@ -1089,6 +1090,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // script is only ever loaded by GoogleSignInButton on the sign-in/sign-up pages - there's
     // nothing to disable if it was never loaded this session.
     window.google?.accounts?.id?.disableAutoSelect();
+    // Goes further than disableAutoSelect: fully severs the Google<->KuISOKO connection for this
+    // account via the browser's FedCM Disconnect API, so the personalized "Continue as [name]"
+    // button shortcut stops appearing entirely on this browser, not just becomes switchable via
+    // its dropdown. Google (not us) runs the actual disconnect endpoint - the browser talks to it
+    // directly once we make this call, no backend work needed on our side. Best-effort: browsers
+    // without FedCM support don't have IdentityCredential at all, and an account that never
+    // actually signed in with Google has no real connection to sever either way - both cases just
+    // silently no-op here.
+    const identityCredential = (window as any).IdentityCredential;
+    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+    if (loggedOutEmail && googleClientId && typeof identityCredential?.disconnect === 'function') {
+      identityCredential
+        .disconnect({
+          configURL: 'https://accounts.google.com/gsi/fedcm.json',
+          clientId: googleClientId,
+          accountHint: loggedOutEmail,
+        })
+        .catch(() => {});
+    }
     showToast('You have been logged out.', 'info');
   };
 
