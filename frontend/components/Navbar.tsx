@@ -388,7 +388,7 @@ const Navbar = () => {
       <nav className="relative bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-1 sm:px-1.5 lg:px-1.5">
         <div className="flex justify-between items-center h-20 gap-1">
-          <Link to="/" className="flex items-center shrink-0 lg:mr-6 xl:mr-8">
+          <Link to="/" className="flex items-center shrink-0 lg:mr-12 xl:mr-16">
             <KuISOKOLogoSVG className="h-7 lg:h-8 w-auto" />
           </Link>
 
