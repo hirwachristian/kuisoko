@@ -604,7 +604,18 @@ const Navbar = () => {
 
 
       {isMenuOpen && (
-        <div className="lg:hidden bg-white border-t border-slate-200 fade-in absolute top-20 left-0 w-full h-[calc(100vh_-_80px)] overflow-y-auto overscroll-contain z-40">
+        // This panel is positioned relative to <nav> itself (its nearest positioned ancestor), so
+        // top-full - "right at nav's own bottom edge" - already lands in the right place whether
+        // or not the announcement banner above it (Banner.tsx, inside this same sticky header) is
+        // showing, with no measurement needed for that part. The height, though, has to come from
+        // the *combined* banner+nav height (the already-measured headerHeight, see the
+        // ResizeObserver above) - vh-based sizing doesn't know about that local positioning
+        // context, so without it the panel would overshoot the viewport's bottom edge by however
+        // tall the banner currently is.
+        <div
+          className="lg:hidden bg-white border-t border-slate-200 fade-in absolute top-full left-0 w-full overflow-y-auto overscroll-contain z-40"
+          style={{ height: `calc(100vh - ${headerHeight}px)` }}
+        >
           <div className="p-6 pb-0">
            <div className="relative">
             <button
