@@ -362,6 +362,33 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             Its stock counts toward this product's total stock ({productStock}) - currently {totalVariantStock} allocated across every size and color, same as the colored rows above.
           </p>
 
+          {/* A size's stock is one number belonging to the size itself, not to any photo it's
+              checked on - shown exactly once here, separately from the per-photo checkboxes below,
+              so editing it can never look like it "spread" from one photo to another (it's the
+              same number wherever it's shown, because it's the same size). */}
+          {uniqueSizes.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800 mt-1">
+              {uniqueSizes.map((size) => {
+                const solo = soloSizeVariant(size);
+                return (
+                  <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <span>{size} stock:</span>
+                    {solo ? (
+                      <input
+                        type="number"
+                        value={isNaN(solo.stock) ? '' : solo.stock}
+                        onChange={(e) => updateVariant(solo.id, 'stock', e.target.value === '' ? 0 : parseInt(e.target.value))}
+                        className="w-14 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                      />
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500">{stockForSize(size)} (split across colors above)</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {uniqueSizes.length > 0 && (
             images.length > 0 ? (
               <div className="space-y-3 pt-1">
@@ -371,29 +398,16 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
                       {uniqueSizes.map((size) => {
                         const checked = (sizeImages[size] ?? []).includes(url);
-                        const solo = soloSizeVariant(size);
                         return (
-                          <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                            <label className="flex items-center gap-1.5 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleSizeForImage(size, url)}
-                                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-700 accent-emerald-700"
-                              />
-                              {size}
-                            </label>
-                            {solo ? (
-                              <input
-                                type="number"
-                                value={isNaN(solo.stock) ? '' : solo.stock}
-                                onChange={(e) => updateVariant(solo.id, 'stock', e.target.value === '' ? 0 : parseInt(e.target.value))}
-                                className="w-14 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                              />
-                            ) : (
-                              <span className="text-slate-400 dark:text-slate-500">({stockForSize(size)})</span>
-                            )}
-                          </div>
+                          <label key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSizeForImage(size, url)}
+                              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-700 accent-emerald-700"
+                            />
+                            {size}
+                          </label>
                         );
                       })}
                     </div>
