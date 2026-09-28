@@ -188,13 +188,13 @@ const ProductDetail: React.FC = () => {
     (!!explicitThumbnail && activeVideoIndex === null && currentImage === explicitThumbnail) ||
     (explicitThumbnailVideoIndex >= 0 && activeVideoIndex === explicitThumbnailVideoIndex);
 
-  // A "pure" per-image-stock row (imageUrl set, no color, no size) signals this product is
-  // fundamentally in per-image-stock mode - the gallery itself is the picker, and any size checked
-  // for one of its photos (AdminImageStockManager) is a refinement WITHIN that, not a separate
-  // color/size dimension. Only once there's no such row does a size or color make this a regular
-  // color/size product instead (VariantSelector below).
-  const hasPureImageStockRow = (product.variants || []).some((v) => v.imageUrl && !v.color && !v.size);
-  const hasColorSizeVariants = !hasPureImageStockRow && (product.variants || []).some((v) => v.color || v.size);
+  // A "real" color/size variant (Bulk Generate / AdminVariantManager) never carries its own
+  // imageUrl - that's reserved for AdminImageStockManager's rows (a photo's own base stock, or a
+  // size checked for one specific photo there). So this only counts a row with no imageUrl at
+  // all, on purpose: a product with genuine, stocked color/size variants must always win here,
+  // even if it also happens to have stray/leftover per-image rows sitting alongside them (e.g. an
+  // admin who briefly touched that section) - those must never make its real variants disappear.
+  const hasColorSizeVariants = (product.variants || []).some((v) => (v.color || v.size) && !v.imageUrl);
   // Per-image stock is "instead of" color/size (AdminImageStockManager's own framing) - a product
   // is meant to use exactly one of the two systems. If real color/size variants exist, any
   // stray/leftover image-stock rows (e.g. an admin who touched both sections) must never affect
@@ -615,7 +615,7 @@ const ProductDetail: React.FC = () => {
 
           {hasColorSizeVariants && (
             <div className="mb-4 sm:mb-6">
-              <VariantSelector variants={product.variants.filter((v) => v.color || v.size)} onVariantSelect={handleVariantSelect} onColorChange={handleColorChange} onSizeChange={handleSizeChange} />
+              <VariantSelector variants={product.variants.filter((v) => (v.color || v.size) && !v.imageUrl)} onVariantSelect={handleVariantSelect} onColorChange={handleColorChange} onSizeChange={handleSizeChange} />
             </div>
           )}
 
