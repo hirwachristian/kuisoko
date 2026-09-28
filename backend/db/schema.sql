@@ -177,7 +177,9 @@ CREATE TABLE product_variants (
   size        TEXT,
   price       NUMERIC(12,2) NOT NULL CHECK (price >= 0),
   stock       INT NOT NULL DEFAULT 0 CHECK (stock >= 0),
-  image_url   TEXT -- set (with color/size NULL) for a per-image-stock row instead of a color/size one
+  image_url   TEXT -- pure per-image-stock row when set with color/size both NULL; when set together
+                    -- with size (color still NULL), it's one of several photos checked for that size,
+                    -- each independently stock-tracked (see AdminVariantManager's "Photo per size")
 );
 CREATE INDEX idx_product_variants_product_id ON product_variants(product_id);
 

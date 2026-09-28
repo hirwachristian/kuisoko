@@ -361,11 +361,17 @@ export async function insertOrder(
       // the product as a whole still looks in stock.
       let variantId: string | null = null;
       if (item.selectedColor || item.selectedSize) {
+        // A size with more than one photo checked for it (see AdminVariantManager's "Photo per
+        // size") is really several independently-stocked rows sharing that size - the image_url
+        // clause picks the exact one the customer chose. A row with no image_url at all (the
+        // ordinary, single-photo-or-none case) always matches regardless of item.image, so this
+        // is a no-op for every other product.
         const variantResult = await client.query(
           `SELECT id, stock FROM product_variants
            WHERE product_id = $1 AND color IS NOT DISTINCT FROM $2 AND size IS NOT DISTINCT FROM $3
+             AND (image_url IS NULL OR image_url = $4)
            FOR UPDATE`,
-          [item.productId, item.selectedColor ?? null, item.selectedSize ?? null]
+          [item.productId, item.selectedColor ?? null, item.selectedSize ?? null, item.image ?? null]
         );
         if (variantResult.rowCount! > 0) {
           const variant = variantResult.rows[0];

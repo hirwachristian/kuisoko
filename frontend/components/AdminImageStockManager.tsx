@@ -22,8 +22,12 @@ const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const AdminImageStockManager: React.FC<AdminImageStockManagerProps> = ({ images, variants, onChange, productStock }) => {
   if (images.length === 0) return null;
 
-  const otherVariants = variants.filter((v) => !v.imageUrl);
-  const imageVariants = variants.filter((v) => v.imageUrl);
+  // A row only belongs to this per-image-stock system when it's PURELY that - imageUrl set with
+  // no color and no size. A row that also has a size (a solo size with more than one photo, each
+  // independently stocked - see AdminVariantManager's "Photo per size") stays that component's own
+  // row entirely; passing it through untouched here keeps the two admin UIs from fighting over it.
+  const otherVariants = variants.filter((v) => !(v.imageUrl && !v.color?.trim() && !v.size?.trim()));
+  const imageVariants = variants.filter((v) => v.imageUrl && !v.color?.trim() && !v.size?.trim());
   const variantForImage = (url: string) => imageVariants.find((v) => v.imageUrl === url);
 
   const setImageStock = (url: string, stock: number) => {

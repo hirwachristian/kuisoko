@@ -181,8 +181,12 @@ const ProductDetail: React.FC = () => {
 
   // An alternative to color/size variants for a product that isn't meant to vary by either, but
   // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
-  // whichever photo is currently on screen (`currentImage`) IS the selection.
-  const hasColorSizeVariants = (product.variants || []).some((v) => !v.imageUrl);
+  // whichever photo is currently on screen (`currentImage`) IS the selection. A variant counts as
+  // color/size here whenever it actually HAS a color or size, even if it also carries its own
+  // imageUrl (a size with several photos checked for it, each independently stocked - see
+  // AdminVariantManager's "Photo per size") - imageUrl there is just an attribute of a size
+  // variant, not a sign it belongs to the unrelated per-image-stock system below.
+  const hasColorSizeVariants = (product.variants || []).some((v) => v.color || v.size);
   // Per-image stock is "instead of" color/size (AdminImageStockManager's own framing) - a product
   // is meant to use exactly one of the two systems. If real color/size variants exist, any
   // stray/leftover image-stock rows (e.g. an admin who touched both sections) must never affect
@@ -244,11 +248,12 @@ const ProductDetail: React.FC = () => {
   // anything but images[0], the simplest way to make all of them show the right photo without
   // touching each one is to just move it to the front here. Color wins over size when both have
   // their own assigned photo - color defines the item's visual identity more than size does.
-  const imagesForVariant = (color: string | undefined, size: string | undefined) => {
+  const imagesForVariant = (color: string | undefined, size: string | undefined, variantImage?: string) => {
     const colorChosen = color ? product.colorImages?.[color] : undefined;
-    // A size can have several photos checked (unlike a color) - the first one just stands in as
-    // "the" representative photo here, for cart/order purposes.
-    const sizeChosen = size ? product.sizeImages?.[size]?.[0] : undefined;
+    // A dual variant's own imageUrl (a size with more than one photo checked for it, each its own
+    // stock - see AdminVariantManager's "Photo per size") is the exact photo the shopper picked,
+    // so it wins over sizeImages' merely-representative first photo for an ordinary size.
+    const sizeChosen = variantImage || (size ? product.sizeImages?.[size]?.[0] : undefined);
     const chosen =
       colorChosen && product.images.includes(colorChosen) ? colorChosen :
       sizeChosen && product.images.includes(sizeChosen) ? sizeChosen :
@@ -276,6 +281,19 @@ const ProductDetail: React.FC = () => {
     setActiveVideoIndex(null);
   };
 
+  // Wraps setSelectedVariant: when the resolved variant carries its own imageUrl (a size with
+  // more than one photo checked for it, where the shopper just picked which one - see
+  // VariantSelector), jump the gallery straight to that exact photo, the same way picking a color
+  // or a single-photo size already does via handleColorChange/handleSizeChange above.
+  const handleVariantSelect = (variant: ProductVariant | null) => {
+    setSelectedVariant(variant);
+    if (!variant?.imageUrl) return;
+    const index = displayImages.indexOf(variant.imageUrl);
+    if (index === -1) return;
+    setActiveImgIndex(index);
+    setActiveVideoIndex(null);
+  };
+
   const handleBuyNow = () => {
     if (hasColorSizeVariants && !selectedVariant) {
       alert(t('detail_select_color_size'));
@@ -291,11 +309,11 @@ const ProductDetail: React.FC = () => {
     // regardless of whichever photo happened to be on screen when Buy Now was clicked.
     const itemToBuy = selectedVariant ? {
       ...product,
-      images: imagesForVariant(selectedVariant.color, selectedVariant.size),
+      images: imagesForVariant(selectedVariant.color, selectedVariant.size, selectedVariant.imageUrl),
       price: selectedVariant.price || product.price,
       selectedColor: selectedVariant.color,
       selectedSize: selectedVariant.size,
-      selectedImage: currentImage,
+      selectedImage: selectedVariant.imageUrl || currentImage,
     } : imageStockVariant ? {
       ...product,
       price: imageStockVariant.price || product.price,
@@ -338,11 +356,11 @@ const ProductDetail: React.FC = () => {
     // item, not a selection, so Add to Cart always uses the first/main image.
     const itemToAdd = selectedVariant ? {
       ...product,
-      images: imagesForVariant(selectedVariant.color, selectedVariant.size),
+      images: imagesForVariant(selectedVariant.color, selectedVariant.size, selectedVariant.imageUrl),
       price: selectedVariant.price || product.price,
       selectedColor: selectedVariant.color,
       selectedSize: selectedVariant.size,
-      selectedImage: currentImage,
+      selectedImage: selectedVariant.imageUrl || currentImage,
     } : imageStockVariant ? {
       ...product,
       price: imageStockVariant.price || product.price,
@@ -568,7 +586,7 @@ const ProductDetail: React.FC = () => {
 
           {hasColorSizeVariants && (
             <div className="mb-4 sm:mb-6">
-              <VariantSelector variants={product.variants.filter((v) => !v.imageUrl)} onVariantSelect={setSelectedVariant} onColorChange={handleColorChange} onSizeChange={handleSizeChange} />
+              <VariantSelector variants={product.variants.filter((v) => v.color || v.size)} onVariantSelect={handleVariantSelect} onColorChange={handleColorChange} onSizeChange={handleSizeChange} />
             </div>
           )}
 
