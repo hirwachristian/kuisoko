@@ -25,9 +25,6 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const [selectedBulkColors, setSelectedBulkColors] = useState<string[]>([]);
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
-  const [newSizeOnlyName, setNewSizeOnlyName] = useState('');
-  const [newSizeOnlyStock, setNewSizeOnlyStock] = useState('');
-  const [newSizeOnlyError, setNewSizeOnlyError] = useState('');
 
   // Generates whichever combination the admin actually filled in: both colors and sizes (the
   // full color x size cross product, as before), colors only (one variant per color, no size
@@ -80,25 +77,6 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     onChange([...variants, { id: newId(), sku: '', color: '', size: '', price: 0, stock: 0 }]);
   };
 
-  // Same as addSizeOnlyVariant, but with the size name and stock filled in up front - lets a size
-  // (and its stock) be created directly from the Photo per size box below, instead of having to
-  // first generate it via Bulk Generate above and only then find its row to set stock on. Blocked
-  // when the size already exists anywhere (colored or not) so this can never create a confusing
-  // second, disconnected row for the same size.
-  const addSizeWithStock = () => {
-    const size = newSizeOnlyName.trim();
-    if (!size) return;
-    if (uniqueSizes.includes(size)) {
-      setNewSizeOnlyError(`"${size}" already exists above - edit its stock there instead.`);
-      return;
-    }
-    const stock = newSizeOnlyStock.trim() === '' ? 0 : parseInt(newSizeOnlyStock, 10);
-    onChange([...variants, { id: newId(), sku: '', color: '', size, price: 0, stock: isNaN(stock) ? 0 : stock }]);
-    setNewSizeOnlyName('');
-    setNewSizeOnlyStock('');
-    setNewSizeOnlyError('');
-  };
-
   const addNewColor = () => {
     const color = newColorName.trim();
     if (!color) return;
@@ -134,63 +112,25 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     }
   };
 
-  // Pure per-image-stock rows (see AdminImageStockManager - imageUrl set, no color, no size) share
-  // this same flat array but don't belong here at all. A row with a color and/or size DOES belong
-  // here even if it also carries its own imageUrl (a solo size with more than one photo, each
-  // independently stocked - see togglePhotoForSize below) - that's just an attribute of the row,
-  // not a sign it belongs to the unrelated per-image-stock system.
-  const colorSizeVariants = variants.filter((v) => v.color?.trim() || v.size?.trim());
+  // Pure per-image-stock rows, and a solo size's own photo+stock breakdown (both imageUrl-tagged -
+  // see AdminImageStockManager, which owns both), share this same flat array but don't belong here
+  // at all - a size only lives here while it's still colored, or hasn't been checked on any photo
+  // yet (a bare, no-color row from Bulk Generate, shown in "Sizes without a color" below).
+  const colorSizeVariants = variants.filter((v) => (v.color?.trim() || v.size?.trim()) && !v.imageUrl);
 
-  // Every distinct size across ALL variants (whichever color, or none at all), in first-appearance
-  // order - a size can show up under several different colors (e.g. "M" for both Red and Blue), but
-  // only needs one photo assignment here, not one per color it happens to appear under.
-  const uniqueSizes: string[] = [];
+  // Every distinct size that has at least one real color - a solo size (no color at all) is
+  // managed entirely in "Per-image stock & price" below instead, since that's where a solo size's
+  // own photo+stock breakdown lives once it's checked on a photo.
+  const coloredSizes: string[] = [];
   colorSizeVariants.forEach((v) => {
     const size = v.size?.trim();
-    if (size && !uniqueSizes.includes(size)) uniqueSizes.push(size);
+    if (size && v.color?.trim() && !coloredSizes.includes(size)) coloredSizes.push(size);
   });
 
-  // Total stock for a size across every color/row it appears under - shown next to its checkbox
-  // below purely for reference while assigning photos, not something edited from here (stock is
-  // still only ever edited in the "Sizes, price & stock" rows above, per color).
+  // Total stock for a size across every color it appears under - shown next to its checkbox below
+  // purely for reference while assigning photos, not something edited from here (stock is still
+  // only ever edited in the "Sizes, price & stock" rows above, per color).
   const stockForSize = (size: string) => colorSizeVariants.filter((v) => v.size === size).reduce((sum, v) => sum + (v.stock || 0), 0);
-
-  // True when a size has no color association at all - only such a size can have each of its
-  // checked photos independently stocked (splitting stock per photo AND per color at once isn't
-  // supported). A size split across colors (e.g. Red-40 and Blue-40) keeps one shared photo and
-  // one combined stock number, shown read-only below; its stock stays edited on the rows above.
-  const isSoloSize = (size: string) => colorSizeVariants.filter((v) => v.size?.trim() === size).every((v) => !v.color?.trim());
-
-  // Every row for a solo size - normally just one, or more than one once a second (or later)
-  // photo has been checked for it, each with its own stock.
-  const soloVariantsForSize = (size: string) => colorSizeVariants.filter((v) => !v.color?.trim() && v.size?.trim() === size);
-
-  // Checking a photo for a solo size creates (or tags) its own stock-bearing row - unlike a
-  // colored size's checkbox, which only ever toggles which of `sizeImages` a size points at for
-  // display, with one shared stock number regardless of how many photos are checked. The first
-  // photo checked just tags whatever bare (no-photo-yet) row already exists, preserving its
-  // stock; unchecking it goes back to bare rather than deleting the row, for the same reason.
-  // A second (or later) photo always gets a brand new row, since it's now a genuinely separate
-  // stock line, not just another name for the same one - and unchecking one of several removes
-  // only that row.
-  const togglePhotoForSize = (size: string, url: string) => {
-    const matches = soloVariantsForSize(size);
-    const existing = matches.find((v) => v.imageUrl === url);
-    if (existing) {
-      if (matches.length === 1) {
-        onChange(variants.map((v) => (v.id === existing.id ? { ...v, imageUrl: undefined } : v)));
-      } else {
-        onChange(variants.filter((v) => v.id !== existing.id));
-      }
-      return;
-    }
-    const bare = matches.find((v) => !v.imageUrl);
-    if (bare) {
-      onChange(variants.map((v) => (v.id === bare.id ? { ...v, imageUrl: url } : v)));
-    } else {
-      onChange([...variants, { id: newId(), sku: '', color: '', size, imageUrl: url, price: 0, stock: 0 }]);
-    }
-  };
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
   // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
@@ -341,138 +281,40 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
           );
         })}
 
-        {/* One photo per distinct size, independent of which color(s) it appears under - mirrors
-            the per-color photo picker above, but keyed by size instead. Picking that size on the
-            product page jumps the gallery to it, same as a color's own assigned photo does. Laid
-            out photo-first (each photo on the left, every size as a checkbox on its right) so one
-            photo can be checked for several sizes at once - e.g. a single size-chart photo
-            covering S, M and L - and, independently, one size can also be checked on more than
-            one photo (checking it here never unchecks it elsewhere) - both directions are
-            genuinely many-to-many. Always shown (not just once sizes already exist) so a size can
-            be created here directly, with its own stock, instead of only ever being reachable
-            after Bulk Generate above has already produced it. */}
-        <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
-          <div>
-            <h5 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Photo per size</h5>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              For each photo, check off every size it should represent - a photo can stand for more than one size, and a size can appear on more than one photo.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-2 pt-1">
-            <div className="flex-1 min-w-[140px]">
-              <label className="text-xs text-slate-500 dark:text-slate-400 mb-1 block">New size (no color)</label>
-              <input
-                type="text"
-                value={newSizeOnlyName}
-                onChange={(e) => { setNewSizeOnlyName(e.target.value); setNewSizeOnlyError(''); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSizeWithStock(); } }}
-                placeholder="e.g. 40 or L"
-                className={`w-full ${rowInputClass}`}
-              />
+        {/* One photo per distinct colored size, independent of which color(s) it appears under -
+            mirrors the per-color photo picker above, but keyed by size instead. Picking that size
+            on the product page jumps the gallery to it, same as a color's own assigned photo does.
+            Laid out photo-first (each photo on the left, every size as a checkbox on its right) so
+            one photo can be checked for several sizes at once - e.g. a single size-chart photo
+            covering S, M and L - and, independently, one size can also be checked on more than one
+            photo (checking it here never unchecks it elsewhere) - both directions are genuinely
+            many-to-many. A size with no color at all isn't shown here - its own photo+stock
+            breakdown lives in "Per-image stock & price" below instead. */}
+        {coloredSizes.length > 0 && (
+          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+            <div>
+              <h5 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Photo per size</h5>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                For each photo, check off every size it should represent - a photo can stand for more than one size, and a size can appear on more than one photo.
+              </p>
             </div>
-            <div className="w-24">
-              <label className="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Stock</label>
-              <input
-                type="number"
-                value={newSizeOnlyStock}
-                onChange={(e) => setNewSizeOnlyStock(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSizeWithStock(); } }}
-                placeholder="0"
-                className={`w-full ${rowInputClass}`}
-              />
-            </div>
-            <button type="button" onClick={addSizeWithStock} className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-bold flex items-center gap-1 shrink-0">
-              <Plus size={16} /> Add size
-            </button>
-          </div>
-          {newSizeOnlyError && <p className="text-xs text-rose-600 dark:text-rose-400">{newSizeOnlyError}</p>}
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Its stock counts toward this product's total stock ({productStock}) - currently {totalVariantStock} allocated across every size and color, same as the colored rows above.
-          </p>
 
-          {/* A colored size's stock is one shared number belonging to the size itself, not to any
-              photo it's checked on - shown once here, separately from its plain checkboxes below.
-              A solo size with just one photo (or none yet) works the same way. A solo size with
-              more than one photo is different on purpose now: each photo is its own stock-bearing
-              item, so there's no single number to show here - it's edited per photo in the grid
-              below instead. */}
-          {uniqueSizes.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800 mt-1">
-              {uniqueSizes.map((size) => {
-                if (isSoloSize(size)) {
-                  const rows = soloVariantsForSize(size);
-                  if (rows.length > 1) {
-                    const total = rows.reduce((sum, v) => sum + (v.stock || 0), 0);
-                    return (
-                      <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                        <span>{size}:</span>
-                        <span className="text-slate-400 dark:text-slate-500">{total} total - stock set per photo below</span>
-                      </div>
-                    );
-                  }
-                  const v = rows[0];
-                  if (!v) return null;
-                  return (
-                    <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                      <span>{size} stock:</span>
-                      <input
-                        type="number"
-                        value={isNaN(v.stock) ? '' : v.stock}
-                        onChange={(e) => updateVariant(v.id, 'stock', e.target.value === '' ? 0 : parseInt(e.target.value))}
-                        className="w-14 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                      />
-                    </div>
-                  );
-                }
-                return (
-                  <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                    <span>{size} stock:</span>
-                    <span className="text-slate-400 dark:text-slate-500">{stockForSize(size)} (split across colors above)</span>
-                  </div>
-                );
-              })}
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
+              {coloredSizes.map((size) => (
+                <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <span>{size} stock:</span>
+                  <span className="text-slate-400 dark:text-slate-500">{stockForSize(size)} (split across colors above)</span>
+                </div>
+              ))}
             </div>
-          )}
 
-          {uniqueSizes.length > 0 && (
-            images.length > 0 ? (
+            {images.length > 0 ? (
               <div className="space-y-3 pt-1">
                 {images.map((url) => (
                   <div key={url} className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/40">
                     <img src={url} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-800 shrink-0" />
                     <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
-                      {uniqueSizes.map((size) => {
-                        if (isSoloSize(size)) {
-                          const rows = soloVariantsForSize(size);
-                          const variant = rows.find((v) => v.imageUrl === url);
-                          const checked = !!variant;
-                          // Once a size has more than one photo, each checked one shows its own
-                          // stock right here, since that's now the only place it's edited (the
-                          // strip above just shows their total, read-only).
-                          const showInlineStock = checked && rows.length > 1 && variant;
-                          return (
-                            <div key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                              <label className="flex items-center gap-1.5 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => togglePhotoForSize(size, url)}
-                                  className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-700 accent-emerald-700"
-                                />
-                                {size}
-                              </label>
-                              {showInlineStock && variant && (
-                                <input
-                                  type="number"
-                                  value={isNaN(variant.stock) ? '' : variant.stock}
-                                  onChange={(e) => updateVariant(variant.id, 'stock', e.target.value === '' ? 0 : parseInt(e.target.value))}
-                                  className="w-14 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                                />
-                              )}
-                            </div>
-                          );
-                        }
+                      {coloredSizes.map((size) => {
                         const checked = (sizeImages[size] ?? []).includes(url);
                         return (
                           <label key={size} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -492,9 +334,9 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
               </div>
             ) : (
               <p className="text-xs text-amber-600 dark:text-amber-400 pt-1">Upload product images above to assign one to a size.</p>
-            )
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Variants with no color set - a plain size-only product, or a row still being filled in.
             "Add size" is the counterpart to "Add color" below, for a product that varies by size

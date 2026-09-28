@@ -15,10 +15,6 @@ interface VariantSelectorProps {
 const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSelect, onColorChange, onSizeChange }) => {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  // Only meaningful for a size with no color at all AND more than one photo checked for it (see
-  // AdminVariantManager's "Photo per size") - each photo is then its own independently-stocked
-  // row, so the shopper must also pick which one, the same way they'd pick a color.
-  const [selectedSizePhoto, setSelectedSizePhoto] = useState<string | null>(null);
 
   // A product's variants can vary by color only, size only, or both - only the dimensions that
   // actually appear among this product's variants are shown/required below. Matches the mobile
@@ -42,25 +38,11 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
     if (hasColors && !selectedColor) return undefined;
     return variants.find(v => (hasColors ? v.color === selectedColor : true) && v.size === size);
   };
-
-  // Every row for a bare (colorless) size - normally just one, but more than one when several
-  // photos were each given their own stock. Irrelevant once the product has colors at all, since
-  // that combination isn't supported (a colored size keeps exactly one row per color+size).
-  const bareSizeVariants = (size: string) => variants.filter(v => !v.color && v.size === size);
-
-  // A size chip's own stock: the usual single row for a colored product, or the sum across all of
-  // a bare size's rows (whichever photo(s) it has) so the chip reflects "is anything left at all"
-  // before the shopper has picked a specific photo.
-  const sizeTotalStock = (size: string) => (hasColors ? (sizeVariant(size)?.stock ?? 0) : bareSizeVariants(size).reduce((sum, v) => sum + v.stock, 0));
   const isSizeDisabled = (size: string) => {
     if (hasColors && !selectedColor) return false;
-    return sizeTotalStock(size) <= 0;
+    const variant = sizeVariant(size);
+    return !variant || variant.stock <= 0;
   };
-
-  // A bare size with more than one row means more than one photo was independently stocked for
-  // it - the shopper must choose which one before a specific, stock-bearing variant is resolved.
-  const sizePhotoCandidates = !hasColors && selectedSize ? bareSizeVariants(selectedSize) : [];
-  const needsSizePhotoChoice = sizePhotoCandidates.length > 1;
 
   // If the color changes out from under an already-picked size that's no longer valid for it
   // (different color, no stock, or doesn't come in that size), drop the now-invalid size instead
@@ -72,22 +54,13 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedColor]);
 
-  // A stale photo pick from a previously-selected size must never carry over to a new one.
   useEffect(() => {
-    setSelectedSizePhoto(null);
-  }, [selectedSize]);
-
-  useEffect(() => {
-    let variant: ProductVariant | null = null;
-    if (hasColors) {
-      variant = variants.find(v => v.color === selectedColor && (hasSizes ? v.size === selectedSize : true)) || null;
-    } else if (hasSizes && selectedSize) {
-      const candidates = bareSizeVariants(selectedSize);
-      variant = candidates.length <= 1 ? (candidates[0] ?? null) : (candidates.find(v => v.imageUrl === selectedSizePhoto) ?? null);
-    }
-    onVariantSelect(variant);
+    const variant = variants.find(v =>
+      (hasColors ? v.color === selectedColor : true) && (hasSizes ? v.size === selectedSize : true)
+    );
+    onVariantSelect(variant || null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedColor, selectedSize, selectedSizePhoto, variants, onVariantSelect]);
+  }, [selectedColor, selectedSize, variants, onVariantSelect]);
 
   useEffect(() => {
     onColorChange?.(selectedColor);
@@ -162,44 +135,6 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
                 >
                   {size}
                   {disabled && (
-                    <span className="absolute inset-0 flex items-center" aria-hidden="true">
-                      <span className="w-full h-[1.5px] bg-slate-300 dark:bg-slate-700" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* A bare size with more than one photo checked for it - each one is its own independently
-          stocked item (unlike an ordinary size, or a size with just one photo), so the shopper
-          picks which one they want, the same way they'd pick a color, before seeing its stock. */}
-      {needsSizePhotoChoice && (
-        <div>
-          <h3 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Choose one</h3>
-          <div className="flex flex-wrap gap-2 sm:gap-3">
-            {sizePhotoCandidates.map((v) => {
-              const outOfStock = v.stock <= 0;
-              const selected = selectedSizePhoto === (v.imageUrl ?? null) && !!v.imageUrl;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  disabled={outOfStock}
-                  onClick={() => setSelectedSizePhoto(prev => (prev === v.imageUrl ? null : v.imageUrl ?? null))}
-                  title={outOfStock ? 'Out of stock' : undefined}
-                  className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg border overflow-hidden ${
-                    selected
-                      ? 'border-orange-500 ring-2 ring-orange-300 dark:ring-orange-500/40'
-                      : outOfStock
-                      ? 'border-slate-200 opacity-40 cursor-not-allowed dark:border-slate-800'
-                      : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500'
-                  }`}
-                >
-                  {v.imageUrl && <img src={v.imageUrl} alt="" className="w-full h-full object-cover" />}
-                  {outOfStock && (
                     <span className="absolute inset-0 flex items-center" aria-hidden="true">
                       <span className="w-full h-[1.5px] bg-slate-300 dark:bg-slate-700" />
                     </span>

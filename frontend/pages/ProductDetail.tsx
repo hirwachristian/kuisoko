@@ -27,6 +27,9 @@ const ProductDetail: React.FC = () => {
   const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [activeVideoIndex, setActiveVideoIndex] = useState<number | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
+  // Only meaningful for a per-image-stock photo that has one or more sizes checked for it - which
+  // of those sizes the shopper picked, scoped to whichever photo is currently on screen.
+  const [selectedImageSize, setSelectedImageSize] = useState<string | null>(null);
   const [reviewsList, setReviewsList] = useState<Review[]>([]);
   const [alsoBought, setAlsoBought] = useState<Product[]>([]);
   const [restockEmail, setRestockEmail] = useState(user?.email ?? '');
@@ -131,12 +134,18 @@ const ProductDetail: React.FC = () => {
   // product actually has image-stock rows, so browsing photos on an ordinary multi-photo product
   // never resets it unexpectedly - written inline (not via a named variable) since `product` may
   // still be undefined here, before this component's early return below.
+  // A stale size pick from a previously-viewed photo must never carry over to a new one.
+  useEffect(() => {
+    setSelectedImageSize(null);
+  }, [activeImgIndex]);
+
   useEffect(() => {
     setQty(1);
   }, [
     selectedVariant?.color,
     selectedVariant?.size,
     product?.variants?.some((v) => v.imageUrl) ? product.images[activeImgIndex] : null,
+    selectedImageSize,
   ]);
 
   if (!product) {
@@ -179,21 +188,29 @@ const ProductDetail: React.FC = () => {
     (!!explicitThumbnail && activeVideoIndex === null && currentImage === explicitThumbnail) ||
     (explicitThumbnailVideoIndex >= 0 && activeVideoIndex === explicitThumbnailVideoIndex);
 
-  // An alternative to color/size variants for a product that isn't meant to vary by either, but
-  // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
-  // whichever photo is currently on screen (`currentImage`) IS the selection. A variant counts as
-  // color/size here whenever it actually HAS a color or size, even if it also carries its own
-  // imageUrl (a size with several photos checked for it, each independently stocked - see
-  // AdminVariantManager's "Photo per size") - imageUrl there is just an attribute of a size
-  // variant, not a sign it belongs to the unrelated per-image-stock system below.
-  const hasColorSizeVariants = (product.variants || []).some((v) => v.color || v.size);
+  // A "pure" per-image-stock row (imageUrl set, no color, no size) signals this product is
+  // fundamentally in per-image-stock mode - the gallery itself is the picker, and any size checked
+  // for one of its photos (AdminImageStockManager) is a refinement WITHIN that, not a separate
+  // color/size dimension. Only once there's no such row does a size or color make this a regular
+  // color/size product instead (VariantSelector below).
+  const hasPureImageStockRow = (product.variants || []).some((v) => v.imageUrl && !v.color && !v.size);
+  const hasColorSizeVariants = !hasPureImageStockRow && (product.variants || []).some((v) => v.color || v.size);
   // Per-image stock is "instead of" color/size (AdminImageStockManager's own framing) - a product
   // is meant to use exactly one of the two systems. If real color/size variants exist, any
   // stray/leftover image-stock rows (e.g. an admin who touched both sections) must never affect
   // display or purchase, so this only ever turns on when there are none.
   const hasImageStockVariants = !hasColorSizeVariants && (product.variants || []).some((v) => v.imageUrl);
+  // Every row tied to the photo currently on screen - normally just its own base row, or more than
+  // one once one or more sizes have been checked for it (each independently stocked).
+  const currentImageVariants = hasImageStockVariants ? (product.variants || []).filter((v) => v.imageUrl === currentImage) : [];
+  const currentImageSizes = currentImageVariants.filter((v) => v.size).map((v) => v.size!);
+  // Once this photo has sizes, its own base row (no size) is a cap, not itself sellable - the
+  // shopper must pick one of its sizes instead, the same way color/size already requires a full
+  // pick before anything is purchasable.
   const imageStockVariant = hasImageStockVariants
-    ? (product.variants || []).find((v) => v.imageUrl === currentImage)
+    ? currentImageSizes.length > 0
+      ? currentImageVariants.find((v) => v.size === selectedImageSize)
+      : currentImageVariants.find((v) => !v.size)
     : undefined;
   // For a plain product (neither variant system), whichever photo is used in the cart/order line
   // depends on the admin's own "Single product (multiple angles)" checkbox: checked (the default)
@@ -299,6 +316,10 @@ const ProductDetail: React.FC = () => {
       alert(t('detail_select_color_size'));
       return;
     }
+    if (hasImageStockVariants && currentImageSizes.length > 0 && !selectedImageSize) {
+      alert(t('detail_select_photo_size'));
+      return;
+    }
     if (hasImageStockVariants && (!imageStockVariant || imageStockVariant.stock <= 0)) {
       alert(t('detail_photo_out_of_stock'));
       return;
@@ -317,6 +338,8 @@ const ProductDetail: React.FC = () => {
     } : imageStockVariant ? {
       ...product,
       price: imageStockVariant.price || product.price,
+      selectedColor: imageStockVariant.color,
+      selectedSize: imageStockVariant.size,
       selectedImage: currentImage,
     } : { ...product, selectedImage: plainProductCartImage };
     navigate('/cart?step=2', { state: { directBuyProduct: itemToBuy, quantity: qty } });
@@ -348,6 +371,10 @@ const ProductDetail: React.FC = () => {
       alert(t('detail_select_color_size'));
       return;
     }
+    if (hasImageStockVariants && currentImageSizes.length > 0 && !selectedImageSize) {
+      alert(t('detail_select_photo_size'));
+      return;
+    }
     if (hasImageStockVariants && (!imageStockVariant || imageStockVariant.stock <= 0)) {
       alert(t('detail_photo_out_of_stock'));
       return;
@@ -364,6 +391,8 @@ const ProductDetail: React.FC = () => {
     } : imageStockVariant ? {
       ...product,
       price: imageStockVariant.price || product.price,
+      selectedColor: imageStockVariant.color,
+      selectedSize: imageStockVariant.size,
       selectedImage: currentImage,
     } : { ...product, selectedImage: plainProductCartImage };
     flyToCart(itemToAdd.images[0], e.currentTarget);
@@ -587,6 +616,44 @@ const ProductDetail: React.FC = () => {
           {hasColorSizeVariants && (
             <div className="mb-4 sm:mb-6">
               <VariantSelector variants={product.variants.filter((v) => v.color || v.size)} onVariantSelect={handleVariantSelect} onColorChange={handleColorChange} onSizeChange={handleSizeChange} />
+            </div>
+          )}
+
+          {/* For a per-image-stock product, this photo has one or more sizes checked for it
+              (AdminImageStockManager) - each is its own independently-stocked item, so a size must
+              be picked here before this photo becomes purchasable, the same way color/size does. */}
+          {hasImageStockVariants && currentImageSizes.length > 0 && (
+            <div className="mb-4 sm:mb-6">
+              <h3 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Size</h3>
+              <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                {currentImageSizes.map((size) => {
+                  const variant = currentImageVariants.find((v) => v.size === size);
+                  const disabled = !variant || variant.stock <= 0;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setSelectedImageSize((prev) => (prev === size ? null : size))}
+                      title={disabled ? `${size} - out of stock` : size}
+                      className={`relative py-1.5 sm:py-2 text-xs sm:text-sm font-medium rounded-md border ${
+                        selectedImageSize === size
+                          ? 'border-orange-500 bg-orange-100 text-orange-800 dark:bg-orange-500/10 dark:text-orange-300 dark:border-orange-400'
+                          : disabled
+                          ? 'border-slate-200 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:text-slate-600'
+                          : 'border-slate-300 text-slate-900 hover:border-slate-400 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500'
+                      }`}
+                    >
+                      {size}
+                      {disabled && (
+                        <span className="absolute inset-0 flex items-center" aria-hidden="true">
+                          <span className="w-full h-[1.5px] bg-slate-300 dark:bg-slate-700" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
