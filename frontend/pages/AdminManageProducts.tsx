@@ -16,6 +16,30 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const PRODUCTS_PER_PAGE = 5;
 
+// A per-image-stock photo's own stock (imageUrl set, no size) is only real, separately-sellable
+// inventory when it has no sizes checked under it - once it does (AdminImageStockManager), that
+// number becomes a cap its sizes' stock can't exceed, not additional stock on top of them. Naively
+// summing every row's stock double-counts a capped photo (once as its own row, again via its
+// sizes), so this counts only the sizes' stock for a photo that has any, and only the photo's own
+// row for one that doesn't - color/size rows (no imageUrl) are unaffected either way.
+const effectiveVariantStockTotal = (variants: ProductVariant[]): number => {
+  const byImage = new Map<string, ProductVariant[]>();
+  let total = 0;
+  variants.forEach((v) => {
+    if (v.imageUrl) {
+      if (!byImage.has(v.imageUrl)) byImage.set(v.imageUrl, []);
+      byImage.get(v.imageUrl)!.push(v);
+    } else {
+      total += v.stock || 0;
+    }
+  });
+  byImage.forEach((rows) => {
+    const sized = rows.filter((v) => v.size?.trim());
+    total += (sized.length > 0 ? sized : rows).reduce((sum, v) => sum + (v.stock || 0), 0);
+  });
+  return total;
+};
+
 const AdminManageProducts: React.FC = () => {
   const context = useAppContext();
   const { categories, products, categoryHierarchy, addProduct, updateProduct, deleteProduct, getFormattedPrice, token, refreshProducts } = context;
@@ -314,7 +338,7 @@ const AdminManageProducts: React.FC = () => {
     if (isNaN(discountNum) || discountNum < 0 || discountNum > 100) errors.discount = 'Discount must be between 0 and 100.';
 
     // Variant stock is a breakdown of the product's total stock, so it can't add up to more.
-    const variantStockTotal = newProductVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+    const variantStockTotal = effectiveVariantStockTotal(newProductVariants);
     if (!isNaN(stockNum) && variantStockTotal > stockNum) {
       errors.variants = `Variant stock adds up to ${variantStockTotal}, more than the product's total stock (${stockNum}).`;
     }
@@ -398,7 +422,7 @@ const AdminManageProducts: React.FC = () => {
     if (isNaN(discountNum) || discountNum < 0 || discountNum > 100) errors.discount = 'Discount must be between 0 and 100.';
 
     // Variant stock is a breakdown of the product's total stock, so it can't add up to more.
-    const variantStockTotal = editingProductVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+    const variantStockTotal = effectiveVariantStockTotal(editingProductVariants);
     if (!isNaN(stockNum) && variantStockTotal > stockNum) {
       errors.variants = `Variant stock adds up to ${variantStockTotal}, more than the product's total stock (${stockNum}).`;
     }
