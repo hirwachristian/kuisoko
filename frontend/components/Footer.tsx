@@ -105,9 +105,18 @@ const Footer = () => {
         <div>
           <h4 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_quick_links')}</h4>
           <ul className="space-y-2 text-sm">
-            {quickLinks.map((link, index) => (
-              <li key={index}><Link to={link.to} className="hover:text-orange-400 dark:hover:text-emerald-400">{link.label}</Link></li>
-            ))}
+            {quickLinks.map((link, index) => {
+              // The "Account" entry is admin-configured to point at /dashboard, which assumes
+              // someone's already signed in - matches the Navbar's own account link exactly
+              // (its "more" menu and mobile menu), which never sends a logged-out visitor there
+              // directly either.
+              const to = link.to === '/dashboard'
+                ? (!user ? '/signin' : user.role === 'user' ? '/dashboard' : '/admin')
+                : link.to;
+              return (
+                <li key={index}><Link to={to} className="hover:text-orange-400 dark:hover:text-emerald-400">{link.label}</Link></li>
+              );
+            })}
           </ul>
         </div>
         <div>
