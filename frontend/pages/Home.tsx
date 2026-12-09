@@ -58,6 +58,14 @@ const Home: React.FC = () => {
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [heroImages, setHeroImages] = useState<string[]>([]);
+  // Every slide's <img> used to always render its real src, even the 4 the visitor never sees on
+  // this page view - the browser fetched all of them immediately regardless, wasting several
+  // hundred KB of bandwidth that competes with the actual LCP image for the connection. Only a
+  // slide that's actually been shown gets its src rendered; the rest stay empty until their turn.
+  const [visitedSlides, setVisitedSlides] = useState<Set<number>>(() => new Set([0]));
+  useEffect(() => {
+    setVisitedSlides((prev) => (prev.has(currentSlide) ? prev : new Set(prev).add(currentSlide)));
+  }, [currentSlide]);
 
   useEffect(() => {
     apiFetch<{ heroImages: string[] }>('/site-images/public')
@@ -135,10 +143,10 @@ const Home: React.FC = () => {
             }`}
           >
             <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/95 via-emerald-900/40 to-transparent z-10" />
-            <img 
-              src={slide.image}
+            <img
+              src={visitedSlides.has(idx) ? slide.image : undefined}
               alt="hero background"
-              className="w-full h-full object-cover" 
+              className="w-full h-full object-cover"
             />
           </div>
         ))}
