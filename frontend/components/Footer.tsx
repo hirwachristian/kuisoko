@@ -59,23 +59,27 @@ const Footer = () => {
             <button
               onClick={handleSubscriptionToggle}
               disabled={isProcessingSubscription}
-              className="shrink-0 bg-orange-500 hover:bg-orange-600 text-white font-black px-4 py-3 rounded-xl transition-all active:scale-95 disabled:opacity-60 text-xs whitespace-nowrap"
+              // orange-700 here (darker than this app's usual orange-500 CTA) - white text on
+              // orange-500 only reaches a 2.8:1 contrast ratio, short of the 4.5:1 small bold text
+              // needs; orange-700 clears that at ~5.4:1 without needing a bigger font.
+              className="shrink-0 bg-orange-700 hover:bg-orange-800 text-white font-black px-4 py-3 rounded-xl transition-all active:scale-95 disabled:opacity-60 text-xs whitespace-nowrap"
             >
               {isProcessingSubscription
                 ? (isSubscribed ? t('footer_newsletter_unsubscribing') : t('home_joining'))
                 : (isSubscribed ? t('footer_newsletter_unsubscribe') : t('home_subscribe'))}
             </button>
           </div>
-          <p className="text-[11px] text-emerald-100/40 dark:text-slate-500 uppercase tracking-wide mt-3">
+          <p className="text-[11px] text-emerald-100/70 dark:text-slate-400 uppercase tracking-wide mt-3">
             {t('footer_newsletter_disclaimer')}
           </p>
 
           <div className="mt-5">
-            <p className="text-[11px] font-semibold text-emerald-100/40 dark:text-slate-500 uppercase tracking-wide mb-2.5">
+            <p className="text-[11px] font-semibold text-emerald-100/70 dark:text-slate-400 uppercase tracking-wide mb-2.5">
               {t('footer_follow_us')}
             </p>
             <div className="flex items-center gap-2.5">
               <span
+                role="img"
                 className="w-9 h-9 flex items-center justify-center rounded-full bg-white/5 text-emerald-100/40 dark:text-slate-500 cursor-default"
                 aria-label={t('footer_instagram_aria')}
                 title={t('footer_instagram_aria')}
@@ -83,6 +87,7 @@ const Footer = () => {
                 <Instagram size={16} />
               </span>
               <span
+                role="img"
                 className="w-9 h-9 flex items-center justify-center rounded-full bg-white/5 text-emerald-100/40 dark:text-slate-500 cursor-default"
                 aria-label={t('footer_tiktok_aria')}
                 title={t('footer_tiktok_aria')}
@@ -103,7 +108,7 @@ const Footer = () => {
           </div>
         </div>
         <div>
-          <h4 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_quick_links')}</h4>
+          <h3 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_quick_links')}</h3>
           <ul className="space-y-2 text-sm">
             {quickLinks.map((link, index) => {
               // The "Account" entry is admin-configured to point at /dashboard, which assumes
@@ -120,7 +125,7 @@ const Footer = () => {
           </ul>
         </div>
         <div>
-          <h4 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_support')}</h4>
+          <h3 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_support')}</h3>
           <ul className="space-y-2 text-sm">
             {supportLinks.map((link, index) => (
               <li key={index}>
@@ -150,7 +155,7 @@ const Footer = () => {
           </ul>
         </div>
         <div>
-          <h4 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_contact_info')}</h4>
+          <h3 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_contact_info')}</h3>
           <ul className="space-y-2 text-sm">
             <li>
               <p className="font-medium text-white dark:text-emerald-50">{t('footer_location')}</p>
@@ -159,7 +164,7 @@ const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block hover:text-orange-400 dark:hover:text-emerald-400"
-                aria-label={t('footer_view_location_aria')}
+                aria-label={`${locationLines.join(', ')} - ${t('footer_view_location_aria')}`}
               >
                 {locationLines.map((line, index) => (
                   <p key={index} className="text-emerald-100/60 dark:text-slate-400">{line}</p>
@@ -181,7 +186,7 @@ const Footer = () => {
           </ul>
         </div>
       </div>
-      <div className="border-t border-emerald-900 dark:border-slate-800 pt-8 text-center text-xs text-emerald-100/20 dark:text-slate-600">
+      <div className="border-t border-emerald-900 dark:border-slate-800 pt-8 text-center text-xs text-emerald-100/70 dark:text-slate-400">
         {copyrightText}
       </div>
     </div>

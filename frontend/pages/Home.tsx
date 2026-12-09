@@ -190,6 +190,7 @@ const Home: React.FC = () => {
             <button
               key={idx}
               onClick={() => setCurrentSlide(idx)}
+              aria-label={t('home_hero_go_to_slide', { n: idx + 1 })}
               className={`h-1.5 transition-all duration-500 rounded-full ${idx === currentSlide ? 'bg-orange-400 w-12' : 'bg-white/20 w-3 hover:bg-white/40'}`}
             />
           ))}
@@ -218,10 +219,12 @@ const Home: React.FC = () => {
                 className="group flex flex-col items-center gap-3 shrink-0 w-28"
               >
                 <div className="relative w-28 h-28 rounded-full overflow-hidden shadow-xl shadow-slate-200/50 border-4 border-white bg-slate-100 group-hover:-translate-y-1 group-hover:shadow-2xl transition-all duration-300">
+                  {/* alt="" - the h3 right below already names this category in visible text,
+                      so a screen reader announcing the same name twice here is pure noise. */}
                   <img
                     src={item.image}
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
-                    alt={item.name}
+                    alt=""
                     loading="lazy"
                   />
                   <div className="absolute inset-0 rounded-full bg-emerald-950/0 group-hover:bg-emerald-950/20 transition-colors duration-300" />
