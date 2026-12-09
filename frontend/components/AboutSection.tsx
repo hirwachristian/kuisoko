@@ -23,6 +23,15 @@ const AboutSection: React.FC = () => {
   const { t, products, categories } = useAppContext();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [aboutImages, setAboutImages] = useState<string[]>([]);
+  // loading="lazy" alone didn't stop every slide from being fetched immediately - this section
+  // sits close enough to the fold that the browser's lazy-load distance threshold still counted
+  // all of them as "near enough" to load upfront (measured: all 3 slides downloading on first
+  // load, ~330KB, same bug as the hero carousel above it). Only render a slide's src once it's
+  // actually been shown.
+  const [visitedSlides, setVisitedSlides] = useState<Set<number>>(() => new Set([0]));
+  useEffect(() => {
+    setVisitedSlides((prev) => (prev.has(currentSlide) ? prev : new Set(prev).add(currentSlide)));
+  }, [currentSlide]);
   const statsRef = useRef<HTMLDivElement>(null);
   // Not `once: true` - deliberately re-counts from 0 every time this row scrolls into view again
   // (leaving the section and scrolling back, or navigating away and back), not just the first time
@@ -68,7 +77,7 @@ const AboutSection: React.FC = () => {
                 idx === currentSlide ? 'opacity-100 scale-100' : 'opacity-0 scale-110 pointer-events-none'
               }`}
             >
-              <img src={src} alt="" className="w-full h-full object-cover" loading={idx === 0 ? 'eager' : 'lazy'} />
+              <img src={visitedSlides.has(idx) ? src : undefined} alt="" className="w-full h-full object-cover" loading={idx === 0 ? 'eager' : 'lazy'} />
             </div>
           ))}
           <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/80 via-emerald-950/10 to-transparent" />
