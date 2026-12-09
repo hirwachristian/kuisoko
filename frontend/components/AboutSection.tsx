@@ -8,7 +8,7 @@ import { apiFetch } from '../api';
 
 // Used whenever the admin hasn't configured any About Us images yet (GET /site-images/public
 // comes back empty) - this section should never render blank just because nothing's configured.
-const DEFAULT_ABOUT_IMAGES = ['/about/about-1.jpg', '/about/about-2.jpg', '/about/about-3.jpg'];
+const DEFAULT_ABOUT_IMAGES = ['/about/about-1.jpg?v=2', '/about/about-2.jpg?v=2', '/about/about-3.jpg?v=2'];
 
 /** One stat in the About page's counter row - a plain string (e.g. "24/7") renders as-is, while a
  * number counts up from 0 the first time the row scrolls into view, matching the same effect used

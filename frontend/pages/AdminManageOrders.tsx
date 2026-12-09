@@ -350,7 +350,7 @@ const AdminManageOrders: React.FC = () => {
                     <p><strong>Date Issued:</strong> {new Date().toLocaleDateString()} {new Date().toLocaleTimeString()}</p>
                   </div>
                   <img
-                    src="/branding/stamp.png"
+                    src="/branding/stamp.png?v=2"
                     alt=""
                     style={{
                       width: '120px',

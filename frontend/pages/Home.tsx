@@ -22,7 +22,7 @@ const DEFAULT_HERO_SLIDES = [
     image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200&q=80', // Shopping/marketplace
   },
   {
-    image: '/home/hero-3.jpg', // Clothing rack close-up
+    image: '/home/hero-3.jpg?v=2', // Clothing rack close-up
   },
   {
     image: '/home/hero-4.jpg', // Shopping cart on a laptop keyboard

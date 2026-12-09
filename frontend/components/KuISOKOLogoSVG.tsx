@@ -14,7 +14,7 @@ interface KuISOKOLogoSVGProps {
 // reserve the right amount of space up front instead of shifting surrounding content once the
 // image's real dimensions are known.
 const KuISOKOLogoSVG: React.FC<KuISOKOLogoSVGProps> = ({ className }) => (
-  <img src="/branding/logo.png" alt="KuIsoko" width={100} height={100} className={className} />
+  <img src="/branding/logo.png?v=2" alt="KuIsoko" width={100} height={100} className={className} />
 );
 
 export default KuISOKOLogoSVG;

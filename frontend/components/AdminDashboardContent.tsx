@@ -556,7 +556,7 @@ export const AdminDashboardContent: React.FC = () => {
                 <p><strong>Email:</strong> {user?.email || 'admin@example.com'}</p>
               </div>
               <img
-                src="/branding/stamp.png"
+                src="/branding/stamp.png?v=2"
                 alt=""
                 style={{
                   width: '110px',
