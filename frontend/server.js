@@ -42,6 +42,29 @@ const setMetaContent = (html, matchAttr, value) =>
   html.replace(new RegExp(`(${matchAttr}=")[^"]*(")`), `$1${escapeHtml(value)}$2`);
 const setTitle = (html, value) => html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(value)}</title>`);
 
+// Mirrors Home.tsx's own DEFAULT_HERO_SLIDES[0] - used only when the admin hasn't configured any
+// hero images yet, so there's still something sensible to preload.
+const DEFAULT_HERO_IMAGE = 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80';
+
+// Cached briefly in memory - the homepage is requested far more often than hero images change.
+let heroImageCache = { url: null, expiresAt: 0 };
+
+async function getPrimaryHeroImage() {
+  if (heroImageCache.url && Date.now() <= heroImageCache.expiresAt) return heroImageCache.url;
+  let url = DEFAULT_HERO_IMAGE;
+  try {
+    const response = await fetch(`${API_BASE_URL}/site-images/public`);
+    if (response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data.heroImages) && data.heroImages.length > 0) url = data.heroImages[0];
+    }
+  } catch (err) {
+    console.error('homepage: failed to fetch hero images, falling back to default', err);
+  }
+  heroImageCache = { url, expiresAt: Date.now() + 5 * 60 * 1000 }; // 5 minutes
+  return url;
+}
+
 // Cached briefly in memory - crawlers re-fetch a sitemap often, and a product catalog doesn't
 // change second to second, so there's no reason to hit the backend on every single request.
 let sitemapCache = { xml: null, expiresAt: 0 };
@@ -152,6 +175,22 @@ app.get('/product/:id', async (req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   }
+});
+
+// The homepage's own LCP element is its hero background image, but the React app only learns its
+// URL after mounting and waiting on a client-side GET /site-images/public - Lighthouse measured
+// that round trip as ~4s of pure "Load Delay" before the browser even starts downloading the
+// image. Preloading it here (fetched/cached server-side, same pattern as the sitemap above) lets
+// the browser start that download immediately, in parallel with JS parsing, so by the time React
+// sets the real <img> src the file is often already in cache.
+app.get('/', async (_req, res) => {
+  const heroImage = await getPrimaryHeroImage();
+  const html = indexHtmlTemplate.replace(
+    '</head>',
+    `  <link rel="preload" as="image" href="${escapeHtml(heroImage)}" fetchpriority="high">\n</head>`
+  );
+  res.set('Cache-Control', 'no-cache');
+  res.send(html);
 });
 
 // Vite content-hashes everything under assets/ (e.g. index-DWYaNCJk.js) - safe to cache for a

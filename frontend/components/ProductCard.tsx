@@ -5,7 +5,7 @@ import { ShoppingCart, Star, Heart } from 'lucide-react';
 import { Product } from '../types';
 import { useAppContext } from '../context/AppContext';
 import { useCartFly } from '../context/CartFlyContext';
-import { getStockLevel } from '../utils';
+import { getStockLevel, resizedImage } from '../utils';
 import RatingBreakdownPopover from './RatingBreakdownPopover';
 
 interface ProductCardProps {
@@ -61,7 +61,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, 
     <div className={`group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-100 dark:border-slate-800 hover:shadow-2xl hover:shadow-emerald-900/10 transition-all duration-500 ${isList ? 'flex flex-row items-stretch' : 'h-full flex flex-col transform hover:-translate-y-1'}`}>
       <Link to={`/product/${product.id}`} state={{ from: returnTo }} className={`block relative overflow-hidden bg-white ${isList ? 'w-36 sm:w-48 shrink-0 aspect-square' : 'aspect-square'}`}>
         <img
-          src={product.image}
+          src={resizedImage(product.image, 480)}
           alt={product.name}
           className={`w-full h-full object-contain p-2 sm:p-4 group-hover:scale-105 transition-transform duration-700 ease-in-out ${isOutOfStock ? 'opacity-50 grayscale' : ''}`}
           loading={priority ? 'eager' : 'lazy'}

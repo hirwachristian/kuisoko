@@ -11,7 +11,7 @@ import AddressForm, { AddressFormHandle } from '../components/AddressForm';
 import { motion } from 'motion/react';
 import { Product, ProductVariant, Review } from '../types';
 import { apiFetch, ApiError } from '../api';
-import { formatDate, getInitials, getStockLevel, getProductThumbnail } from '../utils';
+import { formatDate, getInitials, getStockLevel, getProductThumbnail, resizedImage } from '../utils';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const ProductDetail: React.FC = () => {
@@ -536,7 +536,7 @@ const ProductDetail: React.FC = () => {
               />
             ) : displayImages.length > 0 && (
               <img
-                src={displayImages[activeImgIndex]}
+                src={resizedImage(displayImages[activeImgIndex], 960)}
                 alt={activeImageDetail?.name || product.name}
                 className="w-full h-full object-contain p-4 sm:p-8 animate-fade-in"
                 fetchPriority="high"
@@ -584,7 +584,7 @@ const ProductDetail: React.FC = () => {
                     className={`w-14 h-14 sm:w-24 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden bg-white border-2 transition-all ${activeVideoIndex === null && activeImgIndex === item.imgIndex ? 'border-emerald-600 shadow-lg' : 'border-slate-100 opacity-60'}`}
                     aria-label={t('detail_view_image', { n: item.imgIndex + 1 })}
                   >
-                    <img src={item.url} alt={product.imageDetails?.[item.url]?.name || `${product.name} thumbnail ${item.imgIndex + 1}`} className="w-full h-full object-contain p-1 sm:p-1.5" />
+                    <img src={resizedImage(item.url, 160)} alt={product.imageDetails?.[item.url]?.name || `${product.name} thumbnail ${item.imgIndex + 1}`} className="w-full h-full object-contain p-1 sm:p-1.5" />
                   </button>
                 </div>
               ) : (

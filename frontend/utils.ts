@@ -44,6 +44,17 @@ export const getStockLevel = (stock: number): StockLevel => {
   return 'high';
 };
 
+/** Requests a resized WebP variant of an uploaded image from the backend (?w=) instead of the
+ * full original - e.g. a 188px product card thumbnail shouldn't download the same 1200x1200 file
+ * as the full detail-page gallery. Only applies to our own /uploads/ URLs (backend-generated,
+ * resizable on demand); anything else (Unsplash URLs, bundled asset paths, blob: previews) is
+ * passed through untouched since there's no resize endpoint for those. */
+export const resizedImage = (url: string | undefined, width: number): string | undefined => {
+  if (!url || !url.includes('/uploads/')) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}w=${width}`;
+};
+
 export const getInitials = (name: string): string => {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';

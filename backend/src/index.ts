@@ -29,6 +29,7 @@ import returnsRouter from './routes/returns.js';
 import groupOrdersRouter from './routes/groupOrders.js';
 import siteImagesRouter from './routes/siteImages.js';
 import { UPLOADS_DIR } from './lib/uploads.js';
+import { imageResizeMiddleware } from './lib/imageResize.js';
 import { initMonitoring, captureError } from './lib/monitoring.js';
 import { scheduleBackups } from './lib/backup.js';
 
@@ -88,7 +89,11 @@ app.use(express.json({
   limit: '10mb', // images now go through /api/uploads as real files, not base64 JSON; 10mb covers a base64-encoded invoice PDF for /orders/:id/send-invoice
   verify: (req, _res, buf) => { (req as express.Request).rawBody = buf; }, // body-parser's own Request type predates this augmentation, hence the cast
 }));
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Filenames are random UUIDs minted fresh on every upload (see lib/uploads.ts) - replacing an
+// image never reuses the old URL, it just orphans the old file for deleteUploadedFile to clean up
+// and uploads a new one under a new name. So unlike a typical static file, the same /uploads/ URL
+// is safe to cache forever rather than express.static's unset (effectively no-cache) default.
+app.use('/uploads', imageResizeMiddleware, express.static(UPLOADS_DIR, { maxAge: '1y', immutable: true }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });

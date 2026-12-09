@@ -40,11 +40,15 @@
 
   <!-- Opens the connection to both font hosts (the CSS host and the actual font-file host, which
        Google always splits across two domains) before the browser would otherwise discover it
-       needs them, right as it parses the stylesheet link below - saves a full DNS+TLS round trip
-       off the critical path for this render-blocking resource. -->
+       needs them, right as it parses the preload link below - saves a full DNS+TLS round trip
+       off the critical path for this resource. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Loaded as a non-blocking preload (swapped to a real stylesheet once fetched) instead of a
+       plain <link rel="stylesheet">, which would otherwise block the first paint on a round trip
+       to Google's font CSS host - the <noscript> fallback keeps fonts working with JS disabled. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"></noscript>
   <style>
     /* iOS Safari computes the bounce/rubber-band scrollable area from the <html> element, not
        <body> - so overflow-x:hidden on body alone still lets the whole page rock side-to-side
