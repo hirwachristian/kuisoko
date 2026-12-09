@@ -45,7 +45,7 @@ const REVEAL_PROPS = {
 } as const;
 
 const Home: React.FC = () => {
-  const { categories, products, t, tCategory } = useAppContext();
+  const { categories, products, productsLoaded, t, tCategory } = useAppContext();
 
   // Resets the tab title/description back to the generic site-wide ones - without this, clicking
   // home straight from a product page (client-side nav, no reload) would keep showing that
@@ -206,7 +206,10 @@ const Home: React.FC = () => {
             {t('nav_view_all')} <ChevronRight size={14} />
           </Link>
         </div>
-        <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
+        {/* min-h matches a row of circle+label items (h-28 circle + gap + label line) - this
+            track is empty until categories/products both load, and without a reserved height it
+            collapses to 0px until then, shifting every section below it down once it fills in. */}
+        <div className="overflow-hidden min-h-[164px] [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
           <div className="flex w-max gap-10 category-marquee-track">
             {[...categoryShowcase, ...categoryShowcase].map((item, idx) => (
               <Link
@@ -230,7 +233,24 @@ const Home: React.FC = () => {
         </div>
       </motion.section>
 
-      {featuredProducts.length > 0 && (
+      {/* Reserves roughly the same height this section ends up with once featuredProducts loads
+          (the heading plus one row of cards), instead of this section simply not existing yet -
+          going from zero height to its full real height the moment data arrives would otherwise
+          shove every section below it (About, Contact, the footer) down in one jump, a layout
+          shift Lighthouse measured as a significant, real CLS hit on the live site. */}
+      {!productsLoaded ? (
+        <section className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
+          <div className="flex flex-col mb-10">
+            <h2 className="text-3xl font-black text-slate-900 tracking-tighter">{t('home_featured_products')}</h2>
+            <p className="text-slate-500 text-sm mt-1 font-medium">{t('home_featured_products_subtitle')}</p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 sm:gap-6">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="aspect-[3/4] rounded-2xl sm:rounded-3xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+            ))}
+          </div>
+        </section>
+      ) : featuredProducts.length > 0 && (
         <motion.section {...REVEAL_PROPS} className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex flex-col mb-10">
             <h2 className="text-3xl font-black text-slate-900 tracking-tighter">{t('home_featured_products')}</h2>

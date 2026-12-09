@@ -66,6 +66,11 @@ interface AppContextType {
   updateCategorySection: (categoryName: string, oldSectionTitle: string, newSection: CategorySection) => Promise<boolean>;
   deleteCategorySection: (categoryName: string, sectionTitle: string) => Promise<boolean>;
   products: Product[];
+  /** False until the initial GET /products resolves - lets a page distinguish "still loading, so
+   * don't claim there's genuinely nothing to show yet" from a real empty result, e.g. to reserve
+   * layout space for a section instead of popping it in once data arrives (which otherwise shifts
+   * everything below it - a real, measured CLS contributor on the homepage). */
+  productsLoaded: boolean;
   popularProductIds: Set<string>; // Most-reviewed product id within each category, for the "Popular" badge
   refreshProduct: (productId: string) => Promise<void>;
   refreshProducts: () => Promise<void>;
@@ -1638,7 +1643,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       categories, categoryHierarchy, categoryTranslations: dbCategoryTranslations,
       addCategory, updateCategoryName, deleteCategory,
       addCategorySection, updateCategorySection, deleteCategorySection,
-      products, popularProductIds, refreshProduct, refreshProducts, addProduct, updateProduct, deleteProduct,
+      products, productsLoaded, popularProductIds, refreshProduct, refreshProducts, addProduct, updateProduct, deleteProduct,
       orders, addOrder, updateOrder, deleteOrder, confirmOrderPayment, assignRider, unreadNotificationCount, unreadOrderCount, unreadUserCount, unreadReviewCount, unreadSubscriberCount, unreadReturnRequestCount, chatAdminUnreadCount, enquiryUnreadCount, reviewNotifications, subscriberNotifications, returnRequestNotifications, markUserAsRead, markOrderAsRead, markRiderStopAlertAsRead, markDeliveryConfirmedAsRead, markReviewAsRead, markSubscriberAsRead, markReturnRequestAsRead, requestReturn, acknowledgeReturnResult, markAllNotificationsAsRead,
       hiddenNotificationIds, hideNotification, bulkHideNotifications,
       isSubscribed, subscribeToNewsletter, unsubscribeFromNewsletter, siteAnnouncements,
