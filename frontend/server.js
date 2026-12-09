@@ -121,7 +121,7 @@ app.get('/product/:id', async (req, res) => {
     const title = `${product.name} - KuISOKO`;
     const description = (product.description || '').trim().slice(0, 200)
       || `Shop ${product.name} on KuISOKO - your marketplace, your way.`;
-    const image = product.images?.[0] || `${SITE_URL}/og-image.png`;
+    const image = product.images?.[0] || `${SITE_URL}/og-image.jpg`;
     const url = `${SITE_URL}/product/${product.id}`;
 
     const jsonLd = {
@@ -159,7 +159,7 @@ app.get('/product/:id', async (req, res) => {
     html = setMetaContent(html, 'name="twitter:title" content', title);
     html = setMetaContent(html, 'name="twitter:description" content', description);
     html = setMetaContent(html, 'name="twitter:image" content', image);
-    // The template's og:image:width/height describe og-image.png specifically (1200x630) - a
+    // The template's og:image:width/height describe og-image.jpg specifically (1200x630) - a
     // product's own photo is whatever size the admin uploaded, so those would just be wrong here
     // rather than merely absent; dropping them is more correct than leaving a stale claim in.
     html = html.replace(/\s*<meta property="og:image:width" content="[^"]*">\n/, '\n');

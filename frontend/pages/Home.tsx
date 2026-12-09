@@ -53,7 +53,7 @@ const Home: React.FC = () => {
   useDocumentMeta({
     title: 'KuISOKO - Modern Marketplace',
     description: 'KuISOKO - your marketplace, your way. Shop quality products across Rwanda with confidence, pay your way, and enjoy fast delivery.',
-    image: 'https://kuisoko.store/og-image.png',
+    image: 'https://kuisoko.store/og-image.jpg',
   });
 
   const [currentSlide, setCurrentSlide] = useState(0);
