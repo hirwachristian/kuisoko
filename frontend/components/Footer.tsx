@@ -164,11 +164,14 @@ const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block hover:text-orange-400 dark:hover:text-emerald-400"
-                aria-label={`${locationLines.join(', ')} - ${t('footer_view_location_aria')}`}
               >
                 {locationLines.map((line, index) => (
                   <p key={index} className="text-emerald-100/60 dark:text-slate-400">{line}</p>
                 ))}
+                {/* sr-only rather than aria-label - an aria-label here would override the
+                    accessible name entirely, and axe flags that as a mismatch against the
+                    visible address text; appending to the actual content keeps both. */}
+                <span className="sr-only"> - {t('footer_view_location_aria')}</span>
               </a>
             </li>
             <li className="pt-2">
