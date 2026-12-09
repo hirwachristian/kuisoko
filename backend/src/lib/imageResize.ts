@@ -8,7 +8,7 @@ const CACHE_DIR = path.join(UPLOADS_DIR, '.resized');
 
 // Snap any requested width to one of these so the cache can't be flooded with one-off sizes -
 // covers everything from a grid thumbnail up to the full-size product gallery image.
-const ALLOWED_WIDTHS = [160, 320, 480, 640, 960, 1200];
+const ALLOWED_WIDTHS = [160, 320, 384, 480, 640, 960, 1200];
 
 let cacheDirReady: Promise<void> | null = null;
 function ensureCacheDir() {
