@@ -46,24 +46,27 @@ const setTitle = (html, value) => html.replace(/<title>[^<]*<\/title>/, `<title>
 // hero images yet, so there's still something sensible to preload.
 const DEFAULT_HERO_IMAGE = 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80';
 
-// Cached briefly in memory - the homepage is requested far more often than hero images change.
-let heroImageCache = { url: null, expiresAt: 0 };
+// Refreshed on a background timer (below) rather than fetched inside the request handler - an
+// earlier version awaited this fetch while handling GET /, which added a real cross-service
+// network round trip to every homepage response's TTFB (measured adding ~1.1s to it on
+// production). Reading an already-populated in-memory value keeps the request handler itself
+// synchronous, at the cost of the homepage being up to a few minutes stale after the admin changes
+// the hero images - an acceptable trade since the hero rotation already isn't instantaneous either.
+let currentHeroImage = DEFAULT_HERO_IMAGE;
 
-async function getPrimaryHeroImage() {
-  if (heroImageCache.url && Date.now() <= heroImageCache.expiresAt) return heroImageCache.url;
-  let url = DEFAULT_HERO_IMAGE;
+async function refreshHeroImage() {
   try {
     const response = await fetch(`${API_BASE_URL}/site-images/public`);
     if (response.ok) {
       const data = await response.json();
-      if (Array.isArray(data.heroImages) && data.heroImages.length > 0) url = data.heroImages[0];
+      if (Array.isArray(data.heroImages) && data.heroImages.length > 0) currentHeroImage = data.heroImages[0];
     }
   } catch (err) {
-    console.error('homepage: failed to fetch hero images, falling back to default', err);
+    console.error('homepage: failed to refresh hero image, keeping previous value', err);
   }
-  heroImageCache = { url, expiresAt: Date.now() + 5 * 60 * 1000 }; // 5 minutes
-  return url;
 }
+refreshHeroImage();
+setInterval(refreshHeroImage, 5 * 60 * 1000);
 
 // Cached briefly in memory - crawlers re-fetch a sitemap often, and a product catalog doesn't
 // change second to second, so there's no reason to hit the backend on every single request.
@@ -183,11 +186,10 @@ app.get('/product/:id', async (req, res) => {
 // image. Preloading it here (fetched/cached server-side, same pattern as the sitemap above) lets
 // the browser start that download immediately, in parallel with JS parsing, so by the time React
 // sets the real <img> src the file is often already in cache.
-app.get('/', async (_req, res) => {
-  const heroImage = await getPrimaryHeroImage();
+app.get('/', (_req, res) => {
   const html = indexHtmlTemplate.replace(
     '</head>',
-    `  <link rel="preload" as="image" href="${escapeHtml(heroImage)}" fetchpriority="high">\n</head>`
+    `  <link rel="preload" as="image" href="${escapeHtml(currentHeroImage)}" fetchpriority="high">\n</head>`
   );
   res.set('Cache-Control', 'no-cache');
   res.send(html);
@@ -200,10 +202,14 @@ app.use('/assets', express.static(path.join(distDir, 'assets'), {
   maxAge: '1y',
 }));
 
-// Everything else in dist/ (favicon, robots.txt, manifest, etc.) isn't hashed, so it gets a short
-// cache instead - `index: false` so this doesn't itself serve index.html (that's handled
-// explicitly below, where its own no-cache header is set).
-app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+// Everything else in dist/ (favicon, robots.txt, manifest, bundled marketing images like the hero
+// slides and logo, etc.) isn't content-hashed, so a long cache does carry some staleness risk if
+// one of these files is ever replaced under the same name - unlike /assets, a cache-busting
+// filename change isn't guaranteed here. In practice these are static marketing assets that are
+// essentially never edited post-launch, and Lighthouse flagged the previous 1h as leaving real
+// savings on the table, so 30 days is the better trade. `index: false` so this doesn't itself
+// serve index.html (that's handled explicitly below, where its own no-cache header is set).
+app.use(express.static(distDir, { index: false, maxAge: '30d' }));
 
 // SPA fallback - any request that didn't match a real file or one of the routes above (a plain
 // client-side route like /shop or /about) serves index.html and lets react-router-dom take over.

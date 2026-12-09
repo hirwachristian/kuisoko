@@ -1,0 +1,18 @@
+# KuISOKO
+
+> KuISOKO is an online marketplace serving Rwanda. Shoppers browse products by category, pay with mobile money (MTN MoMo, Airtel Money) or card, and get items delivered to their door.
+
+KuISOKO lists products across categories including electronics, fashion, beauty, home goods, and more, each with photos, pricing, stock levels, and customer reviews. Shoppers can filter and sort the catalog, save items to a wishlist, track orders, and request returns from their account dashboard.
+
+## Key pages
+
+- [Home](https://kuisoko.store/) - featured products and category overview
+- [Shop](https://kuisoko.store/shop) - full product catalog with filtering and sorting
+- [About](https://kuisoko.store/about) - who KuISOKO is
+- [Contact](https://kuisoko.store/contact) - support contact details
+- [Sitemap](https://kuisoko.store/sitemap.xml) - every product and static page, kept current automatically
+
+## Notes for automated agents
+
+- Each product has its own permanent URL at `/product/{id}`, with server-rendered title, description, price, availability, and review data (schema.org Product/Offer/AggregateRating JSON-LD) - no JavaScript execution required to read a product's core details.
+- Prices are listed in Rwandan Francs (RWF).

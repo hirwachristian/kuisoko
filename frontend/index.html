@@ -50,6 +50,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Every product/hero/category image is served from the backend, a different origin from this
+       app itself - without this, the browser only starts that connection's DNS+TLS+TCP handshake
+       once it discovers the first image URL (often well after first paint), instead of in
+       parallel with the rest of the page load. -->
+  <link rel="preconnect" href="https://backend-production-8744.up.railway.app">
   <style>
     /* iOS Safari computes the bounce/rubber-band scrollable area from the <html> element, not
        <body> - so overflow-x:hidden on body alone still lets the whole page rock side-to-side
