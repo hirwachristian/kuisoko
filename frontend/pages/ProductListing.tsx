@@ -8,6 +8,7 @@ import { useAppContext } from '../context/AppContext';
 import { Product } from '../types';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { getPageNumbers, getProductThumbnail } from '../utils';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const ITEMS_PER_PAGE = 6; // 2 rows of 3 products (grid view, desktop width)
 const MAX_PRICE_RWF = 1000000; // Upper bound for the price filter, in RWF
@@ -24,6 +25,13 @@ const ProductListing: React.FC = () => {
   const subCategoryParam = searchParams.get('subCategory');
   const queryParam = searchParams.get('query');
   const dealsParam = searchParams.get('deals');
+
+  useDocumentMeta({
+    title: categoryParam ? `${categoryParam} - Shop - KuISOKO` : 'Shop - KuISOKO',
+    description: categoryParam
+      ? `Shop ${categoryParam} on KuISOKO - your marketplace, your way.`
+      : 'Browse the full KuISOKO catalog - quality products across Rwanda, with fast delivery and secure payment.',
+  });
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(categoryParam);
   const [selectedSubCategory, setSelectedSubCategory] = useState<string | null>(subCategoryParam);

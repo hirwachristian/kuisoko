@@ -12,6 +12,7 @@ import { motion } from 'motion/react';
 import { Product, ProductVariant, Review } from '../types';
 import { apiFetch, ApiError } from '../api';
 import { formatDate, getInitials, getStockLevel, getProductThumbnail } from '../utils';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const ProductDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -46,6 +47,15 @@ const ProductDetail: React.FC = () => {
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const product = products.find(p => p.id === id);
+
+  // The server already sends this exact product's own title/description/photo on first load (see
+  // server.js) - this keeps the tab title and share-preview tags in sync for client-side
+  // navigation too (clicking from one product straight into another, with no full page reload).
+  useDocumentMeta({
+    title: product ? `${product.name} - KuISOKO` : 'KuISOKO - Modern Marketplace',
+    description: product ? product.description?.slice(0, 200) : undefined,
+    image: product?.images?.[0],
+  });
 
   const fetchReviews = useCallback(async () => {
     if (!id) return;

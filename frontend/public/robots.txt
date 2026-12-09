@@ -6,4 +6,4 @@ Disallow: /cart
 Disallow: /reset-password
 Disallow: /confirm-email-change
 
-Sitemap: https://frontend-production-fa7b4.up.railway.app/sitemap.xml
+Sitemap: https://kuisoko.store/sitemap.xml

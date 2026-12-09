@@ -5,17 +5,154 @@
 // forever. This server does both properly: hashed assets under /assets get a far-future immutable
 // cache (a new deploy always produces new filenames, so there's no staleness risk), and every
 // response is compressed.
+//
+// It also does two SEO jobs no static file server can: generates /sitemap.xml live from real
+// product data (so it's never stale the way a build-time file would be), and, for a product page
+// specifically, injects that exact product's own title/description/photo/JSON-LD into the HTML
+// before sending it - the one piece of this app that genuinely needs to run server-side, since
+// link-preview crawlers (WhatsApp, Facebook, Bing, ...) read the raw HTML response and never
+// execute the client-side React app that would otherwise set these per product.
 import express from 'express';
 import compression from 'compression';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
+const indexHtmlTemplate = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
+
+// Same env var api.ts reads client-side (VITE_API_BASE_URL) - a plain Node process can read any
+// env var regardless of its "VITE_" prefix, that prefix just also happens to be what tells Vite to
+// expose it to the browser bundle too.
+const API_BASE_URL = process.env.VITE_API_BASE_URL || 'https://backend-production-8744.up.railway.app/api';
+const SITE_URL = 'https://kuisoko.store';
 
 const app = express();
 
 app.use(compression());
+
+const escapeHtml = (value) =>
+  String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+// Replaces an existing `<meta ... content="...">` or `<title>...</title>` tag's value - every tag
+// this touches already exists once in the template (see index.html), so a single plain replace is
+// enough; nothing here depends on attribute order within the tag.
+const setMetaContent = (html, matchAttr, value) =>
+  html.replace(new RegExp(`(${matchAttr}=")[^"]*(")`), `$1${escapeHtml(value)}$2`);
+const setTitle = (html, value) => html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(value)}</title>`);
+
+// Cached briefly in memory - crawlers re-fetch a sitemap often, and a product catalog doesn't
+// change second to second, so there's no reason to hit the backend on every single request.
+let sitemapCache = { xml: null, expiresAt: 0 };
+
+async function buildSitemap() {
+  const staticUrls = [
+    { loc: '/', changefreq: 'daily', priority: '1.0' },
+    { loc: '/shop', changefreq: 'daily', priority: '0.9' },
+    { loc: '/about', changefreq: 'monthly', priority: '0.5' },
+    { loc: '/contact', changefreq: 'monthly', priority: '0.5' },
+  ];
+
+  let products = [];
+  try {
+    const response = await fetch(`${API_BASE_URL}/products`);
+    if (response.ok) {
+      const data = await response.json();
+      products = Array.isArray(data.products) ? data.products : [];
+    }
+  } catch (err) {
+    console.error('sitemap: failed to fetch products, falling back to static pages only', err);
+  }
+
+  const urlTags = [
+    ...staticUrls.map((u) => `  <url>\n    <loc>${SITE_URL}${u.loc}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`),
+    ...products.map((p) => `  <url>\n    <loc>${SITE_URL}/product/${p.id}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`),
+  ];
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlTags.join('\n')}\n</urlset>\n`;
+}
+
+app.get('/sitemap.xml', async (_req, res) => {
+  if (!sitemapCache.xml || Date.now() > sitemapCache.expiresAt) {
+    const xml = await buildSitemap();
+    sitemapCache = { xml, expiresAt: Date.now() + 60 * 60 * 1000 }; // 1 hour
+  }
+  res.set('Content-Type', 'application/xml');
+  res.send(sitemapCache.xml);
+});
+
+// A product's own page: real per-product title/description/photo/structured data, server-rendered
+// so every crawler sees it (not just the ones that execute JS) - this is what makes a shared
+// product link preview as that product, and lets it show up in search with its own listing
+// instead of every product sharing the site's one generic title.
+app.get('/product/:id', async (req, res) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/products/${req.params.id}`);
+    if (!response.ok) throw new Error(`product fetch failed: ${response.status}`);
+    const { product } = await response.json();
+
+    const title = `${product.name} - KuISOKO`;
+    const description = (product.description || '').trim().slice(0, 200)
+      || `Shop ${product.name} on KuISOKO - your marketplace, your way.`;
+    const image = product.images?.[0] || `${SITE_URL}/og-image.png`;
+    const url = `${SITE_URL}/product/${product.id}`;
+
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description,
+      image: product.images && product.images.length > 0 ? product.images : [image],
+      ...(typeof product.price === 'number' ? {
+        offers: {
+          '@type': 'Offer',
+          url,
+          priceCurrency: 'RWF',
+          price: String(product.price),
+          availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        },
+      } : {}),
+      ...(product.reviews > 0 ? {
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: String(product.rating || 0),
+          reviewCount: String(product.reviews),
+        },
+      } : {}),
+    };
+
+    let html = indexHtmlTemplate;
+    html = setTitle(html, title);
+    html = setMetaContent(html, 'name="description" content', description);
+    html = setMetaContent(html, 'property="og:type" content', 'product');
+    html = setMetaContent(html, 'property="og:url" content', url);
+    html = setMetaContent(html, 'property="og:title" content', title);
+    html = setMetaContent(html, 'property="og:description" content', description);
+    html = setMetaContent(html, 'property="og:image" content', image);
+    html = setMetaContent(html, 'name="twitter:title" content', title);
+    html = setMetaContent(html, 'name="twitter:description" content', description);
+    html = setMetaContent(html, 'name="twitter:image" content', image);
+    // The template's og:image:width/height describe og-image.png specifically (1200x630) - a
+    // product's own photo is whatever size the admin uploaded, so those would just be wrong here
+    // rather than merely absent; dropping them is more correct than leaving a stale claim in.
+    html = html.replace(/\s*<meta property="og:image:width" content="[^"]*">\n/, '\n');
+    html = html.replace(/\s*<meta property="og:image:height" content="[^"]*">\n/, '\n');
+    html = html.replace(
+      '</head>',
+      `  <link rel="canonical" href="${escapeHtml(url)}">\n  <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>\n</head>`
+    );
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    // Unknown product id, or the backend's unreachable - fall back to the plain SPA shell exactly
+    // like any other client-side route; React Router's own handling (and the page's own "Product
+    // not found" state) takes it from there.
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(distDir, 'index.html'));
+  }
+});
 
 // Vite content-hashes everything under assets/ (e.g. index-DWYaNCJk.js) - safe to cache for a
 // year since any change produces a different filename.
@@ -24,15 +161,16 @@ app.use('/assets', express.static(path.join(distDir, 'assets'), {
   maxAge: '1y',
 }));
 
-// Everything else in dist/ (favicon, robots.txt, sitemap.xml, manifest, etc.) isn't hashed, so it
-// gets a short cache instead - `index: false` so this doesn't itself serve index.html (that's
-// handled explicitly below, where its own no-cache header is set).
+// Everything else in dist/ (favicon, robots.txt, manifest, etc.) isn't hashed, so it gets a short
+// cache instead - `index: false` so this doesn't itself serve index.html (that's handled
+// explicitly below, where its own no-cache header is set).
 app.use(express.static(distDir, { index: false, maxAge: '1h' }));
 
-// SPA fallback - any request that didn't match a real file (a client-side route like
-// /product/:id) serves index.html and lets react-router-dom take over. Never cached, so a fresh
-// deploy (which references new hashed asset filenames) is always picked up immediately rather
-// than serving a stale index.html that points at assets which no longer exist.
+// SPA fallback - any request that didn't match a real file or one of the routes above (a plain
+// client-side route like /shop or /about) serves index.html and lets react-router-dom take over.
+// Never cached, so a fresh deploy (which references new hashed asset filenames) is always picked
+// up immediately rather than serving a stale index.html that points at assets which no longer
+// exist.
 app.use((_req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(distDir, 'index.html'));

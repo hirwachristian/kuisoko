@@ -10,6 +10,7 @@ import { useAppContext } from '../context/AppContext';
 import { apiFetch } from '../api';
 import { getProductThumbnail } from '../utils';
 import type { Product } from '../types';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 // Used whenever the admin hasn't configured any hero images yet (GET /site-images/public comes
 // back empty) - the homepage should never render a blank hero just because nothing's been set up.
@@ -45,6 +46,16 @@ const REVEAL_PROPS = {
 
 const Home: React.FC = () => {
   const { categories, products, t, tCategory } = useAppContext();
+
+  // Resets the tab title/description back to the generic site-wide ones - without this, clicking
+  // home straight from a product page (client-side nav, no reload) would keep showing that
+  // product's title, since React Router navigation never touches document.title on its own.
+  useDocumentMeta({
+    title: 'KuISOKO - Modern Marketplace',
+    description: 'KuISOKO - your marketplace, your way. Shop quality products across Rwanda with confidence, pay your way, and enjoy fast delivery.',
+    image: 'https://kuisoko.store/og-image.png',
+  });
+
   const [currentSlide, setCurrentSlide] = useState(0);
   const [heroImages, setHeroImages] = useState<string[]>([]);
 
