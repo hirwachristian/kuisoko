@@ -8,7 +8,7 @@ import AboutSection from '../components/AboutSection';
 import ContactSection from '../components/ContactSection';
 import { useAppContext } from '../context/AppContext';
 import { apiFetch } from '../api';
-import { getProductThumbnail } from '../utils';
+import { getProductThumbnail, resizedImage } from '../utils';
 import type { Product } from '../types';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
@@ -222,7 +222,7 @@ const Home: React.FC = () => {
                   {/* alt="" - the h3 right below already names this category in visible text,
                       so a screen reader announcing the same name twice here is pure noise. */}
                   <img
-                    src={item.image}
+                    src={resizedImage(item.image, 160)}
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
                     alt=""
                     loading="lazy"

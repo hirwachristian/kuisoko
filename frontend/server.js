@@ -187,9 +187,15 @@ app.get('/product/:id', async (req, res) => {
 // the browser start that download immediately, in parallel with JS parsing, so by the time React
 // sets the real <img> src the file is often already in cache.
 app.get('/', (_req, res) => {
+  // Inserted right after the viewport meta tag - the very top of <head> - rather than before
+  // </head>. A browser's preload scanner reads <head> top-to-bottom as it arrives, so a preload
+  // link placed at the *end* of <head> isn't discovered until every render-blocking resource
+  // listed earlier (the Google Fonts stylesheet, in this template) has already been requested -
+  // on a measured production run, that pushed the actual image request out by ~2.8s. Putting it
+  // first means the browser can start fetching the real LCP image before it even requests those.
   const html = indexHtmlTemplate.replace(
-    '</head>',
-    `  <link rel="preload" as="image" href="${escapeHtml(currentHeroImage)}" fetchpriority="high">\n</head>`
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    `<meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <link rel="preload" as="image" href="${escapeHtml(currentHeroImage)}" fetchpriority="high">`
   );
   res.set('Cache-Control', 'no-cache');
   res.send(html);
