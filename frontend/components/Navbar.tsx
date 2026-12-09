@@ -371,11 +371,20 @@ const Navbar = () => {
   // dropdown unmounts - mousedown/blur fires first, then the click event shortly after.
   const handleBlur = () => setTimeout(() => setShowSuggestions(false), 150);
 
+  // Tracks the query's previous value so the effect below can tell "just got cleared" (native
+  // type="search" cancel button, or backspacing to empty) apart from the initial empty mount -
+  // onChange alone can't distinguish those, since the cancel button fires a normal input event.
+  const prevSearchQueryRef = useRef('');
+
   useEffect(() => {
     // Close suggestions if the query is empty or component unmounts
     if (!navbarSearchQuery.trim()) {
       setShowSuggestions(false);
     }
+    if (prevSearchQueryRef.current.trim() && !navbarSearchQuery.trim()) {
+      navigate('/');
+    }
+    prevSearchQueryRef.current = navbarSearchQuery;
   }, [navbarSearchQuery]);
 
   const moreMenuItemClass = "flex items-center gap-3 w-full px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors";
@@ -388,9 +397,19 @@ const Navbar = () => {
       <nav className="relative bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-1 sm:px-1.5 lg:px-1.5">
         <div className="flex justify-between items-center h-20 gap-1">
-          <Link to="/" className="flex items-center shrink-0 lg:mr-12 xl:mr-16">
+          {/* A plain anchor (not <Link>) so clicking the logo always does a full browser
+              navigation back to "/" - including a real reload when already on the home page -
+              rather than a no-op client-side route change. */}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              window.location.href = '/';
+            }}
+            className="flex items-center shrink-0 lg:mr-12 xl:mr-16"
+          >
             <KuISOKOLogoSVG className="h-11 lg:h-14 w-auto" />
-          </Link>
+          </a>
 
           {/* Desktop Search Input - only at lg+, where there's room; phones and tablets use the mobile menu's search instead */}
           <div className="hidden lg:flex w-72 xl:w-96 shrink-0 relative">
