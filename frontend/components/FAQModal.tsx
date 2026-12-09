@@ -25,6 +25,7 @@ const FAQModal: React.FC = () => {
       <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl relative">
         <button
           onClick={toggleFAQ}
+          aria-label={t('cart_close')}
           className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 transition"
         >
           <X size={24} />

@@ -70,7 +70,7 @@ const AddressFormModal: React.FC<AddressFormModalProps> = ({ initialValues, onSu
           <h3 className="text-lg font-black text-slate-900 dark:text-emerald-50">
             {initialValues ? t('dashboard_edit_address') : t('dashboard_add_new_address')}
           </h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 dark:hover:text-emerald-200 transition-colors">
+          <button onClick={onClose} aria-label={t('cart_close')} className="text-slate-400 hover:text-slate-700 dark:hover:text-emerald-200 transition-colors">
             <X size={20} />
           </button>
         </div>

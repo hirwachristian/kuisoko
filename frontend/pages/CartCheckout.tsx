@@ -661,6 +661,7 @@ const CartCheckout: React.FC = () => {
                         onChange={(e) => { setCouponInput(e.target.value); setCouponError(null); }}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyCoupon(); } }}
                         placeholder={t('cart_coupon_placeholder')}
+                        aria-label={t('cart_coupon_placeholder')}
                         className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
                       />
                       <button
@@ -755,6 +756,7 @@ const CartCheckout: React.FC = () => {
                       onChange={(e) => handleOtpDigitChange(i, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(i, e)}
                       disabled={otpStatus === 'verifying'}
+                      aria-label={t('cart_otp_digit_label', { n: i + 1 })}
                       className={`w-12 h-14 sm:w-14 sm:h-16 text-center text-2xl sm:text-3xl font-extrabold rounded-2xl border-2 outline-none transition-all text-slate-900 dark:text-emerald-100 bg-slate-50 dark:bg-slate-950 disabled:opacity-60 ${otpError ? 'border-rose-400 dark:border-rose-600' : 'border-slate-200 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'}`}
                     />
                   ))}

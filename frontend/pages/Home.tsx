@@ -249,9 +249,12 @@ const Home: React.FC = () => {
               >
                 {featuredPages.map((pageProducts, pageIndex) => (
                   <div key={pageIndex} className="w-full shrink-0 grid grid-cols-2 md:grid-cols-5 gap-4 sm:gap-6">
-                    {pageProducts.map((product) => (
+                    {pageProducts.map((product, productIndex) => (
                       <div key={product.id} className="fade-in">
-                        <ProductCard product={{...product, image: getProductThumbnail(product) ?? product.images[0]}} />
+                        {/* Only the first page's row is actually on screen at load (the rest sit
+                            translated off to the side) - and within it, only ~5 cards fit without
+                            scrolling even on desktop, so later ones stay lazy regardless of page. */}
+                        <ProductCard product={{...product, image: getProductThumbnail(product) ?? product.images[0]}} priority={pageIndex === 0 && productIndex < 5} />
                       </div>
                     ))}
                   </div>

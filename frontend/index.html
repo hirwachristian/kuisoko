@@ -38,6 +38,12 @@
   <meta name="twitter:description" content="Shop quality products across Rwanda with confidence, pay your way, and enjoy fast delivery.">
   <meta name="twitter:image" content="https://kuisoko.store/og-image.png">
 
+  <!-- Opens the connection to both font hosts (the CSS host and the actual font-file host, which
+       Google always splits across two domains) before the browser would otherwise discover it
+       needs them, right as it parses the stylesheet link below - saves a full DNS+TLS round trip
+       off the critical path for this render-blocking resource. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     /* iOS Safari computes the bounce/rubber-band scrollable area from the <html> element, not

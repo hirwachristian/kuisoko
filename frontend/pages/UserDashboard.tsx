@@ -940,6 +940,9 @@ const UserDashboard: React.FC = () => {
                                   <div
                                     key={order.id}
                                     onClick={() => setSelectedOrder(order)}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedOrder(order); } }}
                                     className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 cursor-pointer"
                                   >
                                     <div className="flex items-center gap-4 min-w-0">
@@ -1645,6 +1648,9 @@ const UserDashboard: React.FC = () => {
                         <div
                           key={address.id}
                           onClick={() => setSelectedMapAddressId((prev) => (prev === address.id ? null : address.id))}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedMapAddressId((prev) => (prev === address.id ? null : address.id)); } }}
                           className={`bg-white dark:bg-slate-900 p-5 rounded-2xl border shadow-sm flex flex-col justify-between hover:shadow-md transition-all cursor-pointer ${
                             isSelected
                               ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/30'

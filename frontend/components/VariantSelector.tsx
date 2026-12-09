@@ -79,7 +79,7 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
           when this product actually has a color dimension - a size-only product has no use for it. */}
       {hasColors && (
         <div>
-          <h3 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Color</h3>
+          <h2 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Color</h2>
           <div className="flex flex-wrap gap-2 sm:gap-3">
             {colors.map(color => {
               const outOfStock = colorStock(color) <= 0;
@@ -114,7 +114,7 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
       {/* Sizes - only rendered when this product actually has a size dimension. */}
       {hasSizes && (
         <div>
-          <h3 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Size</h3>
+          <h2 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Size</h2>
           <div className="grid grid-cols-4 gap-2 sm:gap-3">
             {sizes.map(size => {
               const disabled = isSizeDisabled(size);

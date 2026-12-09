@@ -156,7 +156,7 @@ const ProductListing: React.FC = () => {
   const filterFieldsContent = (
     <div className="space-y-8">
       <div>
-        <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm mb-4">{t('shop_category')}</h4>
+        <h3 className="font-semibold text-slate-700 dark:text-slate-300 text-sm mb-4">{t('shop_category')}</h3>
         <div className="space-y-2">
           <button
             onClick={() => { setSelectedCategory(null); setSearchParams({}); }}
@@ -220,7 +220,7 @@ const ProductListing: React.FC = () => {
       </div>
 
       <div>
-        <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm mb-4">{t('shop_price_range')}</h4>
+        <h3 className="font-semibold text-slate-700 dark:text-slate-300 text-sm mb-4">{t('shop_price_range')}</h3>
         <div className="space-y-4">
           <input
             type="range"
@@ -229,6 +229,7 @@ const ProductListing: React.FC = () => {
             step="5000"
             value={priceRange[1]}
             onChange={(e) => { setPriceRange([0, parseInt(e.target.value)]); setCurrentPage(1); }}
+            aria-label={t('shop_price_range')}
             className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-800"
           />
           <div className="flex justify-between text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">
@@ -253,9 +254,9 @@ const ProductListing: React.FC = () => {
         <aside className="w-full md:w-64 md:h-full md:overflow-y-auto flex-shrink-0 space-y-8">
           <div className="hidden md:block bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm p-6">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Filter size={18} /> {t('shop_filters')}
-              </h3>
+              </h2>
               {/* Always rendered (never mounted/unmounted) so this row's height and the sidebar
                   below it never shifts based on whether any filter happens to be active - just
                   hidden visually and non-interactive when there's nothing to reset. */}
@@ -289,9 +290,9 @@ const ProductListing: React.FC = () => {
             aria-label={t('shop_filters')}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-              <h3 className="text-base font-bold text-slate-900 dark:text-emerald-50 flex items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900 dark:text-emerald-50 flex items-center gap-2">
                 <Filter size={18} /> {t('shop_filters')}
-              </h3>
+              </h2>
               <button
                 onClick={() => setIsMobileFiltersOpen(false)}
                 className="p-2 -mr-2 rounded-lg text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
@@ -391,6 +392,7 @@ const ProductListing: React.FC = () => {
               <select
                 value={sortBy}
                 onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
+                aria-label={t('shop_sort_by_label')}
                 className="min-w-0 flex-1 sm:flex-none max-w-[55%] sm:max-w-none bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-2xl px-3 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-slate-700 dark:text-emerald-100 hover:border-emerald-500 dark:hover:border-emerald-500 transition-colors"
               >
                 <option value="newest">{t('shop_sort_newest')}</option>
@@ -421,9 +423,9 @@ const ProductListing: React.FC = () => {
           {paginatedProducts.length > 0 ? (
             <div className="space-y-12">
               <div className={viewMode === 'grid' ? 'grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-8' : 'flex flex-col gap-4'}>
-                {paginatedProducts.map(product => (
+                {paginatedProducts.map((product, index) => (
                   <div key={product.id} className="fade-in">
-                    <ProductCard product={{...product, image: getProductThumbnail(product) ?? product.images[0]}} variant={viewMode} />
+                    <ProductCard product={{...product, image: getProductThumbnail(product) ?? product.images[0]}} variant={viewMode} priority={index < 4} />
                   </div>
                 ))}
               </div>
@@ -472,7 +474,7 @@ const ProductListing: React.FC = () => {
               <div className="w-24 h-24 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-300 dark:text-slate-500">
                 <Search size={40} />
               </div>
-              <h3 className="text-2xl font-bold text-slate-900 dark:text-emerald-50">{t('shop_no_products_found')}</h3>
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-emerald-50">{t('shop_no_products_found')}</h2>
               <p className="text-slate-500 dark:text-slate-400 mt-2 max-w-xs mx-auto">{t('shop_no_products_hint')}</p>
               <button
                 onClick={clearFilters}

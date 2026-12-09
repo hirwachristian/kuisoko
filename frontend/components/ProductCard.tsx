@@ -16,9 +16,14 @@ interface ProductCardProps {
   /** 'grid' (default) is the usual vertical card; 'list' lays the same content out horizontally
    * (thumbnail on the left, details filling the rest of the row) for list-view results. */
   variant?: 'grid' | 'list';
+  /** True for the first handful of cards in a grid - the ones actually visible without scrolling.
+   * Those should load eagerly (and at high fetch priority) same as any other above-the-fold
+   * image, instead of lazily like a card further down the same grid that isn't on screen yet -
+   * lazy-loading everything delays the very image a visitor sees first. */
+  priority?: boolean;
 }
 
-const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, variant = 'grid' }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, variant = 'grid', priority = false }) => {
   const { addToCart, getFormattedPrice, wishlist, toggleWishlist, popularProductIds, t } = useAppContext();
   const { flyToCart } = useCartFly();
   const hasDiscount = (product.discount || 0) > 0;
@@ -59,7 +64,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, 
           src={product.image}
           alt={product.name}
           className={`w-full h-full object-contain p-2 sm:p-4 group-hover:scale-105 transition-transform duration-700 ease-in-out ${isOutOfStock ? 'opacity-50 grayscale' : ''}`}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
         />
         <div className="absolute top-2 left-2 sm:top-4 sm:left-4 flex flex-col gap-1 sm:gap-1.5 items-start">
           {isOutOfStock && (
@@ -127,7 +133,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, 
                 below it, like the Buy button - lands at the same height whether or not this
                 particular card has a discount, instead of shorter cards looking uneven next to
                 taller discounted ones in the same grid row. */}
-            <span className={`text-[10px] sm:text-xs font-bold text-slate-400 dark:text-slate-500 line-through ${hasDiscount ? '' : 'invisible'}`}>
+            <span className={`text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 line-through ${hasDiscount ? '' : 'invisible'}`}>
               {getFormattedPrice(product.price)}
             </span>
           </div>

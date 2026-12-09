@@ -539,6 +539,7 @@ const ProductDetail: React.FC = () => {
                 src={displayImages[activeImgIndex]}
                 alt={activeImageDetail?.name || product.name}
                 className="w-full h-full object-contain p-4 sm:p-8 animate-fade-in"
+                fetchPriority="high"
               />
             )}
             {hasDiscount && activeVideoIndex === null && (
@@ -608,7 +609,7 @@ const ProductDetail: React.FC = () => {
               {displayPrice}
             </p>
             {originalDisplayPrice && (
-              <p className="text-sm sm:text-lg font-bold text-slate-400 dark:text-slate-500 line-through">
+              <p className="text-sm sm:text-lg font-bold text-slate-500 dark:text-slate-400 line-through">
                 {originalDisplayPrice}
               </p>
             )}
@@ -634,7 +635,7 @@ const ProductDetail: React.FC = () => {
               be picked here before this photo becomes purchasable, the same way color/size does. */}
           {hasImageStockVariants && currentImageSizes.length > 0 && (
             <div className="mb-4 sm:mb-6">
-              <h3 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Size</h3>
+              <h2 className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white mb-2 sm:mb-3">Size</h2>
               <div className="grid grid-cols-4 gap-2 sm:gap-3">
                 {currentImageSizes.map((size) => {
                   const variant = currentImageVariants.find((v) => v.size === size);
@@ -673,6 +674,7 @@ const ProductDetail: React.FC = () => {
                 <div className="flex items-center self-start border-2 border-slate-100 rounded-xl sm:rounded-2xl p-1">
                   <button
                     onClick={() => setQty(q => Math.max(1, q - 1))}
+                    aria-label={t('product_decrease_quantity')}
                     className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-slate-50 rounded-lg sm:rounded-xl transition-all"
                   >
                     <Minus size={18} className="sm:w-5 sm:h-5" />
@@ -681,6 +683,7 @@ const ProductDetail: React.FC = () => {
                   <button
                      onClick={() => setQty(q => Math.min(effectiveStock, q + 1))}
                      disabled={isOutOfStock || qty >= effectiveStock}
+                     aria-label={t('product_increase_quantity')}
                      className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-slate-50 rounded-lg sm:rounded-xl transition-all disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                   >
                     <Plus size={18} className="sm:w-5 sm:h-5" />

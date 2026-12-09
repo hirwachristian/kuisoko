@@ -400,7 +400,7 @@ const AdminManageOrders: React.FC = () => {
                 {selectedOrder.riderId ? (
                   <span className="font-bold text-slate-900">{selectedOrder.riderName || 'Assigned'}</span>
                 ) : (
-                  <span className="text-slate-400">Not assigned</span>
+                  <span className="text-slate-500">Not assigned</span>
                 )}
               </p>
 

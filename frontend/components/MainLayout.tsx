@@ -6,16 +6,22 @@ import { useLocation, Routes, Route, Navigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import Home from '../pages/Home';
-import AboutUs from '../pages/AboutUs';
-import ContactUs from '../pages/ContactUs';
-import ProductListing from '../pages/ProductListing';
-import ProductDetail from '../pages/ProductDetail';
-import CartCheckout from '../pages/CartCheckout';
-import Wishlist from '../pages/Wishlist';
-import SignIn from '../pages/SignIn';
-import SignUp from '../pages/SignUp';
 import Maintenance from '../pages/Maintenance';
+
+// Every customer-facing route is lazy too, same as the admin/dashboard ones below - these were
+// previously plain top-level imports, meaning every single visitor downloaded the code for Home,
+// About, Contact, the shop listing, product detail, checkout, wishlist, AND sign-in/sign-up in one
+// shot regardless of which single page they actually landed on. The Suspense boundary around all
+// routes (below) was already in place for the admin routes, so this is a drop-in change.
+const Home = lazy(() => import('../pages/Home'));
+const AboutUs = lazy(() => import('../pages/AboutUs'));
+const ContactUs = lazy(() => import('../pages/ContactUs'));
+const ProductListing = lazy(() => import('../pages/ProductListing'));
+const ProductDetail = lazy(() => import('../pages/ProductDetail'));
+const CartCheckout = lazy(() => import('../pages/CartCheckout'));
+const Wishlist = lazy(() => import('../pages/Wishlist'));
+const SignIn = lazy(() => import('../pages/SignIn'));
+const SignUp = lazy(() => import('../pages/SignUp'));
 
 // Everything below is only ever needed after a login, a password-reset link, or a visit to
 // /admin - splitting it into its own chunks keeps the first page a regular shopper loads (Home,
