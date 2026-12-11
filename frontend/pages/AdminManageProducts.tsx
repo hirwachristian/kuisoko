@@ -1,20 +1,37 @@
 
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Trash2, X, Image as ImageIcon, Download, Upload, Star } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Image as ImageIcon, Download, Upload, Star, Search, Package } from 'lucide-react';
 import { Product, ProductVariant } from '../types';
 import { useAppContext } from '../context/AppContext';
 import { CategorySection } from '../constants';
 import { apiFetch, ApiError, API_BASE_URL } from '../api';
-import { getProductThumbnail } from '../utils';
+import { getProductThumbnail, getStockLevel } from '../utils';
 import ConfirmationModal from '../components/ConfirmationModal';
 import AdminPagination from '../components/AdminPagination';
 import AdminVariantManager from '../components/AdminVariantManager';
 import AdminImageStockManager from '../components/AdminImageStockManager';
 import AdminImageDetailsManager from '../components/AdminImageDetailsManager';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import {
+  PageHeader, PageBody, Card, Button, Badge, SegmentedControl, EmptyState, selectClass, th, td, theadRow, tbodyClass, trHover, cx,
+} from '../components/admin/ui';
 
-const PRODUCTS_PER_PAGE = 5;
+type StockTier = 'in' | 'low' | 'out';
+/** Same thresholds as the dashboard (utils.getStockLevel), collapsed to the three an admin acts on. */
+const stockTier = (stock: number): StockTier => {
+  const level = getStockLevel(stock);
+  return level === 'out' ? 'out' : level === 'low' ? 'low' : 'in';
+};
+
+const StockBadge: React.FC<{ stock: number }> = ({ stock }) => {
+  const tier = stockTier(stock);
+  if (tier === 'out') return <Badge tone="red" dot>Out of stock</Badge>;
+  if (tier === 'low') return <Badge tone="amber" dot>{stock} left</Badge>;
+  return <Badge tone="green" dot>{stock} in stock</Badge>;
+};
+
+const PRODUCTS_PER_PAGE = 10;
 
 // A per-image-stock photo's own stock (imageUrl set, no size) is only real, separately-sellable
 // inventory when it has no sizes checked under it - once it does (AdminImageStockManager), that
@@ -158,13 +175,32 @@ const AdminManageProducts: React.FC = () => {
   useBodyScrollLock(showAddProductModal || showEditProductModal || !!csvImportResult);
 
 
-  const filteredProducts = useMemo(() => {
-    let prods = [...products];
-    if (activeCategory) {
-      prods = prods.filter(p => p.category === activeCategory);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | StockTier>('all');
+
+  const productStats = useMemo(() => {
+    let low = 0, out = 0;
+    for (const p of products) {
+      const t = stockTier(p.stock);
+      if (t === 'low') low++;
+      else if (t === 'out') out++;
     }
-    return prods;
-  }, [activeCategory, products]);
+    return { low, out };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter(p => {
+      if (activeCategory && p.category !== activeCategory) return false;
+      if (stockFilter !== 'all' && stockTier(p.stock) !== stockFilter) return false;
+      if (q && !(
+        p.name.toLowerCase().includes(q) ||
+        (p.subCategory || '').toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q)
+      )) return false;
+      return true;
+    });
+  }, [activeCategory, products, stockFilter, searchQuery]);
 
   const totalPages = Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE);
   const paginatedProducts = filteredProducts.slice(
@@ -176,27 +212,6 @@ const AdminManageProducts: React.FC = () => {
     setCurrentPage(page);
   };
 
-  const getStockStatus = (stock: number) => {
-    if (stock === 0) {
-      return (
-        <span className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-red-600 font-semibold whitespace-nowrap">
-          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 shrink-0" /> Out of stock
-        </span>
-      );
-    } else if (stock <= 10) {
-      return (
-        <span className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-orange-600 font-semibold whitespace-nowrap">
-          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-orange-500 shrink-0" /> Low stock ({stock})
-        </span>
-      );
-    } else {
-      return (
-        <span className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-emerald-600 font-semibold whitespace-nowrap">
-          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 shrink-0" /> In stock ({stock})
-        </span>
-      );
-    }
-  };
 
   // Generic image upload handler for both add/edit - uploads real files, stores back the URLs
   const handleImageFileChange = useCallback(async (
@@ -491,61 +506,37 @@ const AdminManageProducts: React.FC = () => {
 
   return (
     <>
-      <header className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-4 sm:py-6 sticky top-0 z-10 transition-colors duration-300">
-        <div className="flex flex-wrap justify-between items-end gap-3 max-w-[1200px] mx-auto w-full">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-emerald-50 tracking-tight">Manage Products</h1>
-            <p className="text-slate-500 dark:text-emerald-300 text-xs sm:text-sm mt-1">Add, edit, and manage your product inventory.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <input
-              ref={csvFileInputRef}
-              type="file"
-              accept=".csv,text/csv"
-              className="hidden"
-              onChange={handleImportCsvFile}
-            />
-            <button
-              onClick={handleExportCsv}
-              className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors active:scale-95"
-              title="Download the full catalog as a CSV file"
-            >
-              <Download size={16} /> Export CSV
-            </button>
-            <button
-              onClick={() => csvFileInputRef.current?.click()}
-              disabled={isImportingCsv}
-              className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors active:scale-95 disabled:opacity-50"
-              title="Bulk create or update products from a CSV file"
-            >
-              <Upload size={16} /> {isImportingCsv ? 'Importing…' : 'Import CSV'}
-            </button>
-            <button
-              onClick={handleAddProductClick}
-              className="flex items-center gap-2 bg-orange-500 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
-            >
-              <Plus size={18} className="sm:w-5 sm:h-5" /> Add Product
-            </button>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Products"
+        description={`${products.length} products · ${productStats.low} low on stock · ${productStats.out} out of stock`}
+        actions={
+          <>
+            <input ref={csvFileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportCsvFile} />
+            <Button icon={Download} onClick={handleExportCsv} title="Download the full catalog as a CSV file">
+              <span className="hidden sm:inline">Export</span>
+            </Button>
+            <Button icon={Upload} onClick={() => csvFileInputRef.current?.click()} disabled={isImportingCsv} title="Bulk create or update products from a CSV file">
+              <span className="hidden sm:inline">{isImportingCsv ? 'Importing…' : 'Import'}</span>
+            </Button>
+            <Button variant="primary" icon={Plus} onClick={handleAddProductClick}>Add product</Button>
+          </>
+        }
+      />
 
       {csvImportResult && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] flex flex-col">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[80vh] flex flex-col">
             <div className="flex justify-between items-center px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-bold text-slate-900 dark:text-white">CSV Import Results</h3>
-              <button onClick={() => setCsvImportResult(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                <X size={20} />
+              <h3 className="font-semibold text-slate-900 dark:text-white">CSV import results</h3>
+              <button onClick={() => setCsvImportResult(null)} className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">
+                <X size={18} />
               </button>
             </div>
             <div className="p-5 overflow-y-auto overscroll-contain space-y-3">
-              <div className="flex gap-3 text-sm">
-                <span className="px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 font-semibold">{csvImportResult.created} created</span>
-                <span className="px-3 py-1.5 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 font-semibold">{csvImportResult.updated} updated</span>
-                {csvImportResult.errors.length > 0 && (
-                  <span className="px-3 py-1.5 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400 font-semibold">{csvImportResult.errors.length} error(s)</span>
-                )}
+              <div className="flex flex-wrap gap-2">
+                <Badge tone="green">{csvImportResult.created} created</Badge>
+                <Badge tone="blue">{csvImportResult.updated} updated</Badge>
+                {csvImportResult.errors.length > 0 && <Badge tone="red">{csvImportResult.errors.length} error(s)</Badge>}
               </div>
               {csvImportResult.errors.length > 0 && (
                 <ul className="space-y-1.5 text-sm">
@@ -559,102 +550,173 @@ const AdminManageProducts: React.FC = () => {
         </div>
       )}
 
-      <div className="p-4 sm:p-6 lg:p-8 flex flex-col gap-6 sm:gap-8 max-w-[1200px] mx-auto w-full dark:bg-slate-950 transition-colors duration-300">
-        <div className="flex flex-wrap gap-2 sm:gap-3">
-          <button
-            onClick={() => { setActiveCategory(null); setCurrentPage(1); }}
-            className={`px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${!activeCategory ? 'bg-orange-500 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
-          >
-            All Categories
-          </button>
-          {categories.map(category => (
-            <button
-              key={category}
-              onClick={() => { setActiveCategory(category); setCurrentPage(1); }}
-              className={`px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${activeCategory === category ? 'bg-orange-500 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
+      <PageBody>
+        <Card className="overflow-hidden">
+          {/* Category tabs */}
+          <div className="flex gap-1 overflow-x-auto no-scrollbar px-4 pt-3 border-b border-slate-100 dark:border-slate-800">
+            {[null, ...categories].map(category => {
+              const active = activeCategory === category;
+              const count = category ? products.filter(p => p.category === category).length : products.length;
+              return (
+                <button
+                  key={category ?? '__all'}
+                  onClick={() => { setActiveCategory(category); setCurrentPage(1); }}
+                  className={cx(
+                    'relative flex items-center gap-1.5 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
+                    active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  )}
+                >
+                  {category ?? 'All products'}
+                  <span className="text-xs text-slate-400 tabular-nums">{count}</span>
+                  {active && <span className="absolute left-2 right-2 bottom-0 h-0.5 rounded-full bg-emerald-600" />}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden transition-colors duration-300">
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left border-collapse">
+          {/* Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100 dark:border-slate-800">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <input
+                type="text"
+                placeholder="Search by name, sub-category or SKU"
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                className={cx(selectClass, 'w-full pl-9 pr-8')}
+              />
+              {searchQuery && (
+                <button onClick={() => { setSearchQuery(''); setCurrentPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-600" aria-label="Clear search">
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <SegmentedControl
+              size="sm"
+              value={stockFilter}
+              onChange={(v) => { setStockFilter(v); setCurrentPage(1); }}
+              options={[
+                { value: 'all', label: 'All stock' },
+                { value: 'in', label: 'In stock' },
+                { value: 'low', label: <>Low <span className="text-amber-500 ml-0.5">{productStats.low}</span></> },
+                { value: 'out', label: <>Out <span className="text-rose-500 ml-0.5">{productStats.out}</span></> },
+              ]}
+            />
+          </div>
+
+          {/* Phones: card list */}
+          <ul className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {paginatedProducts.length === 0 && (
+              <li><EmptyState icon={Package} title="No products match" description="Try another category, stock filter or search." /></li>
+            )}
+            {paginatedProducts.map(product => (
+              <li key={product.id} className="p-4 flex gap-3">
+                <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center shrink-0">
+                  {product.images?.length ? (
+                    <img src={getProductThumbnail(product) ?? product.images[0]} alt="" className="w-full h-full object-contain p-1" loading="lazy" />
+                  ) : <ImageIcon size={20} className="text-slate-400" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white line-clamp-2">{product.name}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{product.category} · {product.subCategory}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                        {getFormattedPrice(product.price * (1 - (product.discount || 0) / 100))}
+                      </span>
+                      <StockBadge stock={product.stock} />
+                    </div>
+                    <div className="flex items-center shrink-0">
+                      <button onClick={() => handleEditProductClick(product)} className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={`Edit ${product.name}`}>
+                        <Pencil size={15} />
+                      </button>
+                      <button onClick={() => handleDeleteProductClick(product)} className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete ${product.name}`}>
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="min-w-full">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 transition-colors duration-300">
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-[100px] whitespace-nowrap">Image</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Product Name</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Category</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Sub-category</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Price</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Colors</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Sizes</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Stock</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-right whitespace-nowrap">Actions</th>
+                <tr className={theadRow}>
+                  <th className={th}>Product</th>
+                  <th className={th}>Category</th>
+                  <th className={cx(th, 'text-right')}>Price</th>
+                  <th className={cx(th, 'hidden lg:table-cell')}>Variants</th>
+                  <th className={th}>Stock</th>
+                  <th className={cx(th, 'text-right')}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 transition-colors duration-300">
+              <tbody className={tbodyClass}>
                 {paginatedProducts.length > 0 ? paginatedProducts.map(product => {
                   const uniqueColors = Array.from(new Set((product.variants || []).map(v => v.color))).filter(c => c);
                   const uniqueSizes = Array.from(new Set((product.variants || []).map(v => v.size))).filter(s => s);
+                  const discount = product.discount || 0;
                   return (
-                  <tr key={product.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-950 transition-colors">
-                    <td className="px-3 sm:px-6 py-3 sm:py-4">
-                      <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-white border border-slate-100 dark:border-slate-800 flex items-center justify-center transition-colors">
-                        {product.images && product.images.length > 0 ? (
-                          <img src={getProductThumbnail(product) ?? product.images[0]} alt={product.name} className="w-full h-full object-contain p-1" />
-                        ) : (
-                          <ImageIcon size={20} className="sm:w-6 sm:h-6 text-slate-400 dark:text-slate-600" />
+                    <tr key={product.id} className={trHover}>
+                      <td className={cx(td, 'max-w-[360px]')}>
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center shrink-0">
+                            {product.images?.length ? (
+                              <img src={getProductThumbnail(product) ?? product.images[0]} alt="" className="w-full h-full object-contain p-0.5" loading="lazy" />
+                            ) : <ImageIcon size={18} className="text-slate-400" />}
+                          </div>
+                          <div className="min-w-0">
+                            <button onClick={() => handleEditProductClick(product)} className="text-left font-medium text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 line-clamp-2">
+                              {product.name}
+                            </button>
+                            <p className="text-xs text-slate-400 dark:text-slate-500 font-mono" title={`SKU ${product.id.toUpperCase()}`}>
+                              {product.id.slice(0, 8).toUpperCase()}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={td}>
+                        <p className="text-slate-800 dark:text-slate-200 whitespace-nowrap">{product.category}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{product.subCategory}</p>
+                      </td>
+                      <td className={cx(td, 'text-right whitespace-nowrap')}>
+                        <p className="font-semibold text-slate-900 dark:text-white tabular-nums">{getFormattedPrice(product.price * (1 - discount / 100))}</p>
+                        {discount > 0 && (
+                          <p className="text-xs">
+                            <span className="text-slate-400 line-through tabular-nums">{getFormattedPrice(product.price)}</span>
+                            <span className="ml-1.5 font-medium text-rose-600 dark:text-rose-400">−{discount}%</span>
+                          </p>
                         )}
-                      </div>
-                    </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 max-w-xs">
-                      <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-emerald-50 line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">{product.name}</p>
-                      <p className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500">SKU: {product.id.toUpperCase()}</p>
-                    </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4">
-                      <span className="inline-flex items-center rounded-full bg-slate-200 dark:bg-slate-800 px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-bold text-slate-700 dark:text-emerald-200 transition-colors whitespace-nowrap">
-                        {product.category}
-                      </span>
-                    </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-slate-600 dark:text-emerald-200 whitespace-nowrap">{product.subCategory}</td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-sm sm:text-base font-bold text-slate-900 dark:text-emerald-50">
-                      <div className="flex flex-col">
-                        <span className="whitespace-nowrap">{getFormattedPrice(product.price * (1 - (product.discount || 0) / 100))}</span>
-                        {(product.discount || 0) > 0 && (
-                          <span className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 line-through whitespace-nowrap">{getFormattedPrice(product.price)}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-slate-600 dark:text-emerald-200 whitespace-nowrap">{uniqueColors.join(', ') || '-'}</td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-slate-600 dark:text-emerald-200 whitespace-nowrap">{uniqueSizes.join(', ') || '-'}</td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4">{getStockStatus(product.stock)}</td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 sm:gap-3">
-                        <button
-                          onClick={() => handleEditProductClick(product)}
-                          className="p-1.5 sm:p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                          aria-label={`Edit ${product.name}`}
-                          title={`Edit ${product.name}`}
-                        >
-                          <Pencil size={16} className="sm:w-[18px] sm:h-[18px]" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteProductClick(product)}
-                          className="p-1.5 sm:p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                          aria-label={`Delete ${product.name}`}
-                          title={`Delete ${product.name}`}
-                        >
-                          <Trash2 size={16} className="sm:w-[18px] sm:h-[18px]" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      <td className={cx(td, 'hidden lg:table-cell text-xs text-slate-500 dark:text-slate-400')}>
+                        {uniqueColors.length || uniqueSizes.length ? (
+                          <div className="flex flex-col gap-0.5">
+                            {uniqueColors.length > 0 && <span title={uniqueColors.join(', ')}>{uniqueColors.length} colour{uniqueColors.length === 1 ? '' : 's'}</span>}
+                            {uniqueSizes.length > 0 && <span title={uniqueSizes.join(', ')}>{uniqueSizes.length} size{uniqueSizes.length === 1 ? '' : 's'}</span>}
+                          </div>
+                        ) : <span className="text-slate-300 dark:text-slate-600">—</span>}
+                      </td>
+                      <td className={td}><StockBadge stock={product.stock} /></td>
+                      <td className={cx(td, 'text-right whitespace-nowrap')}>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button size="sm" icon={Pencil} onClick={() => handleEditProductClick(product)}>Edit</Button>
+                          <button
+                            onClick={() => handleDeleteProductClick(product)}
+                            className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950 hover:text-rose-600 transition-colors"
+                            aria-label={`Delete ${product.name}`}
+                            title="Delete product"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
                   );
                 }) : (
                   <tr>
-                    <td colSpan={9} className="text-center py-10 text-sm sm:text-lg text-slate-500 dark:text-emerald-300">No products found.</td>
+                    <td colSpan={6}><EmptyState icon={Package} title="No products match" description="Try another category, stock filter or search." /></td>
                   </tr>
                 )}
               </tbody>
@@ -669,41 +731,41 @@ const AdminManageProducts: React.FC = () => {
             itemsPerPage={PRODUCTS_PER_PAGE}
             itemLabel="products"
           />
-        </div>
-      </div>
+        </Card>
+      </PageBody>
 
       {showAddProductModal && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 w-full max-w-2xl shadow-xl border border-slate-100 dark:border-slate-800 relative">
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-emerald-50 mb-4 sm:mb-6 pr-8">Add New Product</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-3 sm:gap-y-4 max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
+            <h3 className="shrink-0 text-lg font-semibold text-slate-900 dark:text-white px-5 sm:px-6 py-4 pr-14 border-b border-slate-100 dark:border-slate-800">Add product</h3>
+            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 content-start gap-x-5 gap-y-4 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5">
               <div className="col-span-full">
-                <label htmlFor="productName" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Product Name</label>
+                <label htmlFor="productName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Product Name</label>
                 <input
                   id="productName"
                   type="text"
                   placeholder="e.g. Gaming Mouse"
                   value={newProductName}
                   onChange={(e) => { setNewProductName(e.target.value); setAddFormErrors(prev => ({ ...prev, name: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {addFormErrors.name && <p className="text-red-500 text-xs mt-1">{addFormErrors.name}</p>}
+                {addFormErrors.name && <p className="text-rose-600 text-xs mt-1">{addFormErrors.name}</p>}
               </div>
 
               <div className="col-span-full">
-                <label htmlFor="productDescription" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Description</label>
+                <label htmlFor="productDescription" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
                 <textarea
                   id="productDescription"
                   placeholder="A detailed description of the product."
                   value={newProductDescription}
                   onChange={(e) => { setNewProductDescription(e.target.value); setAddFormErrors(prev => ({ ...prev, description: '' })); }}
-                  className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm h-24 resize-y text-slate-900 dark:text-emerald-100"
+                  className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm h-28 resize-y text-slate-900 dark:text-slate-100"
                 />
-                {addFormErrors.description && <p className="text-red-500 text-xs mt-1">{addFormErrors.description}</p>}
+                {addFormErrors.description && <p className="text-rose-600 text-xs mt-1">{addFormErrors.description}</p>}
               </div>
 
               <div>
-                <label htmlFor="productPrice" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Price (RWF)</label>
+                <label htmlFor="productPrice" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Price (RWF)</label>
                 <input
                   id="productPrice"
                   type="text" // avoids browser locale issues with type="number"
@@ -712,13 +774,13 @@ const AdminManageProducts: React.FC = () => {
                   placeholder="0.00"
                   value={newProductPrice}
                   onChange={(e) => { setNewProductPrice(e.target.value); setAddFormErrors(prev => ({ ...prev, price: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {addFormErrors.price && <p className="text-red-500 text-xs mt-1">{addFormErrors.price}</p>}
+                {addFormErrors.price && <p className="text-rose-600 text-xs mt-1">{addFormErrors.price}</p>}
               </div>
 
               <div>
-                <label htmlFor="productStock" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Stock Quantity</label>
+                <label htmlFor="productStock" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Stock Quantity</label>
                 <input
                   id="productStock"
                   type="number"
@@ -726,26 +788,26 @@ const AdminManageProducts: React.FC = () => {
                   placeholder="0"
                   value={newProductStock}
                   onChange={(e) => { setNewProductStock(e.target.value); setAddFormErrors(prev => ({ ...prev, stock: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {addFormErrors.stock && <p className="text-red-500 text-xs mt-1">{addFormErrors.stock}</p>}
+                {addFormErrors.stock && <p className="text-rose-600 text-xs mt-1">{addFormErrors.stock}</p>}
               </div>
 
               <div>
-                <label htmlFor="productDiscount" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Discount (%)</label>
+                <label htmlFor="productDiscount" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Discount (%)</label>
                 <input
                   id="productDiscount"
                   type="number"
                   placeholder="0"
                   value={newProductDiscount}
                   onChange={(e) => { setNewProductDiscount(e.target.value); setAddFormErrors(prev => ({ ...prev, discount: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {addFormErrors.discount && <p className="text-red-500 text-xs mt-1">{addFormErrors.discount}</p>}
+                {addFormErrors.discount && <p className="text-rose-600 text-xs mt-1">{addFormErrors.discount}</p>}
               </div>
 
               <div>
-                <label htmlFor="productCategory" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Category</label>
+                <label htmlFor="productCategory" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Category</label>
                 <select
                   id="productCategory"
                   value={newProductCategory}
@@ -754,23 +816,23 @@ const AdminManageProducts: React.FC = () => {
                     setNewProductSubCategory(''); // Reset sub-category when category changes
                     setAddFormErrors(prev => ({ ...prev, category: '' }));
                   }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 >
                   <option value="">Select category</option>
                   {categories.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
-                {addFormErrors.category && <p className="text-red-500 text-xs mt-1">{addFormErrors.category}</p>}
+                {addFormErrors.category && <p className="text-rose-600 text-xs mt-1">{addFormErrors.category}</p>}
               </div>
 
               <div>
-                <label htmlFor="productSubCategory" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Sub-category</label>
+                <label htmlFor="productSubCategory" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Sub-category</label>
                 <select
                   id="productSubCategory"
                   value={newProductSubCategory}
                   onChange={(e) => { setNewProductSubCategory(e.target.value); setAddFormErrors(prev => ({ ...prev, subCategory: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                   disabled={!newProductCategory}
                 >
                   <option value="">Select sub-category</option>
@@ -778,11 +840,11 @@ const AdminManageProducts: React.FC = () => {
                     <option key={subCat} value={subCat}>{subCat}</option>
                   ))}
                 </select>
-                {addFormErrors.subCategory && <p className="text-red-500 text-xs mt-1">{addFormErrors.subCategory}</p>}
+                {addFormErrors.subCategory && <p className="text-rose-600 text-xs mt-1">{addFormErrors.subCategory}</p>}
               </div>
 
               <div className="col-span-full">
-                <label htmlFor="productImages" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Product Images</label>
+                <label htmlFor="productImages" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Product Images</label>
                 <input
                   id="productImages"
                   type="file"
@@ -790,19 +852,19 @@ const AdminManageProducts: React.FC = () => {
                   accept="image/*"
                   onChange={(e) => handleImageFileChange(e, setNewProductImagePreviews, setAddFormErrors, setIsUploadingNewImages)}
                   disabled={isUploadingNewImages}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-900 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-800 disabled:opacity-60"
+                  className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950 p-3 text-sm text-slate-600 dark:text-slate-300 outline-none focus:ring-2 focus:ring-emerald-500/40 file:mr-3 file:h-8 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-white dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 file:shadow-sm file:ring-1 file:ring-slate-200 dark:file:ring-slate-700 hover:file:bg-slate-50 disabled:opacity-60 cursor-pointer"
                 />
-                {isUploadingNewImages && <p className="text-emerald-600 text-xs mt-1">Uploading...</p>}
-                {addFormErrors.images && <p className="text-red-500 text-xs mt-1">{addFormErrors.images}</p>}
+                {isUploadingNewImages && <p className="text-emerald-600 text-xs mt-1.5">Uploading...</p>}
+                {addFormErrors.images && <p className="text-rose-600 text-xs mt-1">{addFormErrors.images}</p>}
 
                 {newProductImagePreviews.length > 0 && (
                   <>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-3">Click the star on one or more images to use them as this product's card/listing thumbnail. No thumbnail selected uses the first image.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">Click the star on one or more images to use them as this product's card/listing thumbnail. No thumbnail selected uses the first image.</p>
                     <div className="mt-2 flex flex-wrap gap-3">
                       {newProductImagePreviews.map((preview, index) => {
                         const isThumbnail = newProductThumbnailImages.includes(preview);
                         return (
-                          <div key={index} className="relative w-24 h-24 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
+                          <div key={index} className="relative w-24 h-24 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 group">
                             <img src={preview} alt={`Product Preview ${index + 1}`} className="w-full h-full object-cover" />
                             <button
                               type="button"
@@ -829,7 +891,7 @@ const AdminManageProducts: React.FC = () => {
               </div>
 
               <div className="col-span-full">
-                <label htmlFor="productVideo" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Product Videos (Optional)</label>
+                <label htmlFor="productVideo" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Product Videos (Optional)</label>
                 <input
                   id="productVideo"
                   type="file"
@@ -837,18 +899,18 @@ const AdminManageProducts: React.FC = () => {
                   accept="video/mp4,video/webm,video/quicktime"
                   onChange={(e) => handleVideoFileChange(e, setNewProductVideoUrls, setIsUploadingNewVideo)}
                   disabled={isUploadingNewVideo}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-900 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-800 disabled:opacity-60"
+                  className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950 p-3 text-sm text-slate-600 dark:text-slate-300 outline-none focus:ring-2 focus:ring-emerald-500/40 file:mr-3 file:h-8 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-white dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 file:shadow-sm file:ring-1 file:ring-slate-200 dark:file:ring-slate-700 hover:file:bg-slate-50 disabled:opacity-60 cursor-pointer"
                 />
-                {isUploadingNewVideo && <p className="text-emerald-600 text-xs mt-1">Uploading...</p>}
+                {isUploadingNewVideo && <p className="text-emerald-600 text-xs mt-1.5">Uploading...</p>}
 
                 {newProductVideoUrls.length > 0 && (
                   <>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-3">Click the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">Click the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</p>
                     <div className="mt-2 flex flex-wrap gap-3">
                       {newProductVideoUrls.map((url, index) => {
                         const isThumbnail = newProductThumbnailImages.includes(url);
                         return (
-                          <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
+                          <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 group">
                             <video src={url} controls className="w-full h-24 bg-black object-contain" />
                             <button
                               type="button"
@@ -874,40 +936,40 @@ const AdminManageProducts: React.FC = () => {
                 )}
               </div>
 
-              <div className="col-span-full flex items-center gap-3 mt-2">
+              <div className="col-span-full flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5">
                 <input
                   id="productFeatured"
                   type="checkbox"
                   checked={newProductFeatured}
                   onChange={(e) => setNewProductFeatured(e.target.checked)}
-                  className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
                 />
-                <label htmlFor="productFeatured" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Featured Product</label>
+                <label htmlFor="productFeatured" className="text-sm font-medium text-slate-800 dark:text-slate-200">Featured Product</label>
               </div>
 
-              <div className="col-span-full flex items-center gap-3 mt-2">
+              <div className="col-span-full flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5">
                 <input
                   id="productGroupBuyEnabled"
                   type="checkbox"
                   checked={newProductGroupBuyEnabled}
                   onChange={(e) => setNewProductGroupBuyEnabled(e.target.checked)}
-                  className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
                 />
-                <label htmlFor="productGroupBuyEnabled" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Allow Group Buying ("Buy Together")</label>
+                <label htmlFor="productGroupBuyEnabled" className="text-sm font-medium text-slate-800 dark:text-slate-200">Allow Group Buying ("Buy Together")</label>
               </div>
 
-              <div className="col-span-full">
+              <div className="col-span-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5">
                 <div className="flex items-center gap-3">
                   <input
                     id="productIsSingleProduct"
                     type="checkbox"
                     checked={newProductIsSingleProduct}
                     onChange={(e) => setNewProductIsSingleProduct(e.target.checked)}
-                    className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
                   />
-                  <label htmlFor="productIsSingleProduct" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Single product (multiple angles)</label>
+                  <label htmlFor="productIsSingleProduct" className="text-sm font-medium text-slate-800 dark:text-slate-200">Single product (multiple angles)</label>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-8">
+                <p className="mt-1.5 pl-7 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                   Checked (default): these photos are all views of one item - Add to Cart/Buy Now always use the first photo, no matter which one the shopper is looking at. Uncheck only if this product has no colors/sizes or per-image stock below, but you still want whichever photo is on screen to be the one added to the cart.
                 </p>
               </div>
@@ -946,63 +1008,63 @@ const AdminManageProducts: React.FC = () => {
 
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-3 mt-6 sm:mt-8">
+            <div className="shrink-0 flex flex-wrap justify-end gap-2 px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
               <button
                 onClick={() => setShowAddProductModal(false)}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-9 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveNewProduct}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
+                className="h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition-colors"
               >
-                Add Product
+                Add product
               </button>
             </div>
             <button
               onClick={() => setShowAddProductModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-3.5 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               title="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
         </div>
       )}
 
       {showEditProductModal && editingProductId && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 w-full max-w-2xl shadow-xl border border-slate-100 dark:border-slate-800 relative">
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-emerald-50 mb-4 sm:mb-6 pr-8">Edit Product: {editingProductName}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-3 sm:gap-y-4 max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
+            <h3 className="shrink-0 text-lg font-semibold text-slate-900 dark:text-white px-5 sm:px-6 py-4 pr-14 border-b border-slate-100 dark:border-slate-800"><span className="block text-xs font-medium text-slate-500 dark:text-slate-400">Edit product</span><span className="block truncate">{editingProductName}</span></h3>
+            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 content-start gap-x-5 gap-y-4 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5">
               <div className="col-span-full">
-                <label htmlFor="editProductName" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Product Name</label>
+                <label htmlFor="editProductName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Product Name</label>
                 <input
                   id="editProductName"
                   type="text"
                   placeholder="e.g. Gaming Mouse"
                   value={editingProductName}
                   onChange={(e) => { setEditingProductName(e.target.value); setEditFormErrors(prev => ({ ...prev, name: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {editFormErrors.name && <p className="text-red-500 text-xs mt-1">{editFormErrors.name}</p>}
+                {editFormErrors.name && <p className="text-rose-600 text-xs mt-1">{editFormErrors.name}</p>}
               </div>
 
               <div className="col-span-full">
-                <label htmlFor="editProductDescription" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Description</label>
+                <label htmlFor="editProductDescription" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
                 <textarea
                   id="editProductDescription"
                   placeholder="A detailed description of the product."
                   value={editingProductDescription}
                   onChange={(e) => { setEditingProductDescription(e.target.value); setEditFormErrors(prev => ({ ...prev, description: '' })); }}
-                  className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm h-24 resize-y text-slate-900 dark:text-emerald-100"
+                  className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm h-28 resize-y text-slate-900 dark:text-slate-100"
                 />
-                {editFormErrors.description && <p className="text-red-500 text-xs mt-1">{editFormErrors.description}</p>}
+                {editFormErrors.description && <p className="text-rose-600 text-xs mt-1">{editFormErrors.description}</p>}
               </div>
 
               <div>
-                <label htmlFor="editProductPrice" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Price (RWF)</label>
+                <label htmlFor="editProductPrice" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Price (RWF)</label>
                 <input
                   id="editProductPrice"
                   type="text"
@@ -1011,13 +1073,13 @@ const AdminManageProducts: React.FC = () => {
                   placeholder="0.00"
                   value={editingProductPrice}
                   onChange={(e) => { setEditingProductPrice(e.target.value); setEditFormErrors(prev => ({ ...prev, price: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {editFormErrors.price && <p className="text-red-500 text-xs mt-1">{editFormErrors.price}</p>}
+                {editFormErrors.price && <p className="text-rose-600 text-xs mt-1">{editFormErrors.price}</p>}
               </div>
 
               <div>
-                <label htmlFor="editProductStock" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Stock Quantity</label>
+                <label htmlFor="editProductStock" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Stock Quantity</label>
                 <input
                   id="editProductStock"
                   type="number"
@@ -1025,26 +1087,26 @@ const AdminManageProducts: React.FC = () => {
                   placeholder="0"
                   value={editingProductStock}
                   onChange={(e) => { setEditingProductStock(e.target.value); setEditFormErrors(prev => ({ ...prev, stock: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {editFormErrors.stock && <p className="text-red-500 text-xs mt-1">{editFormErrors.stock}</p>}
+                {editFormErrors.stock && <p className="text-rose-600 text-xs mt-1">{editFormErrors.stock}</p>}
               </div>
 
               <div>
-                <label htmlFor="editProductDiscount" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Discount (%)</label>
+                <label htmlFor="editProductDiscount" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Discount (%)</label>
                 <input
                   id="editProductDiscount"
                   type="number"
                   placeholder="0"
                   value={editingProductDiscount}
                   onChange={(e) => { setEditingProductDiscount(e.target.value); setEditFormErrors(prev => ({ ...prev, discount: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
-                {editFormErrors.discount && <p className="text-red-500 text-xs mt-1">{editFormErrors.discount}</p>}
+                {editFormErrors.discount && <p className="text-rose-600 text-xs mt-1">{editFormErrors.discount}</p>}
               </div>
 
               <div>
-                <label htmlFor="editProductCategory" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Category</label>
+                <label htmlFor="editProductCategory" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Category</label>
                 <select
                   id="editProductCategory"
                   value={editingProductCategory}
@@ -1053,23 +1115,23 @@ const AdminManageProducts: React.FC = () => {
                     setEditingProductSubCategory('');
                     setEditFormErrors(prev => ({ ...prev, category: '' }));
                   }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 >
                   <option value="">Select category</option>
                   {categories.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
-                {editFormErrors.category && <p className="text-red-500 text-xs mt-1">{editFormErrors.category}</p>}
+                {editFormErrors.category && <p className="text-rose-600 text-xs mt-1">{editFormErrors.category}</p>}
               </div>
 
               <div>
-                <label htmlFor="editProductSubCategory" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Sub-category</label>
+                <label htmlFor="editProductSubCategory" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Sub-category</label>
                 <select
                   id="editProductSubCategory"
                   value={editingProductSubCategory}
                   onChange={(e) => { setEditingProductSubCategory(e.target.value); setEditFormErrors(prev => ({ ...prev, subCategory: '' })); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                   disabled={!editingProductCategory}
                 >
                   <option value="">Select sub-category</option>
@@ -1077,11 +1139,11 @@ const AdminManageProducts: React.FC = () => {
                     <option key={subCat} value={subCat}>{subCat}</option>
                   ))}
                 </select>
-                {editFormErrors.subCategory && <p className="text-red-500 text-xs mt-1">{editFormErrors.subCategory}</p>}
+                {editFormErrors.subCategory && <p className="text-rose-600 text-xs mt-1">{editFormErrors.subCategory}</p>}
               </div>
 
               <div className="col-span-full">
-                <label htmlFor="editProductImages" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Product Images</label>
+                <label htmlFor="editProductImages" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Product Images</label>
                 <input
                   id="editProductImages"
                   type="file"
@@ -1089,19 +1151,19 @@ const AdminManageProducts: React.FC = () => {
                   accept="image/*"
                   onChange={(e) => handleImageFileChange(e, setEditingProductImagePreviews, setEditFormErrors, setIsUploadingEditImages)}
                   disabled={isUploadingEditImages}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-900 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-800 disabled:opacity-60"
+                  className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950 p-3 text-sm text-slate-600 dark:text-slate-300 outline-none focus:ring-2 focus:ring-emerald-500/40 file:mr-3 file:h-8 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-white dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 file:shadow-sm file:ring-1 file:ring-slate-200 dark:file:ring-slate-700 hover:file:bg-slate-50 disabled:opacity-60 cursor-pointer"
                 />
-                {isUploadingEditImages && <p className="text-emerald-600 text-xs mt-1">Uploading...</p>}
-                {editFormErrors.images && <p className="text-red-500 text-xs mt-1">{editFormErrors.images}</p>}
+                {isUploadingEditImages && <p className="text-emerald-600 text-xs mt-1.5">Uploading...</p>}
+                {editFormErrors.images && <p className="text-rose-600 text-xs mt-1">{editFormErrors.images}</p>}
 
                 {editingProductImagePreviews.length > 0 && (
                   <>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-3">Click the star on one or more images to use them as this product's card/listing thumbnail. No thumbnail selected uses the first image.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">Click the star on one or more images to use them as this product's card/listing thumbnail. No thumbnail selected uses the first image.</p>
                     <div className="mt-2 flex flex-wrap gap-3">
                       {editingProductImagePreviews.map((preview, index) => {
                         const isThumbnail = editingProductThumbnailImages.includes(preview);
                         return (
-                          <div key={index} className="relative w-24 h-24 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
+                          <div key={index} className="relative w-24 h-24 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 group">
                             <img src={preview} alt={`Product Preview ${index + 1}`} className="w-full h-full object-cover" />
                             <button
                               type="button"
@@ -1128,7 +1190,7 @@ const AdminManageProducts: React.FC = () => {
               </div>
 
               <div className="col-span-full">
-                <label htmlFor="editProductVideo" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Product Videos (Optional)</label>
+                <label htmlFor="editProductVideo" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Product Videos (Optional)</label>
                 <input
                   id="editProductVideo"
                   type="file"
@@ -1136,18 +1198,18 @@ const AdminManageProducts: React.FC = () => {
                   accept="video/mp4,video/webm,video/quicktime"
                   onChange={(e) => handleVideoFileChange(e, setEditingProductVideoUrls, setIsUploadingEditVideo)}
                   disabled={isUploadingEditVideo}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 dark:file:bg-emerald-900 file:text-emerald-700 dark:file:text-emerald-300 hover:file:bg-emerald-100 dark:hover:file:bg-emerald-800 disabled:opacity-60"
+                  className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950 p-3 text-sm text-slate-600 dark:text-slate-300 outline-none focus:ring-2 focus:ring-emerald-500/40 file:mr-3 file:h-8 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-white dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 file:shadow-sm file:ring-1 file:ring-slate-200 dark:file:ring-slate-700 hover:file:bg-slate-50 disabled:opacity-60 cursor-pointer"
                 />
-                {isUploadingEditVideo && <p className="text-emerald-600 text-xs mt-1">Uploading...</p>}
+                {isUploadingEditVideo && <p className="text-emerald-600 text-xs mt-1.5">Uploading...</p>}
 
                 {editingProductVideoUrls.length > 0 && (
                   <>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-3">Click the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">Click the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</p>
                     <div className="mt-2 flex flex-wrap gap-3">
                       {editingProductVideoUrls.map((url, index) => {
                         const isThumbnail = editingProductThumbnailImages.includes(url);
                         return (
-                          <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 shadow-sm group">
+                          <div key={index} className="relative w-40 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 group">
                             <video src={url} controls className="w-full h-24 bg-black object-contain" />
                             <button
                               type="button"
@@ -1173,40 +1235,40 @@ const AdminManageProducts: React.FC = () => {
                 )}
               </div>
 
-              <div className="col-span-full flex items-center gap-3 mt-2">
+              <div className="col-span-full flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5">
                 <input
                   id="editProductFeatured"
                   type="checkbox"
                   checked={editingProductFeatured}
                   onChange={(e) => setEditingProductFeatured(e.target.checked)}
-                  className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
                 />
-                <label htmlFor="editProductFeatured" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Featured Product</label>
+                <label htmlFor="editProductFeatured" className="text-sm font-medium text-slate-800 dark:text-slate-200">Featured Product</label>
               </div>
 
-              <div className="col-span-full flex items-center gap-3 mt-2">
+              <div className="col-span-full flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5">
                 <input
                   id="editProductGroupBuyEnabled"
                   type="checkbox"
                   checked={editingProductGroupBuyEnabled}
                   onChange={(e) => setEditingProductGroupBuyEnabled(e.target.checked)}
-                  className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
                 />
-                <label htmlFor="editProductGroupBuyEnabled" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Allow Group Buying ("Buy Together")</label>
+                <label htmlFor="editProductGroupBuyEnabled" className="text-sm font-medium text-slate-800 dark:text-slate-200">Allow Group Buying ("Buy Together")</label>
               </div>
 
-              <div className="col-span-full">
+              <div className="col-span-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5">
                 <div className="flex items-center gap-3">
                   <input
                     id="editProductIsSingleProduct"
                     type="checkbox"
                     checked={editingProductIsSingleProduct}
                     onChange={(e) => setEditingProductIsSingleProduct(e.target.checked)}
-                    className="h-5 w-5 rounded border-slate-300 dark:border-slate-600 text-emerald-800 dark:text-emerald-500 focus:ring-emerald-700 dark:focus:ring-emerald-600 accent-emerald-800"
+                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
                   />
-                  <label htmlFor="editProductIsSingleProduct" className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Single product (multiple angles)</label>
+                  <label htmlFor="editProductIsSingleProduct" className="text-sm font-medium text-slate-800 dark:text-slate-200">Single product (multiple angles)</label>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-8">
+                <p className="mt-1.5 pl-7 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                   Checked (default): these photos are all views of one item - Add to Cart/Buy Now always use the first photo, no matter which one the shopper is looking at. Uncheck only if this product has no colors/sizes or per-image stock below, but you still want whichever photo is on screen to be the one added to the cart.
                 </p>
               </div>
@@ -1245,26 +1307,26 @@ const AdminManageProducts: React.FC = () => {
 
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-3 mt-6 sm:mt-8">
+            <div className="shrink-0 flex flex-wrap justify-end gap-2 px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
               <button
                 onClick={() => setShowEditProductModal(false)}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-9 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveEditedProduct}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
+                className="h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition-colors"
               >
-                Save Changes
+                Save changes
               </button>
             </div>
             <button
               onClick={() => setShowEditProductModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-3.5 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               title="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
         </div>
@@ -1274,9 +1336,9 @@ const AdminManageProducts: React.FC = () => {
         isOpen={showDeleteProductConfirm}
         onClose={() => setShowDeleteProductConfirm(false)}
         onConfirm={confirmDeleteProduct}
-        title="Delete Product?"
+        title="Delete product?"
         message={`Are you sure you want to delete the product "${productToDelete?.name}"? This action cannot be undone.`}
-        confirmButtonText="Delete Product"
+        confirmButtonText="Delete product"
       />
     </>
   );
