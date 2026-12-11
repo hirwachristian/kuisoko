@@ -2,6 +2,9 @@ import { pool, withTransaction } from '../db.js';
 import { restoreOrderStock } from '../routes/orders.js';
 import { checkAndNotifyRestock } from '../routes/products.js';
 import { captureError } from './monitoring.js';
+import { sendOrderExpiredEmail } from './brevo.js';
+import { sendPushToUser } from './pushNotifications.js';
+import { getAppUrl } from './appUrl.js';
 
 // Stock is reserved the moment an order is placed (see insertOrder), not when it's paid. For a
 // mobile-money order that the customer abandons - closes the tab, ignores or declines the phone
@@ -18,6 +21,10 @@ const TIMEOUT_MINUTES = Number(process.env.ORDER_PAYMENT_TIMEOUT_MINUTES) || 30;
 // under a customer who is looking at the prompt on their phone right now.
 const RECENT_PROMPT_MINUTES = 15;
 const RUN_EVERY_MS = 5 * 60 * 1000;
+// Only tell the customer about an expiry if the order is recent. The first run after deploy clears
+// the whole backlog of long-abandoned orders - emailing someone about an order from months ago
+// would only confuse them, so those are cancelled silently.
+const NOTIFY_IF_YOUNGER_THAN_HOURS = 24;
 
 // Same name match the checkout page uses to decide it should send a MoMo/Paypack prompt
 // (frontend/pages/CartCheckout.tsx isMomoMethodName / isPaypackMethodName).
@@ -46,11 +53,20 @@ export async function expireUnpaidOrders(): Promise<number> {
   let expired = 0;
   for (const { id } of candidates.rows) {
     try {
-      const productIds = await withTransaction(async (client) => {
+      const result = await withTransaction(async (client) => {
         // Re-check under a row lock: a payment may have landed, or an admin may have moved the
         // order on, between the scan above and now.
-        const locked = await client.query(
-          `SELECT o.id FROM orders o WHERE o.id = $3 AND ${ELIGIBLE} FOR UPDATE OF o`,
+        const locked = await client.query<{
+          orderNumber: string;
+          userId: string | null;
+          email: string | null;
+          name: string;
+          recent: boolean;
+        }>(
+          `SELECT 'KS-' || o.order_number AS "orderNumber", o.user_id AS "userId", o.customer_email AS email,
+                  o.customer_name AS name,
+                  o.created_at > now() - make_interval(hours => ${NOTIFY_IF_YOUNGER_THAN_HOURS}) AS recent
+           FROM orders o WHERE o.id = $3 AND ${ELIGIBLE} FOR UPDATE OF o`,
           [TIMEOUT_MINUTES, RECENT_PROMPT_MINUTES, id]
         );
         if (locked.rowCount === 0) return null;
@@ -66,17 +82,37 @@ export async function expireUnpaidOrders(): Promise<number> {
           `SELECT DISTINCT product_id FROM order_items WHERE order_id = $1 AND product_id IS NOT NULL`,
           [id]
         );
-        return items.rows.map((r) => r.product_id);
+        return { order: locked.rows[0], productIds: items.rows.map((r) => r.product_id) };
       });
-      if (productIds) {
+      if (result) {
         expired++;
-        for (const productId of productIds) checkAndNotifyRestock(productId);
+        for (const productId of result.productIds) checkAndNotifyRestock(productId);
+        notifyCustomer(id, result.order);
       }
     } catch (err) {
       captureError(err);
     }
   }
   return expired;
+}
+
+// Best-effort, after commit - a failed email or push must never undo the cancellation.
+function notifyCustomer(
+  orderId: string,
+  order: { orderNumber: string; userId: string | null; email: string | null; name: string; recent: boolean }
+) {
+  if (!order.recent) return;
+  if (order.email) {
+    void sendOrderExpiredEmail(order.email, order.name, order.orderNumber, TIMEOUT_MINUTES, getAppUrl());
+  }
+  if (order.userId) {
+    sendPushToUser(
+      order.userId,
+      'Order cancelled',
+      `Payment for order #${order.orderNumber} wasn't received in time, so it was cancelled. You can order again anytime.`,
+      { orderId, type: 'order-status' }
+    );
+  }
 }
 
 export function scheduleOrderExpiry() {

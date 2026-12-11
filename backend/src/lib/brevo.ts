@@ -65,6 +65,28 @@ export function sendOrderProcessingEmail(to: string, name: string, orderNumber: 
   });
 }
 
+const escapeHtml = (v: string) =>
+  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export function sendOrderExpiredEmail(
+  to: string,
+  name: string,
+  orderNumber: string,
+  timeoutMinutes: number,
+  shopUrl: string
+): Promise<boolean> {
+  return sendEmail({
+    to,
+    toName: name,
+    subject: `Your order ${orderNumber} was cancelled - payment not received`,
+    htmlContent: `
+      <p>Hi ${escapeHtml(name)},</p>
+      <p>We didn't receive the mobile money payment for your order ${orderNumber} within ${timeoutMinutes} minutes, so it has been cancelled and the items released.</p>
+      <p>No money was taken. If you still want these items, you can <a href="${shopUrl}">place your order again</a>.</p>
+    `,
+  });
+}
+
 export function sendDeliveryArrivingEmail(to: string, name: string, orderNumber: string): Promise<boolean> {
   return sendEmail({
     to,
