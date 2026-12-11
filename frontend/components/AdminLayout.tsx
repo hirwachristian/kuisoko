@@ -1,9 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, Package, Tag, ShoppingCart, Settings, LogOut, Users, Ticket, MessageCircle, Mail,
-  Menu, X, Bell, RotateCcw, Sun, Moon, ExternalLink,
+  Menu, X, Bell, RotateCcw, Sun, Moon, ExternalLink, PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import KuISOKOLogoSVG from './KuISOKOLogoSVG';
@@ -20,17 +20,36 @@ type NavItem = {
   badge?: number;
 };
 
+const COLLAPSE_KEY = 'kuisoko.admin.sidebarCollapsed';
+const DESKTOP_QUERY = '(min-width: 1024px)';
+
+/** True at the `lg` breakpoint and up, where the sidebar is a static column that can collapse. */
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(DESKTOP_QUERY);
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mql.addEventListener('change', handler);
+    return () => mql.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
+
 const CountBadge: React.FC<{ count: number; active?: boolean }> = ({ count, active }) =>
   count > 0 ? (
     <span
       className={cx(
         'ml-auto min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums',
-        active ? 'bg-emerald-600 text-white' : 'bg-rose-500 text-white'
+        active ? 'bg-emerald-400 text-emerald-950' : 'bg-rose-500 text-white'
       )}
     >
       {count > 99 ? '99+' : count}
     </span>
   ) : null;
+
+/** Hover label for the collapsed rail. Rendered with position: fixed so the nav's scroll
+ * container can't clip it. */
+type Tip = { label: string; count?: number; top: number; left: number } | null;
 
 const AdminLayout: React.FC = () => {
   const {
@@ -39,13 +58,45 @@ const AdminLayout: React.FC = () => {
   } = useAppContext();
   const location = useLocation();
   const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
+  });
+  const [tip, setTip] = useState<Tip>(null);
   const mainRef = useRef<HTMLElement>(null);
+
+  // The icon-only rail is a desktop thing; the phone drawer always shows full labels.
+  const rail = collapsed && isDesktop;
+
+  const toggleCollapsed = useCallback(() => {
+    setTip(null);
+    setCollapsed((c) => {
+      const next = !c;
+      try { localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0'); } catch { /* private mode */ }
+      return next;
+    });
+  }, []);
+
+  // "[" toggles the sidebar, unless the admin is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      if (!window.matchMedia(DESKTOP_QUERY).matches) return;
+      e.preventDefault();
+      toggleCollapsed();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleCollapsed]);
 
   // Close the mobile sidebar automatically whenever the admin navigates to a new page.
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setTip(null);
   }, [location.pathname]);
 
   // <main> is its own scroll container (overflow-y-auto below), not the window - so switching
@@ -103,24 +154,54 @@ const AdminLayout: React.FC = () => {
     .map((w) => w[0]!.toUpperCase())
     .join('');
 
-  const BellButton: React.FC<{ className?: string }> = ({ className }) => (
+  /** Props that show the floating label next to an element while the sidebar is a rail. */
+  const tipProps = (label: string, count?: number) =>
+    rail
+      ? {
+        onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setTip({ label, count, top: r.top + r.height / 2, left: r.right + 12 });
+        },
+        onMouseLeave: () => setTip(null),
+        onFocus: (e: React.FocusEvent<HTMLElement>) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setTip({ label, count, top: r.top + r.height / 2, left: r.right + 12 });
+        },
+        onBlur: () => setTip(null),
+      }
+      : {};
+
+  const railButton = 'relative flex items-center justify-center w-10 h-9 rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60';
+
+  const BellButton: React.FC<{ className?: string; dark?: boolean }> = ({ className, dark }) => (
     <button
       onClick={() => setShowNotifications((prev) => !prev)}
       className={cx(
-        'relative flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-colors',
+        'relative flex items-center justify-center w-9 h-9 rounded-lg transition-colors',
+        dark
+          ? 'text-slate-400 hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60'
+          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100',
         className
       )}
-      aria-label="Notifications"
-      title="Notifications"
+      aria-label={unreadNotificationCount ? `Notifications, ${unreadNotificationCount} unread` : 'Notifications'}
+      title={rail ? undefined : 'Notifications'}
+      {...tipProps('Notifications', unreadNotificationCount)}
     >
       <Bell size={18} />
       {unreadNotificationCount > 0 && (
-        <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center rounded-full ring-2 ring-white dark:ring-slate-900">
+        <span
+          className={cx(
+            'absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center rounded-full ring-2',
+            dark ? 'ring-slate-900' : 'ring-white dark:ring-slate-900'
+          )}
+        >
           {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
         </span>
       )}
     </button>
   );
+
+  const collapseLabel = rail ? 'Expand sidebar' : 'Collapse sidebar';
 
   return (
     // 100dvh tracks the phone's visible height as the browser's address bar shows/hides; plain
@@ -129,70 +210,126 @@ const AdminLayout: React.FC = () => {
     <div className="admin-shell flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100" style={{ height: '100dvh' }}>
       {/* Backdrop - mobile only, shown behind the sidebar drawer while it's open */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} aria-hidden="true" />
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} aria-hidden="true" />
       )}
 
-      {/* Sidebar - a fixed slide-in drawer below lg, a static column at lg and up. */}
+      {/* Sidebar - a fixed slide-in drawer below lg, a static column at lg and up that can shrink
+          to an icon-only rail. Dark in both themes so it frames the content area. */}
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-50 w-[248px] flex-shrink-0 border-r border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col transition-transform duration-300 lg:static lg:z-auto lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex-shrink-0 flex flex-col overflow-hidden',
+          'bg-slate-950 text-slate-300 border-r border-white/[0.06] shadow-2xl shadow-slate-950/30 lg:shadow-none',
+          'transition-[width,transform] duration-300 ease-in-out lg:static lg:z-auto lg:translate-x-0',
+          rail ? 'w-[76px]' : 'w-[264px]',
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         )}
+        aria-label="Admin navigation"
       >
-        {/* Brand */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <Link to="/admin" className="flex items-center gap-2.5 min-w-0">
-            <KuISOKOLogoSVG className="h-9 w-auto shrink-0" />
-            <div className="min-w-0 leading-tight">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">KuISOKO</p>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Admin</p>
+        {/* Soft brand glow behind the header */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-80"
+          style={{ background: 'radial-gradient(120% 80% at 0% 0%, rgba(16,185,129,0.22) 0%, rgba(16,185,129,0) 70%)' }}
+          aria-hidden
+        />
+
+        {/* Brand + controls */}
+        {rail ? (
+          <div className="relative flex flex-col items-center gap-1 pt-3 pb-2 border-b border-white/[0.06] shrink-0">
+            <Link to="/admin" className="rounded-full ring-2 ring-white/10 hover:ring-emerald-400/50 transition" {...tipProps('Dashboard')}>
+              <KuISOKOLogoSVG className="h-9 w-auto rounded-full bg-white" />
+            </Link>
+            <div className="mt-1 flex flex-col items-center">
+              <BellButton dark />
+              <button onClick={toggleCollapsed} className={railButton} aria-label={collapseLabel} {...tipProps(`${collapseLabel}  [`)}>
+                <PanelLeftOpen size={18} />
+              </button>
             </div>
-          </Link>
-          <div className="flex items-center gap-1">
-            {/* Desktop bell - the sidebar is always visible at lg, so this is reachable from every
-                admin page. Mobile gets its own copy in the top bar below. */}
-            <BellButton className="hidden lg:flex" />
-            <button
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="lg:hidden p-2 -mr-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              aria-label="Close menu"
-            >
-              <X size={20} />
-            </button>
           </div>
-        </div>
+        ) : (
+          <div className="relative flex items-center justify-between gap-2 h-[72px] px-4 border-b border-white/[0.06] shrink-0">
+            <Link to="/admin" className="flex items-center gap-3 min-w-0 group">
+              <KuISOKOLogoSVG className="h-10 w-auto shrink-0 rounded-full bg-white ring-2 ring-white/10 group-hover:ring-emerald-400/50 transition" />
+              <div className="min-w-0 leading-tight">
+                <p className="text-[15px] font-semibold tracking-tight text-white">KuISOKO</p>
+                <p className="text-[11px] font-medium text-emerald-300/80">Admin console</p>
+              </div>
+            </Link>
+            <div className="flex items-center gap-0.5">
+              {/* Desktop bell - mobile gets its own copy in the top bar below. */}
+              <BellButton dark className="hidden lg:flex" />
+              <button
+                onClick={toggleCollapsed}
+                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                aria-label={collapseLabel}
+                title={`${collapseLabel} ( [ )`}
+              >
+                <PanelLeftClose size={18} />
+              </button>
+              <button
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="lg:hidden p-2 -mr-2 rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white transition-colors"
+                aria-label="Close menu"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+        <nav className={cx('relative flex-1 overflow-y-auto overflow-x-hidden py-4 flex flex-col', rail ? 'px-0 items-center gap-2 py-3' : 'px-3 gap-5')}>
           {sections.map((section, i) => (
-            <div key={section.title ?? i} className="flex flex-col gap-0.5">
+            <div key={section.title ?? i} className={cx('flex flex-col', rail ? 'items-center gap-0.5 w-full' : 'gap-0.5')}>
               {section.title && (
-                <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  {section.title}
-                </p>
+                rail ? (
+                  <span className="block w-6 h-px bg-white/10 mb-1.5" aria-hidden />
+                ) : (
+                  <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                    {section.title}
+                  </p>
+                )
               )}
               {section.items.map((item) => {
                 const active = isActive(item);
                 const Icon = item.icon;
+                const count = item.badge ?? 0;
                 return (
                   <Link
                     key={item.to}
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={rail ? (count ? `${item.label}, ${count} new` : item.label) : undefined}
+                    {...tipProps(item.label, count)}
                     className={cx(
-                      'group relative flex items-center gap-3 h-9 px-3 rounded-lg text-sm transition-colors',
+                      'group relative flex items-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60',
+                      rail ? 'justify-center w-11 h-10' : 'gap-3 h-10 px-3',
                       active
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold'
-                        : 'text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                        ? 'bg-gradient-to-r from-emerald-500/[0.18] to-emerald-500/[0.06] text-white font-semibold'
+                        : 'text-slate-400 font-medium hover:bg-white/[0.05] hover:text-white'
                     )}
                   >
-                    {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-emerald-600" aria-hidden />}
+                    {active && (
+                      <span
+                        className={cx('absolute rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.6)]', rail ? 'left-0 top-2 bottom-2 w-[3px] -translate-x-[6px]' : 'left-0 top-2 bottom-2 w-[3px]')}
+                        aria-hidden
+                      />
+                    )}
                     <Icon
-                      size={18}
-                      className={active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300'}
+                      size={rail ? 20 : 18}
+                      className={cx('shrink-0 transition-colors', active ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-200')}
                     />
-                    <span className="truncate">{item.label}</span>
-                    <CountBadge count={item.badge ?? 0} active={active} />
+                    {rail ? (
+                      count > 0 && (
+                        <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center ring-2 ring-slate-950 tabular-nums">
+                          {count > 9 ? '9+' : count}
+                        </span>
+                      )
+                    ) : (
+                      <>
+                        <span className="truncate">{item.label}</span>
+                        <CountBadge count={count} active={active} />
+                      </>
+                    )}
                   </Link>
                 );
               })}
@@ -201,47 +338,72 @@ const AdminLayout: React.FC = () => {
         </nav>
 
         {/* Footer: storefront link, theme, account */}
-        <div className="shrink-0 border-t border-slate-100 dark:border-slate-800 p-3 flex flex-col gap-1">
+        <div className={cx('relative shrink-0 border-t border-white/[0.06] flex flex-col', rail ? 'items-center gap-0.5 py-2' : 'p-3 gap-1')}>
           <a
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 h-9 px-3 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+            aria-label={rail ? 'View storefront' : undefined}
+            {...tipProps('View storefront')}
+            className={rail ? railButton : 'flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium text-slate-400 hover:bg-white/[0.05] hover:text-white transition-colors'}
           >
-            <ExternalLink size={18} className="text-slate-400" />
-            View storefront
+            <ExternalLink size={18} className="text-slate-500 shrink-0" />
+            {!rail && 'View storefront'}
           </a>
           <button
             onClick={toggleTheme}
-            className="flex items-center gap-3 h-9 px-3 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+            aria-label={rail ? (theme === 'light' ? 'Dark mode' : 'Light mode') : undefined}
+            {...tipProps(theme === 'light' ? 'Dark mode' : 'Light mode')}
+            className={rail ? railButton : 'flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium text-slate-400 hover:bg-white/[0.05] hover:text-white transition-colors'}
           >
-            {theme === 'light' ? <Moon size={18} className="text-slate-400" /> : <Sun size={18} className="text-slate-400" />}
-            {theme === 'light' ? 'Dark mode' : 'Light mode'}
+            {theme === 'light' ? <Moon size={18} className="text-slate-500 shrink-0" /> : <Sun size={18} className="text-slate-500 shrink-0" />}
+            {!rail && (theme === 'light' ? 'Dark mode' : 'Light mode')}
           </button>
-          <div className="mt-2 flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
-            {user.profileImage ? (
-              <img src={user.profileImage} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
-            ) : (
-              <div className="w-9 h-9 rounded-full bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                {initials}
+
+          {rail ? (
+            <>
+              <Link to="/admin/settings/account-security" className="mt-1 mb-0.5 rounded-full ring-2 ring-white/10 hover:ring-emerald-400/50 transition" {...tipProps(user.name || 'Admin')}>
+                {user.profileImage ? (
+                  <img src={user.profileImage} alt="" className="w-8 h-8 rounded-full object-cover" />
+                ) : (
+                  <span className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white text-[11px] font-semibold flex items-center justify-center">{initials}</span>
+                )}
+              </Link>
+              <button
+                onClick={() => { logout(); navigate('/'); }}
+                className={cx(railButton, 'hover:bg-rose-500/10 hover:text-rose-400')}
+                aria-label="Log out"
+                {...tipProps('Log out')}
+              >
+                <LogOut size={17} />
+              </button>
+            </>
+          ) : (
+            <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] p-2.5">
+              {user.profileImage ? (
+                <img src={user.profileImage} alt="" className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-white/10" />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                  {initials}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold truncate text-white">{user.name || 'Admin'}</p>
+                <p className="text-xs text-slate-500 truncate">Store manager</p>
               </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold truncate text-slate-900 dark:text-white">{user.name || 'Admin'}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Store manager</p>
+              <button
+                onClick={() => {
+                  logout();
+                  navigate('/');
+                }}
+                className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition-colors"
+                aria-label="Log out"
+                title="Log out"
+              >
+                <LogOut size={16} />
+              </button>
             </div>
-            <button
-              onClick={() => {
-                logout();
-                navigate('/');
-              }}
-              className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950 hover:text-rose-600 transition-colors"
-              aria-label="Log out"
-              title="Log out"
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
+          )}
         </div>
       </aside>
 
@@ -267,6 +429,20 @@ const AdminLayout: React.FC = () => {
         </div>
         <Outlet />
       </main>
+
+      {/* Rail tooltip */}
+      {rail && tip && (
+        <div
+          role="tooltip"
+          className="pointer-events-none fixed z-[60] -translate-y-1/2 flex items-center gap-2 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium px-2.5 py-1.5 shadow-lg shadow-slate-950/30 ring-1 ring-white/10 whitespace-nowrap"
+          style={{ top: tip.top, left: tip.left }}
+        >
+          <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-slate-900 dark:bg-slate-800" aria-hidden />
+          {tip.label}
+          {tip.count ? <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-[10px] font-semibold flex items-center justify-center">{tip.count > 99 ? '99+' : tip.count}</span> : null}
+        </div>
+      )}
+
       {/* Rendered outside <aside> deliberately - the sidebar is translated off-screen on mobile,
           and a CSS transform on an ancestor would drag this fixed-position panel with it. */}
       <AnimatePresence>
