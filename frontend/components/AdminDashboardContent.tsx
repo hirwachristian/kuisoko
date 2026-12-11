@@ -1,24 +1,23 @@
-
 import React, { useState, useMemo, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Sector, BarChart, Bar, Legend, LineChart, Line
-} from 'recharts';
-import {
-  LayoutDashboard, Users, Receipt, Calendar, Plus, ArrowUpRight, Zap,
-  Box, Folder, ClipboardList, Package, Printer, Wallet, RefreshCw, FileText
+  Users, Package, RefreshCw, FileText, Printer, Wallet, ShoppingBag, ArrowRight, Clock, AlertTriangle,
+  PackageX, RotateCcw, Mail, MessageCircle, CheckCircle2, Boxes, TrendingUp,
 } from 'lucide-react';
 import { ORDER_STATUS_COLORS } from '../constants';
 import { useAppContext } from '../context/AppContext';
 import { apiFetch } from '../api';
 import { getStockLevel } from '../utils';
-import CategoryPerformanceChart from './CategoryPerformanceChart';
 import KuISOKOLogoSVG from './KuISOKOLogoSVG';
-import AnimatedStatCard from './AnimatedStatCard';
 import AdminPagination from './AdminPagination';
+import {
+  PageHeader, PageBody, Card, CardHeader, Button, SegmentedControl, StatCard, Badge, OrderStatusBadge,
+  PaymentStatusBadge, EmptyState, ORDER_STATUS_HEX, selectClass, th, td, theadRow, tbodyClass, trHover, cx,
+} from './admin/ui';
 
 const SPARKLINE_DAYS = 14;
+const REVENUE_CHART_DAYS = 30;
 
 /** Buckets dated records into a fixed-length array of daily totals, oldest to newest, ending
  * today - used to build each stat card's real sparkline from actual timestamps rather than
@@ -49,121 +48,28 @@ function computeTrendPercent(series: number[]): number | null {
   return ((recent - prior) / prior) * 100;
 }
 
-// Custom Legend component for the Pie Chart
-// It now directly accepts chartData, totalPieValue, and getFormattedPrice
-const CustomPieLegend = (props: { chartData: any[], totalPieValue: number, getFormattedPrice: (price: number) => string }) => {
-  const { chartData, totalPieValue, getFormattedPrice } = props;
-  return (
-    <ul className="space-y-3 pl-4">
-      {chartData.map((entry: any, index: number) => {
-        const percent = ((entry.value / totalPieValue) * 100).toFixed(1);
-        return (
-          <li key={`item-${index}`} className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }}></span>
-            <span className="text-sm font-semibold text-slate-700">{entry.name}</span>
-            <span className="text-xs text-slate-500">{entry.valueFormatted} ({percent}%)</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 };
 
-// Wraps a product name onto up to 2 lines at word boundaries (same idea as the line-clamp-2 used
-// for product names on ProductCard) - short names stay on one line, longer ones wrap instead of
-// getting cut off mid-word, with a trailing "…" only if a 3rd line's worth of text remains.
-const wrapProductName = (name: string, maxLineLength = 15): string[] => {
-  const words = name.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxLineLength) {
-      current = candidate;
-    } else {
-      lines.push(current || word.slice(0, maxLineLength));
-      current = current ? word : '';
-    }
-  }
-  if (current) lines.push(current);
-
-  if (lines.length <= 2) return lines;
-  const shown = lines.slice(0, 2);
-  const maxLast = maxLineLength - 1; // leave room for the ellipsis character
-  shown[1] = (shown[1].length > maxLast ? shown[1].slice(0, maxLast) : shown[1]) + '…';
-  return shown;
+const shortDate = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
-// Performance color scale for the Top-Selling Products chart: each bar's color is interpolated
-// along red -> amber -> green by its revenue relative to the #1 seller, so the color itself
-// communicates how strongly a product is performing against the best one, not just its rank.
-const PERFORMANCE_COLOR_STOPS: [number, string][] = [
-  [0, '#ef4444'],   // red-500 - weak relative to the top seller
-  [0.5, '#f59e0b'], // amber-500 - moderate
-  [1, '#059669'],   // emerald-600 - matching (or near) the top seller
-];
-
-const hexToRgb = (hex: string): [number, number, number] => {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-
-const getPerformanceColor = (ratio: number): string => {
-  const clamped = Math.max(0, Math.min(1, ratio));
-  let [lowT, lowColor] = PERFORMANCE_COLOR_STOPS[0];
-  let [highT, highColor] = PERFORMANCE_COLOR_STOPS[PERFORMANCE_COLOR_STOPS.length - 1];
-  for (let i = 0; i < PERFORMANCE_COLOR_STOPS.length - 1; i++) {
-    const [t0, c0] = PERFORMANCE_COLOR_STOPS[i];
-    const [t1, c1] = PERFORMANCE_COLOR_STOPS[i + 1];
-    if (clamped >= t0 && clamped <= t1) {
-      [lowT, lowColor, highT, highColor] = [t0, c0, t1, c1];
-      break;
-    }
-  }
-  const localRatio = highT === lowT ? 0 : (clamped - lowT) / (highT - lowT);
-  const rgb0 = hexToRgb(lowColor);
-  const rgb1 = hexToRgb(highColor);
-  const mixed = rgb0.map((c, i) => Math.round(c + (rgb1[i] - c) * localRatio));
-  return `rgb(${mixed[0]}, ${mixed[1]}, ${mixed[2]})`;
-};
-
-// Custom YAxis tick for the Top-Selling Products bar chart - renders the (possibly 2-line)
-// wrapped product name as SVG <tspan>s, since CSS truncate/line-clamp doesn't apply inside SVG.
-// Colored to match its bar (via the tick's index into the same performance-color array).
-const ProductNameTick = (props: any) => {
-  const { x, y, payload, index, colors, maxLineLength } = props;
-  const lines = wrapProductName(payload.value, maxLineLength ?? 15);
-  const color = colors?.[index] ?? '#1e293b';
-  return (
-    <g transform={`translate(${x},${y})`}>
-      {lines.map((line, i) => (
-        <text
-          key={i}
-          x={0}
-          y={0}
-          dy={lines.length === 1 ? 4 : i === 0 ? -2 : 11}
-          textAnchor="end"
-          fill={color}
-          fontSize={12}
-          fontWeight={700}
-        >
-          {line}
-        </text>
-      ))}
-    </g>
-  );
-};
-
-// Fix: Changed from default export to named export
 export const AdminDashboardContent: React.FC = () => {
-  const { user, token, logout, categories, products, orders, getFormattedPrice, categoryHierarchy } = useAppContext();
-  // Full records (not just a count) so the Total Users card can draw a real signups-over-time
+  const {
+    user, token, categories, products, orders, getFormattedPrice, categoryHierarchy, theme,
+    unreadReturnRequestCount, enquiryUnreadCount, chatAdminUnreadCount,
+  } = useAppContext();
+  const isDark = theme === 'dark';
+  // Full records (not just a count) so the Customers card can draw a real signups-over-time
   // sparkline from `registrationDate`, the same way the Orders/Revenue cards do from `orders`.
   const [userRecords, setUserRecords] = useState<{ registrationDate?: string }[] | null>(null);
   const totalUsers = userRecords?.length ?? null;
-  // Inventory Overview - stock-level filter (out/low/in, mirroring getStockLevel's 4 tiers with
-  // medium+high collapsed into "In Stock" for a simpler restock-focused view), an optional
-  // category filter, and its own pagination page.
+  // Inventory - stock-level filter (out/low/in, mirroring getStockLevel's 4 tiers with medium+high
+  // collapsed into "In stock" for a restock-focused view), an optional category filter, and paging.
   const [inventoryStockFilter, setInventoryStockFilter] = useState<'all' | 'out' | 'low' | 'in'>('all');
   const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState<string>('all');
   const [inventoryPage, setInventoryPage] = useState(1);
@@ -171,33 +77,24 @@ export const AdminDashboardContent: React.FC = () => {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [dateError, setDateError] = useState<string | null>(null);
-  const [activeCategorySlice, setActiveCategorySlice] = useState<number | null>(null);
-  const location = useLocation();
 
-  // Recharts props like Pie's radii or the Legend's pixel width aren't CSS - ResponsiveContainer
-  // only scales the SVG viewport, it can't shrink a hardcoded `outerRadius={155}` on a narrow phone.
-  // Tracking the viewport ourselves lets the donut (and its legend layout) actually adapt below `sm`.
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
-  React.useEffect(() => {
+  useEffect(() => {
     const mql = window.matchMedia('(max-width: 639px)');
     const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);
   }, []);
 
-  React.useEffect(() => {
-    if (timeRange === 'custom' && startDate && endDate) {
-      if (new Date(startDate) > new Date(endDate)) {
-        setDateError('Start Date cannot be after End Date.');
-      } else {
-        setDateError(null);
-      }
+  useEffect(() => {
+    if (timeRange === 'custom' && startDate && endDate && new Date(startDate) > new Date(endDate)) {
+      setDateError('Start date cannot be after end date.');
     } else {
       setDateError(null);
     }
   }, [timeRange, startDate, endDate]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -209,22 +106,6 @@ export const AdminDashboardContent: React.FC = () => {
     })();
     return () => { cancelled = true; };
   }, [token]);
-
-  const isWithinThisMonth = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-  };
-
-  const isWithinRange = (dateString: string) => {
-    const date = new Date(dateString);
-    const start = startDate ? new Date(startDate) : new Date(0);
-    const end = endDate ? new Date(endDate) : new Date();
-    date.setHours(0, 0, 0, 0);
-    start.setHours(0, 0, 0, 0);
-    end.setHours(23, 59, 59, 999);
-    return date >= start && date <= end;
-  };
 
   // Renders the hidden #website-report-content-for-pdf node (see JSX below) to a PDF and saves it -
   // same html2pdf.js pattern already used for order invoices in AdminManageOrders.tsx.
@@ -261,38 +142,21 @@ export const AdminDashboardContent: React.FC = () => {
   }, [products, inventoryStockFilter, inventoryCategoryFilter]);
   const inventoryTotalPages = Math.max(1, Math.ceil(filteredInventory.length / INVENTORY_PER_PAGE));
   const paginatedInventory = filteredInventory.slice((inventoryPage - 1) * INVENTORY_PER_PAGE, inventoryPage * INVENTORY_PER_PAGE);
-  // A changed filter starts a fresh browse rather than landing on whatever page happened to be
-  // selected under the previous filter (which could now be empty or mid-list).
+  // A changed filter starts a fresh browse rather than landing on a now-empty page.
   useEffect(() => {
     setInventoryPage(1);
   }, [inventoryStockFilter, inventoryCategoryFilter]);
 
-  const chartColors = useMemo(() => {
-    // Hardcoding light mode colors
-    return {
-      mainAccent: '#065f46', // emerald-900
-      secondaryAccent: '#fb923c', // orange-500
-      gridStroke: '#f1f5f9', // slate-100
-      tickFill: '#94a3b8', // slate-400
-      tooltipBg: '#ffffff', // white
-      tooltipBorder: 'none',
-      categoryColors: [
-        { name: 'Electronics', color: '#065f46' }, // emerald-900
-        { name: 'Fashion', color: '#fb923c' },    // orange-500
-        { name: 'Home & Living', color: '#10b981' }, // emerald-500
-        { name: 'Beauty', color: '#f59e0b' },   // amber-500
-        { name: 'Sports', color: '#a3e635' },    // lime-500
-      ],
-      orderStatusColorsChart: { // For Donut Chart
-        'Pending': '#fbbf24', // amber-400
-        'Processing': '#10b981', // emerald-500
-        'Shipped': '#6366f1', // indigo-500
-        'Delivered': '#10b981', // emerald-500
-        'Cancelled': '#ef4444', // red-500
-      },
-      pieLabelFill: '#1e293b', // slate-900
-    };
-  }, []);
+  const stockCounts = useMemo(() => {
+    const scoped = inventoryCategoryFilter === 'all' ? products : products.filter((p) => p.category === inventoryCategoryFilter);
+    const counts = { all: scoped.length, in: 0, low: 0, out: 0 };
+    for (const p of scoped) counts[inventoryStockTier(p.stock)]++;
+    return counts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, inventoryCategoryFilter]);
+
+  const lowStockCount = useMemo(() => products.filter((p) => inventoryStockTier(p.stock) === 'low').length, [products]); // eslint-disable-line react-hooks/exhaustive-deps
+  const outOfStockCount = useMemo(() => products.filter((p) => inventoryStockTier(p.stock) === 'out').length, [products]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const productsAnalytics = useMemo(() => {
     const totalProducts = products.length;
@@ -303,148 +167,154 @@ export const AdminDashboardContent: React.FC = () => {
   const categoriesAnalytics = useMemo(() => {
     const totalCategories = categories.length;
     let totalSubSections = 0;
-    const productsPerCategory = categories.map(cat => {
-      const count = products.filter(p => p.category === cat).length;
-      totalSubSections += (categoryHierarchy[cat]?.length || 0); // Sum up sub-sections
-      return { name: cat, products: count };
-    }).sort((a,b) => b.products - a.products).slice(0,5); // Top 5 categories by product count for chart
+    for (const cat of categories) totalSubSections += categoryHierarchy[cat]?.length || 0;
+    return { totalCategories, totalSubSections };
+  }, [categories, categoryHierarchy]);
 
-    return { totalCategories, totalSubSections, productsPerCategory };
-  }, [categories, products, categoryHierarchy]);
+  // Orders inside the selected time range - drives the Revenue/Orders cards and the status breakdown.
+  const rangeOrders = useMemo(() => {
+    if (timeRange === 'all') return orders;
+    const now = new Date();
+    if (timeRange === 'thisMonth') {
+      return orders.filter((o) => {
+        const d = new Date(o.date);
+        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      });
+    }
+    if (dateError) return [];
+    const start = startDate ? new Date(startDate) : new Date(0);
+    const end = endDate ? new Date(endDate) : new Date();
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+    return orders.filter((o) => {
+      const d = new Date(o.date);
+      return d >= start && d <= end;
+    });
+  }, [orders, timeRange, startDate, endDate, dateError]);
 
-  // Only counts orders with confirmed payment (MTN MoMo auto-confirms; manual payment methods are
-  // confirmed by the admin via "Confirm Payment" after verifying the sent/downloaded invoice) - so
-  // this reflects money actually received, not just orders placed. Recomputes automatically the
-  // moment `orders` changes, e.g. right after confirming a payment or on the next admin poll tick.
+  // Only orders with confirmed payment count as revenue (MTN MoMo/Paypack auto-confirm; manual
+  // methods are confirmed by the admin) - so this is money actually received, not just placed.
   const totalRevenue = useMemo(
-    () => orders.filter(order => order.paymentStatus === 'paid').reduce((sum, order) => sum + order.total, 0),
+    () => orders.filter((o) => o.paymentStatus === 'paid').reduce((sum, o) => sum + o.total, 0),
     [orders]
   );
+  const rangePaidOrders = useMemo(() => rangeOrders.filter((o) => o.paymentStatus === 'paid'), [rangeOrders]);
+  const rangeRevenue = useMemo(() => rangePaidOrders.reduce((s, o) => s + o.total, 0), [rangePaidOrders]);
+  const avgOrderValue = rangePaidOrders.length ? rangeRevenue / rangePaidOrders.length : 0;
 
-  // Real day-by-day series for the overview cards' sparklines/trend pills - built from actual
-  // registration/order dates, never fabricated. Products/Categories have no per-day creation data
-  // on the frontend, so those two cards intentionally get the count-up animation only, no sparkline.
+  // Real day-by-day series for the KPI sparklines and "vs previous 7 days" comparisons.
   const usersDailySeries = useMemo(
-    () => buildDailySeries((userRecords ?? []).filter(u => u.registrationDate).map(u => ({ date: u.registrationDate! }))),
+    () => buildDailySeries((userRecords ?? []).filter((u) => u.registrationDate).map((u) => ({ date: u.registrationDate! }))),
     [userRecords]
   );
-  const usersTrendPercent = useMemo(() => computeTrendPercent(usersDailySeries), [usersDailySeries]);
-
-  const ordersDailySeries = useMemo(() => buildDailySeries(orders.map(o => ({ date: o.date }))), [orders]);
-  const ordersTrendPercent = useMemo(() => computeTrendPercent(ordersDailySeries), [ordersDailySeries]);
-
+  const ordersDailySeries = useMemo(() => buildDailySeries(orders.map((o) => ({ date: o.date }))), [orders]);
   const revenueDailySeries = useMemo(
-    () => buildDailySeries(orders.filter(o => o.paymentStatus === 'paid').map(o => ({ date: o.date, value: o.total }))),
+    () => buildDailySeries(orders.filter((o) => o.paymentStatus === 'paid').map((o) => ({ date: o.date, value: o.total }))),
     [orders]
   );
-  const revenueTrendPercent = useMemo(() => computeTrendPercent(revenueDailySeries), [revenueDailySeries]);
+  const newUsersThisWeek = usersDailySeries.slice(-7).reduce((a, b) => a + b, 0);
 
-  // All-time order counts by status, for the website summary report - unlike ordersAnalytics
-  // below, this is never time-range filtered, since the report is meant to be a full snapshot.
+  // Daily paid revenue + order counts for the last 30 days - the main trend chart.
+  const revenueChartData = useMemo(() => {
+    const revenue = buildDailySeries(
+      orders.filter((o) => o.paymentStatus === 'paid').map((o) => ({ date: o.date, value: o.total })),
+      REVENUE_CHART_DAYS
+    );
+    const count = buildDailySeries(orders.map((o) => ({ date: o.date })), REVENUE_CHART_DAYS);
+    const today = new Date();
+    return revenue.map((value, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - (REVENUE_CHART_DAYS - 1 - i));
+      return { day: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), revenue: value, orders: count[i] };
+    });
+  }, [orders]);
+  const revenueLast30 = revenueChartData.reduce((s, d) => s + d.revenue, 0);
+
+  // All-time order counts by status, for the PDF report (never time-range filtered).
   const allTimeOrderStatusCounts = useMemo(
-    () => Object.keys(ORDER_STATUS_COLORS).map(status => ({
-      status,
-      count: orders.filter(o => o.status === status).length,
-    })),
+    () => Object.keys(ORDER_STATUS_COLORS).map((status) => ({ status, count: orders.filter((o) => o.status === status).length })),
     [orders]
   );
+  const rangeStatusCounts = useMemo(
+    () => Object.keys(ORDER_STATUS_COLORS)
+      .map((status) => ({ status, count: rangeOrders.filter((o) => o.status === status).length }))
+      .filter((s) => s.count > 0),
+    [rangeOrders]
+  );
 
-  const ordersAnalytics = useMemo(() => {
-    const filteredOrders = timeRange === 'all' 
-      ? orders 
-      : timeRange === 'thisMonth'
-      ? orders.filter(order => isWithinThisMonth(order.date))
-      : (dateError ? [] : orders.filter(order => isWithinRange(order.date)));
-
-    const totalOrders = filteredOrders.length;
-    const deliveredOrdersRevenue = filteredOrders
-      .filter(order => order.status === 'Delivered')
-      .reduce((sum, order) => sum + order.total, 0);
-
-    // Order status distribution for the donut chart
-    const orderStatusDistribution = Object.keys(ORDER_STATUS_COLORS).map(status => {
-      const count = filteredOrders.filter(order => order.status === status).length;
-      return {
-        name: status.charAt(0).toUpperCase() + status.slice(1) + ' Orders',
-        value: count,
-        color: chartColors.orderStatusColorsChart[status as keyof typeof chartColors.orderStatusColorsChart]
-      };
-    }).filter(s => s.value > 0); // Only show statuses with orders
-
-    return { totalOrders, deliveredOrdersRevenue, orderStatusDistribution };
-  }, [orders, timeRange, startDate, endDate, dateError, chartColors.orderStatusColorsChart, isWithinThisMonth, isWithinRange]);
-
-
-  // Real revenue per category, derived from actual orders + products (not mock data)
+  // Real revenue per category, derived from actual orders + products.
   const revenueByCategory = useMemo(() => {
     const totals = new Map<string, number>();
     for (const order of orders) {
       for (const item of order.items) {
         const productId = (item as any).productId ?? item.id;
-        const product = products.find(p => p.id === productId);
+        const product = products.find((p) => p.id === productId);
         const categoryName = product?.category ?? 'Other';
         totals.set(categoryName, (totals.get(categoryName) ?? 0) + item.price * item.quantity);
       }
     }
     return Array.from(totals.entries())
       .map(([name, value]) => ({ name, value }))
-      .filter(entry => entry.value > 0)
+      .filter((e) => e.value > 0)
       .sort((a, b) => b.value - a.value);
   }, [orders, products]);
+  const totalPieValue = revenueByCategory.reduce((sum, e) => sum + e.value, 0);
 
-  const dynamicCategoryPieData = useMemo(() => revenueByCategory.map((item, index) => ({
-    ...item,
-    color: chartColors.categoryColors[index % chartColors.categoryColors.length].color,
-    valueFormatted: getFormattedPrice(item.value),
-  })), [revenueByCategory, chartColors, getFormattedPrice]);
-
-  const totalPieValue = dynamicCategoryPieData.reduce((sum, entry) => sum + entry.value, 0);
-
-  // Top 5 products by revenue, derived from actual orders (same source/shape as revenueByCategory
-  // above, just grouped by product instead of category - not time-range filtered, to stay
-  // consistent with the Category Split pie chart it sits next to).
+  // Top 5 products by revenue, from actual orders.
   const topProducts = useMemo(() => {
-    const totals = new Map<string, { name: string; revenue: number; unitsSold: number }>();
+    const totals = new Map<string, { name: string; image?: string; revenue: number; unitsSold: number }>();
     for (const order of orders) {
       for (const item of order.items) {
         const productId = (item as any).productId ?? item.id;
         const key = productId ?? item.name;
-        const existing = totals.get(key) ?? { name: item.name, revenue: 0, unitsSold: 0 };
+        const existing = totals.get(key) ?? { name: item.name, image: (item as any).selectedImage ?? item.images?.[0], revenue: 0, unitsSold: 0 };
         existing.revenue += item.price * item.quantity;
         existing.unitsSold += item.quantity;
         totals.set(key, existing);
       }
     }
-    return Array.from(totals.values())
-      .filter(p => p.revenue > 0)
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 5);
+    return Array.from(totals.values()).filter((p) => p.revenue > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
   }, [orders]);
 
-  // Each product's color, scaled by its revenue relative to the #1 seller (index 0).
-  const topProductColors = useMemo(() => {
-    const topRevenue = topProducts[0]?.revenue || 0;
-    return topProducts.map(p => getPerformanceColor(topRevenue > 0 ? p.revenue / topRevenue : 0));
-  }, [topProducts]);
+  const productsByCategory = useMemo(
+    () => categories.map((cat) => ({ name: cat, count: products.filter((p) => p.category === cat).length })).sort((a, b) => b.count - a.count),
+    [categories, products]
+  );
 
-  // The hovered slice pops outward with a second thin outline ring, and its name/value/percent
-  // replace the chart's default center label while active - the classic recharts "active shape"
-  // donut interaction, used here to make the Category Split chart feel a lot more alive.
-  const renderActiveCategorySlice = (props: any) => {
-    const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload, percent, value } = props;
-    return (
-      <g>
-        <text x={cx} y={cy - 8} textAnchor="middle" fill={chartColors.pieLabelFill} fontSize={15} fontWeight={800}>
-          {payload.name}
-        </text>
-        <text x={cx} y={cy + 14} textAnchor="middle" fill={fill} fontSize={13} fontWeight={700}>
-          {`${getFormattedPrice(value)} (${(percent * 100).toFixed(1)}%)`}
-        </text>
-        <Sector cx={cx} cy={cy} innerRadius={innerRadius} outerRadius={outerRadius + 12} startAngle={startAngle} endAngle={endAngle} fill={fill} />
-        <Sector cx={cx} cy={cy} innerRadius={outerRadius + 16} outerRadius={outerRadius + 20} startAngle={startAngle} endAngle={endAngle} fill={fill} />
-      </g>
-    );
+  const recentOrders = useMemo(
+    () => [...orders].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 6),
+    [orders]
+  );
+
+  const pendingOrders = orders.filter((o) => o.status === 'Pending').length;
+  const attentionItems = [
+    { count: pendingOrders, label: 'Orders waiting to be processed', to: '/admin/orders', icon: Clock, tone: 'amber' as const },
+    { count: outOfStockCount, label: 'Products out of stock', to: '/admin/products', icon: PackageX, tone: 'red' as const },
+    { count: lowStockCount, label: 'Products running low', to: '/admin/products', icon: AlertTriangle, tone: 'amber' as const },
+    { count: unreadReturnRequestCount, label: 'Return requests to review', to: '/admin/returns', icon: RotateCcw, tone: 'blue' as const },
+    { count: chatAdminUnreadCount, label: 'Unread customer messages', to: '/admin/messages', icon: MessageCircle, tone: 'blue' as const },
+    { count: enquiryUnreadCount, label: 'New contact enquiries', to: '/admin/enquiries', icon: Mail, tone: 'blue' as const },
+  ].filter((a) => a.count > 0);
+
+  const chart = {
+    grid: isDark ? '#1e293b' : '#f1f5f9',
+    tick: isDark ? '#64748b' : '#94a3b8',
+    tooltipBg: isDark ? '#0f172a' : '#ffffff',
+    tooltipBorder: isDark ? '#1e293b' : '#e2e8f0',
+    text: isDark ? '#e2e8f0' : '#0f172a',
   };
+  const tooltipStyle = {
+    borderRadius: 10, border: `1px solid ${chart.tooltipBorder}`, background: chart.tooltipBg,
+    boxShadow: '0 8px 24px -8px rgba(15,23,42,0.18)', padding: '8px 12px', fontSize: 12,
+  };
+  const compactPrice = (n: number) => {
+    const formatted = getFormattedPrice(n);
+    if (n < 10000) return formatted;
+    const short = n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : `${Math.round(n / 1000)}K`;
+    return formatted.replace(/[\d.,\s]+$/, '').trim() + ' ' + short;
+  };
+
+  const rangeLabel = timeRange === 'all' ? 'all time' : timeRange === 'thisMonth' ? 'this month' : 'selected dates';
 
   return (
     <>
@@ -576,327 +446,394 @@ export const AdminDashboardContent: React.FC = () => {
         </div>
       </div>
 
-      <header className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-6 sticky top-0 z-10 transition-colors duration-300">
-        <div className="flex flex-col gap-4 max-w-[1200px] mx-auto w-full">
-          <div className="flex flex-wrap justify-between items-end gap-3">
-            <div className="flex flex-col gap-1">
-              <p className="text-slate-900 dark:text-white text-3xl font-black leading-tight tracking-[-0.033em]">Dashboard Overview</p>
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-normal">Welcome, Admin! Here is your dashboard overview.</p>
-            </div>
-            {/* Button row stays a single fixed layout regardless of the time-range selection - the
-                custom date-range picker (below) is a separate row, not squeezed in here, so nothing
-                about this row (including the notification bell) ever shifts when "Custom" is picked. */}
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => window.location.reload()}
-                className="flex items-center justify-center w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                aria-label="Refresh dashboard"
-                title="Refresh dashboard"
-              >
-                <RefreshCw size={18} />
-              </button>
-              <select
-                value={timeRange}
-                onChange={(e) => setTimeRange(e.target.value as 'all' | 'thisMonth' | 'custom')}
-                className="flex items-center gap-2 rounded-xl h-10 px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-emerald-50 outline-none focus:ring-2 focus:ring-emerald-500 transition-colors cursor-pointer"
-              >
-                <option value="all">All Time</option>
-                <option value="thisMonth">This Month</option>
-                <option value="custom">Custom</option>
-              </select>
-              <button
-                  onClick={handleGenerateReport}
-                  className="flex items-center gap-2 rounded-xl h-10 px-4 bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors"
-              >
-                  <FileText size={18} />
-                  <span>Generate Report</span>
-              </button>
-            </div>
+      <PageHeader
+        title={`${greeting()}, ${(user?.name || 'Admin').split(' ')[0]}`}
+        description={<>Here's what's happening in your store<span className="hidden sm:inline"> · {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></>}
+        actions={
+          <>
+            <SegmentedControl
+              value={timeRange}
+              onChange={setTimeRange}
+              options={[
+                { value: 'all', label: 'All time' },
+                { value: 'thisMonth', label: 'This month' },
+                { value: 'custom', label: 'Custom' },
+              ]}
+            />
+            <Button variant="secondary" icon={RefreshCw} onClick={() => window.location.reload()} aria-label="Refresh dashboard" title="Refresh">
+              <span className="sr-only sm:not-sr-only">Refresh</span>
+            </Button>
+            <Button variant="primary" icon={FileText} onClick={handleGenerateReport}>
+              Report
+            </Button>
+          </>
+        }
+      >
+        {timeRange === 'custom' && (
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">From</label>
+            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={selectClass} />
+            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">to</label>
+            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={selectClass} />
+            {dateError && <p className="w-full sm:w-auto text-rose-600 text-xs font-medium">{dateError}</p>}
           </div>
-          {timeRange === 'custom' && (
-            <div className="flex flex-wrap items-start gap-2 justify-end">
-              <div className="flex flex-col gap-1">
-                <div className="flex gap-2">
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="rounded-xl h-10 px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-emerald-50 outline-none focus:ring-2 focus:ring-emerald-500 transition-colors"
-                  />
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="rounded-xl h-10 px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-emerald-50 outline-none focus:ring-2 focus:ring-emerald-500 transition-colors"
-                  />
-                </div>
-                {dateError && <p className="text-red-500 text-xs font-semibold">{dateError}</p>}
-              </div>
-            </div>
-          )}
-        </div>
-      </header>
-      <div className="p-4 sm:p-6 lg:p-8 flex flex-col gap-8 max-w-[1200px] mx-auto w-full dark:bg-slate-950 transition-colors duration-300">
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-6">
-          <AnimatedStatCard
-            label="Total Users"
-            value={totalUsers ?? 0}
-            icon={Users}
-            color="emerald"
-            caption="Registered accounts"
-            sparkline={userRecords ? usersDailySeries : undefined}
-            trendPercent={usersTrendPercent}
-          />
+        )}
+      </PageHeader>
 
-          <AnimatedStatCard
-            label="Total Products"
-            value={productsAnalytics.totalProducts}
-            icon={Box}
-            color="orange"
-            caption={`Total stock: ${productsAnalytics.totalStock}`}
-          />
-
-          <AnimatedStatCard
-            label="Total Categories"
-            value={categoriesAnalytics.totalCategories}
-            icon={Folder}
-            color="blue"
-            caption={`Total sub-sections: ${categoriesAnalytics.totalSubSections}`}
-          />
-
-          <AnimatedStatCard
-            label="Total Orders"
-            value={ordersAnalytics.totalOrders}
-            icon={ClipboardList}
-            color="purple"
-            caption={`Revenue: ${getFormattedPrice(ordersAnalytics.deliveredOrdersRevenue)}`}
-            sparkline={ordersDailySeries}
-            trendPercent={ordersTrendPercent}
-          />
-
-          <AnimatedStatCard
-            label="Total Revenue"
-            value={totalRevenue}
+      <PageBody>
+        {/* KPIs */}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <StatCard
+            label={`Revenue · ${rangeLabel}`}
+            value={rangeRevenue}
             formatValue={getFormattedPrice}
             icon={Wallet}
-            color="amber"
-            caption="Confirmed payments only"
             sparkline={revenueDailySeries}
-            trendPercent={revenueTrendPercent}
+            trendPercent={computeTrendPercent(revenueDailySeries)}
+            hint={rangePaidOrders.length ? `Avg. order ${getFormattedPrice(avgOrderValue)}` : 'Confirmed payments only'}
+          />
+          <StatCard
+            label={`Orders · ${rangeLabel}`}
+            value={rangeOrders.length}
+            icon={ShoppingBag}
+            sparkline={ordersDailySeries}
+            trendPercent={computeTrendPercent(ordersDailySeries)}
+            hint={`${rangePaidOrders.length} paid · ${pendingOrders} pending`}
+          />
+          <StatCard
+            label="Customers"
+            value={totalUsers ?? 0}
+            icon={Users}
+            sparkline={userRecords ? usersDailySeries : undefined}
+            trendPercent={computeTrendPercent(usersDailySeries)}
+            hint={`${newUsersThisWeek} new in the last 7 days`}
+          />
+          <StatCard
+            label="Products"
+            value={productsAnalytics.totalProducts}
+            icon={Package}
+            hint={`${productsAnalytics.totalStock.toLocaleString()} units · ${categoriesAnalytics.totalCategories} categories`}
           />
         </div>
 
+        {/* Revenue trend + needs attention */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2 flex flex-col">
+            <CardHeader
+              title="Revenue"
+              description="Confirmed payments per day, last 30 days"
+              actions={
+                <div className="sm:text-right">
+                  <p className="text-lg font-semibold text-slate-900 dark:text-white tabular-nums">{getFormattedPrice(revenueLast30)}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">last 30 days</p>
+                </div>
+              }
+            />
+            <div className="px-2 sm:px-4 pb-4 h-[260px]">
+              {revenueLast30 === 0 ? (
+                <EmptyState icon={TrendingUp} title="No confirmed revenue in the last 30 days" description="Paid orders will show up here day by day." />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={revenueChartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#10b981" stopOpacity={0.25} />
+                        <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke={chart.grid} />
+                    <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: chart.tick, fontSize: 11 }} interval={isMobile ? 6 : 4} dy={6} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: chart.tick, fontSize: 11 }} width={isMobile ? 56 : 72} tickFormatter={compactPrice} />
+                    <Tooltip
+                      contentStyle={tooltipStyle}
+                      labelStyle={{ color: chart.text, fontWeight: 600, marginBottom: 2 }}
+                      itemStyle={{ color: chart.text }}
+                      cursor={{ stroke: chart.tick, strokeDasharray: '3 3' }}
+                      formatter={((value: any, _n: any, entry: any) => [`${getFormattedPrice(Number(value) || 0)} · ${entry.payload.orders} order${entry.payload.orders === 1 ? '' : 's'}`, 'Revenue']) as any}
+                    />
+                    <Area type="monotone" dataKey="revenue" stroke="#059669" strokeWidth={2} fill="url(#revFill)" activeDot={{ r: 4, strokeWidth: 0, fill: '#059669' }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </Card>
 
-
-        <CategoryPerformanceChart />
-
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-10 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col transition-colors duration-300">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50">Category Split</h3>
-          <p className="text-sm text-slate-400 dark:text-slate-400 font-medium mb-8">Revenue breakdown by category - hover a slice for details</p>
-          <div className="flex-grow flex items-center justify-center">
-            <ResponsiveContainer width="100%" height={isMobile ? 420 : 480}>
-              <PieChart>
-                <Pie
-                  data={dynamicCategoryPieData}
-                  cx="50%"
-                  cy={isMobile ? '38%' : '50%'}
-                  innerRadius={isMobile ? 60 : 98}
-                  outerRadius={isMobile ? 95 : 155}
-                  paddingAngle={3}
-                  cornerRadius={6}
-                  dataKey="value"
-                  nameKey="name"
-                  activeShape={renderActiveCategorySlice}
-                  onMouseEnter={(_data, index) => setActiveCategorySlice(index)}
-                  onMouseLeave={() => setActiveCategorySlice(null)}
-                >
-                  {dynamicCategoryPieData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} stroke="#ffffff" strokeWidth={2} />
+          <Card className="flex flex-col">
+            <CardHeader title="Needs attention" description="Things waiting on you right now" />
+            <div className="px-3 pb-3 flex-1">
+              {attentionItems.length === 0 ? (
+                <EmptyState icon={CheckCircle2} title="You're all caught up" description="No pending orders, stock alerts or unread messages." />
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {attentionItems.map((a) => (
+                    <li key={a.label}>
+                      <Link to={a.to} className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                        <span
+                          className={cx(
+                            'w-9 h-9 rounded-lg flex items-center justify-center shrink-0',
+                            a.tone === 'red' && 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400',
+                            a.tone === 'amber' && 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400',
+                            a.tone === 'blue' && 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400'
+                          )}
+                        >
+                          <a.icon size={17} />
+                        </span>
+                        <span className="flex-1 min-w-0 text-sm text-slate-700 dark:text-slate-300">{a.label}</span>
+                        <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{a.count}</span>
+                        <ArrowRight size={15} className="text-slate-300 group-hover:text-slate-500 dark:text-slate-600 transition-colors" />
+                      </Link>
+                    </li>
                   ))}
-                </Pie>
-                {/* Default center label - hidden while a slice is active, since the active shape shows its own detail there instead */}
-                {activeCategorySlice === null && (
-                  <>
-                    <text x="50%" y={isMobile ? '35%' : '47%'} textAnchor="middle" fill={chartColors.tickFill} fontSize={12} fontWeight={700} className="uppercase tracking-widest">
-                      Total
-                    </text>
-                    <text x="50%" y={isMobile ? '43%' : '55%'} textAnchor="middle" fill={chartColors.pieLabelFill} fontSize={isMobile ? 16 : 22} fontWeight={900}>
-                      {getFormattedPrice(totalPieValue)}
-                    </text>
-                  </>
-                )}
-                <Tooltip
-                   contentStyle={{borderRadius: '1.5rem', border: chartColors.tooltipBorder, boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)', padding: '1rem', background: chartColors.tooltipBg}}
-                   itemStyle={{color: chartColors.pieLabelFill}}
-                   labelStyle={{color: chartColors.pieLabelFill}}
-                   formatter={((value: any, name: any, entry: any) => {
-                     const v = Number(value) || 0;
-                     return [`${getFormattedPrice(v)} (${((v / totalPieValue) * 100).toFixed(1)}%)`, name];
-                   }) as any}
-                />
-                {isMobile ? (
-                  <Legend
-                    layout="horizontal"
-                    verticalAlign="bottom"
-                    align="center"
-                    wrapperStyle={{ width: '100%', fontSize: '12px', paddingTop: 12 }}
-                    content={<CustomPieLegend chartData={dynamicCategoryPieData} totalPieValue={totalPieValue} getFormattedPrice={getFormattedPrice} />}
-                  />
-                ) : (
-                  <Legend
-                    layout="vertical"
-                    verticalAlign="middle"
-                    align="right"
-                    wrapperStyle={{ right: 0, width: '30%', fontSize: '15px', lineHeight: '28px' }}
-                    content={<CustomPieLegend chartData={dynamicCategoryPieData} totalPieValue={totalPieValue} getFormattedPrice={getFormattedPrice} />}
-                  />
-                )}
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+                </ul>
+              )}
+            </div>
+          </Card>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-5 sm:p-10 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col transition-colors duration-300">
-            <div className="flex items-start justify-between gap-2 mb-8">
-              <div>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50">Top-Selling Products</h3>
-                <p className="text-sm text-slate-400 dark:text-slate-400 font-medium">Ranked by revenue</p>
-              </div>
-              <Link to="/admin/products" className="text-emerald-600 dark:text-emerald-400 text-sm font-bold hover:underline whitespace-nowrap">
-                View all products
-              </Link>
-            </div>
-            {topProducts.length === 0 ? (
-              <div className="flex-grow flex items-center justify-center text-slate-400 dark:text-slate-500 text-sm">No sales yet.</div>
+        {/* Recent orders + order status */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2 overflow-hidden">
+            <CardHeader
+              title="Recent orders"
+              description="The latest orders placed in your store"
+              actions={
+                <Link to="/admin/orders" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800">
+                  View all <ArrowRight size={14} />
+                </Link>
+              }
+            />
+            {recentOrders.length === 0 ? (
+              <EmptyState icon={ShoppingBag} title="No orders yet" description="New orders will appear here as soon as customers check out." />
             ) : (
-              <ResponsiveContainer width="100%" height={350}>
-                <BarChart data={topProducts} layout="vertical" margin={{ top: 0, right: isMobile ? 8 : 24, bottom: 0, left: 0 }}>
-                  <CartesianGrid horizontal={false} stroke={chartColors.gridStroke} />
-                  <XAxis
-                    type="number"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: chartColors.tickFill, fontSize: isMobile ? 10 : 12, fontWeight: 600 }}
-                    tickFormatter={(value) => getFormattedPrice(value)}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    width={isMobile ? 90 : 140}
-                    tick={(props: any) => <ProductNameTick {...props} colors={topProductColors} maxLineLength={isMobile ? 10 : 15} />}
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
-                    // maxWidth + wordBreak stop a long product name from stretching the tooltip
-                    // wider than the chart (and past the screen edge on mobile) - it wraps onto a
-                    // couple of lines within a fixed width instead.
-                    contentStyle={{
-                      borderRadius: '1.5rem', border: chartColors.tooltipBorder, boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)',
-                      padding: '1rem', background: chartColors.tooltipBg, maxWidth: 220, wordBreak: 'break-word', whiteSpace: 'normal',
-                    }}
-                    itemStyle={{ color: chartColors.pieLabelFill }}
-                    labelStyle={{ color: chartColors.pieLabelFill, fontWeight: 700, marginBottom: '0.25rem', whiteSpace: 'normal', wordBreak: 'break-word' }}
-                    formatter={((value: any, _name: any, entry: any) => [
-                      `${getFormattedPrice(Number(value) || 0)} (${entry.payload.unitsSold} sold)`, 'Revenue'
-                    ]) as any}
-                  />
-                  <Bar dataKey="revenue" name="Revenue" radius={[0, 6, 6, 0]} barSize={28}>
-                    {topProducts.map((_entry, index) => (
-                      <Cell key={`bar-${index}`} fill={topProductColors[index]} />
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className={theadRow}>
+                      <th className={th}>Order</th>
+                      <th className={cx(th, 'hidden sm:table-cell')}>Customer</th>
+                      <th className={cx(th, 'hidden md:table-cell')}>Payment</th>
+                      <th className={th}>Status</th>
+                      <th className={cx(th, 'hidden sm:table-cell text-right')}>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className={tbodyClass}>
+                    {recentOrders.map((o) => (
+                      <tr key={o.id} className={trHover}>
+                        <td className={td}>
+                          <Link to="/admin/orders" className="font-medium text-slate-900 dark:text-white hover:text-emerald-700 whitespace-nowrap">
+                            #{o.orderNumber ?? o.id.slice(0, 8)}
+                          </Link>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {shortDate(o.date)}
+                            <span className="sm:hidden"> · {o.customerName || o.deliveryAddress?.fullName}</span>
+                          </p>
+                        </td>
+                        <td className={cx(td, 'hidden sm:table-cell max-w-[180px]')}>
+                          <p className="truncate">{o.customerName || o.deliveryAddress?.fullName}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{o.items.length} item{o.items.length === 1 ? '' : 's'}</p>
+                        </td>
+                        <td className={cx(td, 'hidden md:table-cell')}><PaymentStatusBadge status={o.paymentStatus} /></td>
+                        <td className={td}>
+                          <OrderStatusBadge status={o.status} />
+                          <p className="sm:hidden mt-1 text-xs font-medium text-slate-900 dark:text-white tabular-nums">{getFormattedPrice(o.total)}</p>
+                        </td>
+                        <td className={cx(td, 'hidden sm:table-cell text-right font-medium text-slate-900 dark:text-white whitespace-nowrap tabular-nums')}>{getFormattedPrice(o.total)}</td>
+                      </tr>
                     ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
+          </Card>
 
-        <div className="bg-orange-50 dark:bg-slate-900 rounded-[2.5rem] border border-orange-100 dark:border-slate-800 shadow-sm overflow-hidden" id="inventory-report">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 border-b border-orange-100 dark:border-slate-800 bg-orange-50 dark:bg-slate-900">
-            <h2 className="text-slate-900 dark:text-emerald-50 text-lg font-bold">Inventory Overview</h2>
-            <button
-              onClick={() => window.print()}
-              className="flex items-center gap-2 rounded-lg px-4 py-1.5 bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors"
-            >
-              <Printer size={16} />
-              <span>Print</span>
-            </button>
-          </div>
-
-          {/* Stock-level filter (with live counts so a glance shows how much needs restocking)
-              plus an optional category filter - both scoped to each other so switching category
-              re-counts the pills against just that category's products. */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-orange-100 dark:border-slate-800">
-            <div className="flex flex-wrap gap-2">
-              {([
-                { key: 'all', label: 'All' },
-                { key: 'in', label: 'In Stock' },
-                { key: 'low', label: 'Low Stock' },
-                { key: 'out', label: 'Out of Stock' },
-              ] as const).map(({ key, label }) => {
-                const scoped = inventoryCategoryFilter === 'all' ? products : products.filter(p => p.category === inventoryCategoryFilter);
-                const count = key === 'all' ? scoped.length : scoped.filter(p => inventoryStockTier(p.stock) === key).length;
-                return (
-                  <button
-                    key={key}
-                    onClick={() => setInventoryStockFilter(key)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${inventoryStockFilter === key ? 'bg-orange-500 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
-                  >
-                    {label} <span className="opacity-75">({count})</span>
-                  </button>
-                );
-              })}
+          <Card className="flex flex-col">
+            <CardHeader title="Orders by status" description={`${rangeOrders.length} order${rangeOrders.length === 1 ? '' : 's'} · ${rangeLabel}`} />
+            <div className="px-5 pb-5 flex flex-col gap-4">
+              {rangeOrders.length === 0 ? (
+                <EmptyState title="No orders in this period" />
+              ) : (
+                <>
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    {rangeStatusCounts.map((s) => (
+                      <div key={s.status} style={{ width: `${(s.count / rangeOrders.length) * 100}%`, background: ORDER_STATUS_HEX[s.status] }} title={`${s.status}: ${s.count}`} />
+                    ))}
+                  </div>
+                  <ul className="flex flex-col gap-2.5">
+                    {rangeStatusCounts.map((s) => (
+                      <li key={s.status} className="flex items-center gap-2.5 text-sm">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ORDER_STATUS_HEX[s.status] }} />
+                        <span className="flex-1 text-slate-600 dark:text-slate-300">{s.status}</span>
+                        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{s.count}</span>
+                        <span className="w-12 text-right text-xs tabular-nums text-slate-400">{((s.count / rangeOrders.length) * 100).toFixed(0)}%</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
-            <select
-              value={inventoryCategoryFilter}
-              onChange={(e) => setInventoryCategoryFilter(e.target.value)}
-              className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-semibold outline-none text-slate-700 dark:text-emerald-100"
-            >
+          </Card>
+        </div>
+
+        {/* Top products + revenue by category */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader
+              title="Top-selling products"
+              description="Ranked by revenue, all time"
+              actions={
+                <Link to="/admin/products" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800">
+                  All products <ArrowRight size={14} />
+                </Link>
+              }
+            />
+            {topProducts.length === 0 ? (
+              <EmptyState icon={Package} title="No sales yet" />
+            ) : (
+              <ul className="px-5 pb-5 flex flex-col gap-4">
+                {topProducts.map((p, i) => (
+                  <li key={p.name + i} className="flex items-center gap-3">
+                    <span className="w-5 text-xs font-semibold text-slate-400 tabular-nums">{i + 1}</span>
+                    {p.image ? (
+                      <img src={p.image} alt="" className="w-10 h-10 rounded-lg object-cover bg-slate-100 dark:bg-slate-800 shrink-0" loading="lazy" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{p.name}</p>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">{getFormattedPrice(p.revenue)}</p>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-3">
+                        <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(p.revenue / topProducts[0].revenue) * 100}%` }} />
+                        </div>
+                        <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">{p.unitsSold} sold</span>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader title="Revenue by category" description="Share of all ordered value, all time" />
+            {revenueByCategory.length === 0 ? (
+              <EmptyState icon={Boxes} title="No sales yet" />
+            ) : (
+              <ul className="px-5 pb-5 flex flex-col gap-4">
+                {revenueByCategory.slice(0, 6).map((c) => {
+                  const pct = totalPieValue ? (c.value / totalPieValue) * 100 : 0;
+                  return (
+                    <li key={c.name}>
+                      <div className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-medium text-slate-700 dark:text-slate-200 truncate">{c.name}</span>
+                        <span className="whitespace-nowrap">
+                          <span className="font-semibold text-slate-900 dark:text-white tabular-nums">{getFormattedPrice(c.value)}</span>
+                          <span className="ml-2 text-xs text-slate-400 tabular-nums">{pct.toFixed(1)}%</span>
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.max(pct, 1)}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        {/* Catalog by category */}
+        <Card>
+          <CardHeader
+            title="Catalog by category"
+            description={`${productsAnalytics.totalProducts} products across ${categoriesAnalytics.totalCategories} categories and ${categoriesAnalytics.totalSubSections} sub-sections`}
+            actions={
+              <Link to="/admin/categories" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800">
+                Manage <ArrowRight size={14} />
+              </Link>
+            }
+          />
+          <div className="px-2 sm:px-4 pb-4 h-[240px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={productsByCategory} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke={chart.grid} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: chart.tick, fontSize: 11 }} interval={0} angle={isMobile ? -35 : 0} textAnchor={isMobile ? 'end' : 'middle'} height={isMobile ? 60 : 30} />
+                <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fill: chart.tick, fontSize: 11 }} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  labelStyle={{ color: chart.text, fontWeight: 600 }}
+                  itemStyle={{ color: chart.text }}
+                  cursor={{ fill: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(148,163,184,0.12)' }}
+                  formatter={((v: any) => [`${v} product${v === 1 ? '' : 's'}`, 'Catalog']) as any}
+                />
+                <Bar dataKey="count" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={44} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        {/* Inventory */}
+        <Card className="overflow-hidden" id="inventory-report">
+          <CardHeader
+            title="Inventory"
+            description="Stock levels across your catalog"
+            actions={<Button size="sm" icon={Printer} onClick={() => window.print()}>Print</Button>}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4">
+            <SegmentedControl
+              size="sm"
+              value={inventoryStockFilter}
+              onChange={setInventoryStockFilter}
+              options={[
+                { value: 'all', label: <>All <span className="text-slate-400 ml-0.5">{stockCounts.all}</span></> },
+                { value: 'in', label: <>In stock <span className="text-slate-400 ml-0.5">{stockCounts.in}</span></> },
+                { value: 'low', label: <>Low <span className="text-amber-500 ml-0.5">{stockCounts.low}</span></> },
+                { value: 'out', label: <>Out <span className="text-rose-500 ml-0.5">{stockCounts.out}</span></> },
+              ]}
+            />
+            <select value={inventoryCategoryFilter} onChange={(e) => setInventoryCategoryFilter(e.target.value)} className={selectClass}>
               <option value="all">All categories</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Product</th>
-                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Category</th>
-                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-right">Price</th>
-                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-right">Stock</th>
-                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center">Status</th>
+                <tr className={theadRow}>
+                  <th className={th}>Product</th>
+                  <th className={cx(th, 'hidden sm:table-cell')}>Category</th>
+                  <th className={cx(th, 'text-right')}>Price</th>
+                  <th className={cx(th, 'text-right')}>Stock</th>
+                  <th className={th}>Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className={tbodyClass}>
                 {paginatedInventory.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                      No products match this filter.
-                    </td>
+                    <td colSpan={5}><EmptyState icon={Package} title="No products match this filter" /></td>
                   </tr>
                 )}
                 {paginatedInventory.map((product) => {
                   const tier = inventoryStockTier(product.stock);
-                  const tierStyle = tier === 'out'
-                    ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400'
-                    : tier === 'low'
-                    ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400'
-                    : 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300';
-                  const tierLabel = tier === 'out' ? 'Out of Stock' : tier === 'low' ? 'Low Stock' : 'In Stock';
                   return (
-                    <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors">
-                      <td className="px-6 py-4 max-w-xs">
-                        <p className="font-medium text-slate-900 dark:text-emerald-50 line-clamp-2 min-h-[2.5rem]">{product.name}</p>
+                    <tr key={product.id} className={trHover}>
+                      <td className={cx(td, 'max-w-[280px]')}>
+                        <div className="flex items-center gap-3">
+                          {product.images?.[0] ? (
+                            <img src={product.images[0]} alt="" className="w-9 h-9 rounded-lg object-cover bg-slate-100 dark:bg-slate-800 shrink-0" loading="lazy" />
+                          ) : (
+                            <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
+                          )}
+                          <p className="font-medium text-slate-900 dark:text-white line-clamp-2">{product.name}</p>
+                        </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-slate-700 dark:text-emerald-200">{product.category}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-slate-900 dark:text-emerald-100">{getFormattedPrice(product.price)}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-slate-900 dark:text-emerald-100">{product.stock}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${tierStyle}`}>
-                          {tierLabel}
-                        </span>
+                      <td className={cx(td, 'hidden sm:table-cell whitespace-nowrap')}>{product.category}</td>
+                      <td className={cx(td, 'text-right whitespace-nowrap tabular-nums')}>{getFormattedPrice(product.price)}</td>
+                      <td className={cx(td, 'text-right tabular-nums font-medium text-slate-900 dark:text-white')}>{product.stock}</td>
+                      <td className={td}>
+                        {tier === 'out' ? <Badge tone="red" dot>Out of stock</Badge> : tier === 'low' ? <Badge tone="amber" dot>Low stock</Badge> : <Badge tone="green" dot>In stock</Badge>}
                       </td>
                     </tr>
                   );
@@ -912,8 +849,8 @@ export const AdminDashboardContent: React.FC = () => {
             itemsPerPage={INVENTORY_PER_PAGE}
             itemLabel="products"
           />
-        </div>
-      </div>
+        </Card>
+      </PageBody>
     </>
   );
-}
+};
