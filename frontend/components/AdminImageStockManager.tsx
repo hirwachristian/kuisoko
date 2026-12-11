@@ -16,7 +16,7 @@ interface AdminImageStockManagerProps {
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const rowInputClass = 'px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white';
+const rowInputClass = 'w-full min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white';
 
 // An alternative to color/size variants for a product that isn't meant to vary by either, but
 // still has several photos worth stocking separately (e.g. a few distinct styles shown as plain

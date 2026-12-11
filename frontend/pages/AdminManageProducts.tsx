@@ -14,7 +14,7 @@ import AdminImageStockManager from '../components/AdminImageStockManager';
 import AdminImageDetailsManager from '../components/AdminImageDetailsManager';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
-  PageHeader, PageBody, Card, Button, Badge, SegmentedControl, EmptyState, selectClass, th, td, theadRow, tbodyClass, trHover, cx,
+  PageHeader, PageBody, Card, Button, Badge, SegmentedControl, EmptyState, selectClass, th, td, theadRow, tbodyClass, trHover, cx, Tabs,
 } from '../components/admin/ui';
 
 type StockTier = 'in' | 'low' | 'out';
@@ -525,7 +525,7 @@ const AdminManageProducts: React.FC = () => {
 
       {csvImportResult && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[80vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[80dvh] flex flex-col">
             <div className="flex justify-between items-center px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-semibold text-slate-900 dark:text-white">CSV import results</h3>
               <button onClick={() => setCsvImportResult(null)} className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">
@@ -553,25 +553,18 @@ const AdminManageProducts: React.FC = () => {
       <PageBody>
         <Card className="overflow-hidden">
           {/* Category tabs */}
-          <div className="flex gap-1 overflow-x-auto no-scrollbar px-4 pt-3 border-b border-slate-100 dark:border-slate-800">
-            {[null, ...categories].map(category => {
-              const active = activeCategory === category;
-              const count = category ? products.filter(p => p.category === category).length : products.length;
-              return (
-                <button
-                  key={category ?? '__all'}
-                  onClick={() => { setActiveCategory(category); setCurrentPage(1); }}
-                  className={cx(
-                    'relative flex items-center gap-1.5 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
-                    active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                  )}
-                >
-                  {category ?? 'All products'}
-                  <span className="text-xs text-slate-400 tabular-nums">{count}</span>
-                  {active && <span className="absolute left-2 right-2 bottom-0 h-0.5 rounded-full bg-emerald-600" />}
-                </button>
-              );
-            })}
+          <div className="px-4 py-3 xl:pb-0 border-b border-slate-100 dark:border-slate-800">
+            <Tabs
+              inHeader={false}
+              ariaLabel="Filter products by category"
+              value={activeCategory ?? '__all'}
+              onChange={(v) => { setActiveCategory(v === '__all' ? null : v); setCurrentPage(1); }}
+              items={['__all', ...categories].map(c => ({
+                value: c,
+                label: c === '__all' ? 'All products' : c,
+                count: c === '__all' ? products.length : products.filter(p => p.category === c).length,
+              }))}
+            />
           </div>
 
           {/* Toolbar */}
@@ -618,9 +611,9 @@ const AdminManageProducts: React.FC = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-white line-clamp-2">{product.name}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{product.category} · {product.subCategory}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 break-words">{product.category} · {product.subCategory}</p>
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                       <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                         {getFormattedPrice(product.price * (1 - (product.discount || 0) / 100))}
                       </span>
@@ -736,7 +729,7 @@ const AdminManageProducts: React.FC = () => {
 
       {showAddProductModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[94dvh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
             <h3 className="shrink-0 text-lg font-semibold text-slate-900 dark:text-white px-5 sm:px-6 py-4 pr-14 border-b border-slate-100 dark:border-slate-800">Add product</h3>
             <div className="flex-1 grid grid-cols-1 md:grid-cols-2 content-start gap-x-5 gap-y-4 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5">
               <div className="col-span-full">
@@ -1035,7 +1028,7 @@ const AdminManageProducts: React.FC = () => {
 
       {showEditProductModal && editingProductId && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[94dvh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
             <h3 className="shrink-0 text-lg font-semibold text-slate-900 dark:text-white px-5 sm:px-6 py-4 pr-14 border-b border-slate-100 dark:border-slate-800"><span className="block text-xs font-medium text-slate-500 dark:text-slate-400">Edit product</span><span className="block truncate">{editingProductName}</span></h3>
             <div className="flex-1 grid grid-cols-1 md:grid-cols-2 content-start gap-x-5 gap-y-4 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5">
               <div className="col-span-full">

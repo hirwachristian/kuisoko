@@ -4,7 +4,7 @@ import { useAppContext } from '../context/AppContext';
 import { apiFetch, ApiError } from '../api';
 import { Coupon } from '../types';
 import ConfirmationModal from '../components/ConfirmationModal';
-import { PageHeader, PageBody, Card, Button, Badge, EmptyState, Tone, cx } from '../components/admin/ui';
+import { PageHeader, PageBody, Card, Button, Badge, EmptyState, Tone, cx, Tabs } from '../components/admin/ui';
 
 type CouponState = 'active' | 'paused' | 'expired' | 'used-up';
 
@@ -192,30 +192,12 @@ const AdminManageCoupons: React.FC = () => {
         description={`${counts.active} active of ${counts.all} · used ${totalRedemptions} time${totalRedemptions === 1 ? '' : 's'} at checkout`}
         actions={<Button variant="primary" icon={Plus} onClick={openForm}>New coupon</Button>}
       >
-        <div className="-mb-5 flex gap-1 overflow-x-auto no-scrollbar">
-          {FILTERS.map(f => {
-            const active = filter === f.value;
-            return (
-              <button
-                key={f.value}
-                onClick={() => setFilter(f.value)}
-                className={cx(
-                  'relative flex items-center gap-2 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                )}
-              >
-                {f.label}
-                <span className={cx(
-                  'min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums',
-                  active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                )}>
-                  {counts[f.value]}
-                </span>
-                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          ariaLabel="Filter coupons by status"
+          value={filter}
+          onChange={setFilter}
+          items={FILTERS.map(f => ({ value: f.value, label: f.label, count: counts[f.value] }))}
+        />
       </PageHeader>
 
       <PageBody>
@@ -338,7 +320,7 @@ const AdminManageCoupons: React.FC = () => {
 
       {showForm && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-xl max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white pr-10">New coupon</h3>
             <p className="mt-1 mb-5 text-sm text-slate-500 dark:text-slate-400">A promo code shoppers type at checkout.</p>
 

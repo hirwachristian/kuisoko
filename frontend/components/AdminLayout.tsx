@@ -123,7 +123,10 @@ const AdminLayout: React.FC = () => {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    // 100dvh tracks the phone's visible height as the browser's address bar shows/hides; plain
+    // 100vh (h-screen, kept as the fallback) is taller than the visible area on mobile, which makes
+    // the whole admin jump while scrolling. `admin-shell` hooks the no-zoom-on-focus rule in index.css.
+    <div className="admin-shell flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100" style={{ height: '100dvh' }}>
       {/* Backdrop - mobile only, shown behind the sidebar drawer while it's open */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} aria-hidden="true" />

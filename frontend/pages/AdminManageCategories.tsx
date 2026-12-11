@@ -431,7 +431,7 @@ const AdminManageCategories: React.FC = () => {
 
       {showAddCategoryModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Add category</h3>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Category name (English)</label>
             <input
@@ -491,7 +491,7 @@ const AdminManageCategories: React.FC = () => {
 
       {showEditCategoryModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Rename “{editingCategoryOldName}”</h3>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Category name (English)</label>
             <input
@@ -551,7 +551,7 @@ const AdminManageCategories: React.FC = () => {
 
       {showAddSubCategorySectionModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Add section to {currentCategoryForSub}</h3>
             <div className="space-y-4">
               <div>
@@ -635,7 +635,7 @@ const AdminManageCategories: React.FC = () => {
 
       {showEditSubCategorySectionModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Edit section in {editingSubCategoryCategoryName}</h3>
             <div className="space-y-4">
               <div>

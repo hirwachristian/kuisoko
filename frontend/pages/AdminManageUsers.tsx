@@ -10,7 +10,7 @@ import ConfirmationModal from '../components/ConfirmationModal';
 import AdminPagination from '../components/AdminPagination';
 import {
   PageHeader, PageBody, Card, Button, Badge, EmptyState, SegmentedControl, Tone,
-  selectClass, th, td, theadRow, tbodyClass, trHover, cx,
+  selectClass, th, td, theadRow, tbodyClass, trHover, cx, Tabs,
 } from '../components/admin/ui';
 
 const USERS_PER_PAGE = 10;
@@ -325,30 +325,12 @@ const AdminManageUsers: React.FC = () => {
         actions={<Button variant="primary" icon={Plus} onClick={handleAddUserClick}>Add user</Button>}
       >
         {/* Role tabs with live counts */}
-        <div className="-mb-5 flex gap-1 overflow-x-auto no-scrollbar">
-          {ROLE_TABS.map(tab => {
-            const active = roleFilter === tab.value;
-            return (
-              <button
-                key={tab.value}
-                onClick={() => { setRoleFilter(tab.value); setCurrentPage(1); }}
-                className={cx(
-                  'relative flex items-center gap-2 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                )}
-              >
-                {tab.label}
-                <span className={cx(
-                  'min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums',
-                  active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                )}>
-                  {roleCounts[tab.value]}
-                </span>
-                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          ariaLabel="Filter users by role"
+          value={roleFilter}
+          onChange={(v) => { setRoleFilter(v); setCurrentPage(1); }}
+          items={ROLE_TABS.map(t => ({ value: t.value, label: t.label, count: roleCounts[t.value] }))}
+        />
       </PageHeader>
 
       <PageBody>
@@ -427,10 +409,10 @@ const AdminManageUsers: React.FC = () => {
                         <UserAvatar user={user} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{user.name}</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white break-words min-w-0">{user.name}</p>
                             {isSelf && <Badge tone="sky">You</Badge>}
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 break-all">{user.email}</p>
                           {user.phoneNumber && <p className="text-xs text-slate-500 dark:text-slate-400">{user.phoneNumber}</p>}
                         </div>
                         <RoleBadge role={user.role} />
@@ -533,7 +515,7 @@ const AdminManageUsers: React.FC = () => {
 
       {showAddUserModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-2xl max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Add user</h3>
             <p className="-mt-4 mb-5 text-sm text-slate-500 dark:text-slate-400">Create an account for a customer, rider or another admin. Share the password with them so they can sign in.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
@@ -629,7 +611,7 @@ const AdminManageUsers: React.FC = () => {
 
       {showEditUserModal && editingUserId && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-2xl max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Edit user</h3>
             <p className="-mt-4 mb-5 text-sm text-slate-500 dark:text-slate-400 truncate">{editingUserEmail}</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">

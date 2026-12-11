@@ -700,7 +700,7 @@ export const AdminDashboardContent: React.FC = () => {
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline justify-between gap-3">
-                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{p.name}</p>
+                        <p className="text-sm font-medium text-slate-900 dark:text-white line-clamp-2 break-words">{p.name}</p>
                         <p className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">{getFormattedPrice(p.revenue)}</p>
                       </div>
                       <div className="mt-1.5 flex items-center gap-3">
@@ -727,7 +727,7 @@ export const AdminDashboardContent: React.FC = () => {
                   return (
                     <li key={c.name}>
                       <div className="flex items-baseline justify-between gap-3 text-sm">
-                        <span className="font-medium text-slate-700 dark:text-slate-200 truncate">{c.name}</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-200 break-words min-w-0">{c.name}</span>
                         <span className="whitespace-nowrap">
                           <span className="font-semibold text-slate-900 dark:text-white tabular-nums">{getFormattedPrice(c.value)}</span>
                           <span className="ml-2 text-xs text-slate-400 tabular-nums">{pct.toFixed(1)}%</span>
@@ -804,9 +804,9 @@ export const AdminDashboardContent: React.FC = () => {
                 <tr className={theadRow}>
                   <th className={th}>Product</th>
                   <th className={cx(th, 'hidden sm:table-cell')}>Category</th>
-                  <th className={cx(th, 'text-right')}>Price</th>
+                  <th className={cx(th, 'hidden sm:table-cell text-right')}>Price</th>
                   <th className={cx(th, 'text-right')}>Stock</th>
-                  <th className={th}>Status</th>
+                  <th className={cx(th, 'hidden sm:table-cell')}>Status</th>
                 </tr>
               </thead>
               <tbody className={tbodyClass}>
@@ -819,20 +819,30 @@ export const AdminDashboardContent: React.FC = () => {
                   const tier = inventoryStockTier(product.stock);
                   return (
                     <tr key={product.id} className={trHover}>
-                      <td className={cx(td, 'max-w-[280px]')}>
+                      <td className={cx(td, 'max-w-[280px] pr-2 sm:pr-5')}>
                         <div className="flex items-center gap-3">
                           {product.images?.[0] ? (
                             <img src={product.images[0]} alt="" className="w-9 h-9 rounded-lg object-cover bg-slate-100 dark:bg-slate-800 shrink-0" loading="lazy" />
                           ) : (
                             <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
                           )}
-                          <p className="font-medium text-slate-900 dark:text-white line-clamp-2">{product.name}</p>
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-900 dark:text-white line-clamp-2">{product.name}</p>
+                            {/* Phones: price and category live under the name instead of in their own columns */}
+                            <p className="sm:hidden text-xs text-slate-500 dark:text-slate-400 break-words">{getFormattedPrice(product.price)} · {product.category}</p>
+                          </div>
                         </div>
                       </td>
                       <td className={cx(td, 'hidden sm:table-cell whitespace-nowrap')}>{product.category}</td>
-                      <td className={cx(td, 'text-right whitespace-nowrap tabular-nums')}>{getFormattedPrice(product.price)}</td>
-                      <td className={cx(td, 'text-right tabular-nums font-medium text-slate-900 dark:text-white')}>{product.stock}</td>
-                      <td className={td}>
+                      <td className={cx(td, 'hidden sm:table-cell text-right whitespace-nowrap tabular-nums')}>{getFormattedPrice(product.price)}</td>
+                      <td className={cx(td, 'text-right tabular-nums font-medium text-slate-900 dark:text-white pl-2 sm:pl-5')}>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={cx('sm:hidden w-1.5 h-1.5 rounded-full', tier === 'out' ? 'bg-rose-500' : tier === 'low' ? 'bg-amber-500' : 'bg-emerald-500')} aria-hidden="true" />
+                          {product.stock}
+                        </span>
+                        <span className="sm:hidden block text-[11px] font-normal text-slate-400">{tier === 'out' ? 'Out' : tier === 'low' ? 'Low' : 'In stock'}</span>
+                      </td>
+                      <td className={cx(td, 'hidden sm:table-cell')}>
                         {tier === 'out' ? <Badge tone="red" dot>Out of stock</Badge> : tier === 'low' ? <Badge tone="amber" dot>Low stock</Badge> : <Badge tone="green" dot>In stock</Badge>}
                       </td>
                     </tr>

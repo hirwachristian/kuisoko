@@ -9,7 +9,7 @@ import KuISOKOLogoSVG from '../components/KuISOKOLogoSVG';
 import { apiFetch, ApiError } from '../api';
 import {
   PageHeader, PageBody, Card, Button, OrderStatusBadge, PaymentStatusBadge, EmptyState, ORDER_STATUS_HEX,
-  selectClass, th, td, theadRow, tbodyClass, trHover, cx,
+  selectClass, th, td, theadRow, tbodyClass, trHover, cx, Tabs,
 } from '../components/admin/ui';
 
 const ORDERS_PER_PAGE = 10;
@@ -131,32 +131,18 @@ const AdminManageOrders: React.FC = () => {
         description={`${orders.length} orders · ${pendingCount} waiting to be processed · ${unpaidOpen} open orders unpaid`}
       >
         {/* Status tabs with live counts */}
-        <div className="-mb-5 flex gap-1 overflow-x-auto no-scrollbar">
-          {availableStatuses.map(status => {
-            const active = filterStatus === status;
-            const count = statusCounts[status] ?? 0;
-            return (
-              <button
-                key={status}
-                onClick={() => { setFilterStatus(status); setCurrentPage(1); }}
-                className={cx(
-                  'relative flex items-center gap-2 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                )}
-              >
-                {status !== 'All' && <span className="w-2 h-2 rounded-full" style={{ background: ORDER_STATUS_HEX[status] }} />}
-                {status === 'All' ? 'All orders' : status}
-                <span className={cx(
-                  'min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums',
-                  active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                )}>
-                  {count}
-                </span>
-                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          ariaLabel="Filter orders by status"
+          value={filterStatus}
+          onChange={(v) => { setFilterStatus(v); setCurrentPage(1); }}
+          items={availableStatuses.map(status => ({
+            value: status,
+            label: status === 'All' ? 'All orders' : status,
+            count: statusCounts[status] ?? 0,
+            dot: status === 'All' ? undefined : ORDER_STATUS_HEX[status],
+            highlight: status === 'Pending',
+          }))}
+        />
       </PageHeader>
 
       <PageBody>
@@ -381,7 +367,7 @@ const AdminManageOrders: React.FC = () => {
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in"
           onClick={(e) => { if (e.target === e.currentTarget) setShowOrderDetailsModal(false); }}
         >
-          <div id="invoice-content" className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
+          <div id="invoice-content" className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
             <div id="pdf-wrapper" className="absolute top-0 left-0 w-full opacity-0 pointer-events-none">
               <div id="invoice-content-for-pdf" className="w-[800px] p-8 text-black bg-white">
               <div className="invoice" style={{ maxWidth: '760px', margin: '0 auto', background: '#ffffff', padding: '64px 56px 48px', color: '#1a1a1a', fontFamily: 'sans-serif', position: 'relative' }}>

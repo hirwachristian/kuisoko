@@ -185,7 +185,7 @@ const AdminMessages: React.FC = () => {
       />
 
       <PageBody>
-        <Card className="overflow-hidden flex h-[calc(100vh_-_190px)] min-h-[520px]">
+        <Card className="overflow-hidden flex h-[calc(100dvh_-_190px)] min-h-[520px]">
           {/* Conversation list - on narrow screens the list and the thread take turns (master-detail). */}
           <div className={cx(selectedUserId ? 'hidden md:flex' : 'flex', 'w-full md:w-80 flex-col border-r border-slate-100 dark:border-slate-800 shrink-0')}>
             <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex flex-col gap-2">

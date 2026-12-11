@@ -6,3 +6,13 @@
    without showing a scrollbar track under the tabs. */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Phones: iOS Safari zooms the page in whenever a form field with text under 16px gets focus,
+   which shifts the admin sideways ("shaking"). 16px fields on small screens prevent that. */
+@media (max-width: 640px) {
+  .admin-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .admin-shell select,
+  .admin-shell textarea {
+    font-size: 16px;
+  }
+}

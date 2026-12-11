@@ -3,7 +3,7 @@ import React from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Shield, Bell, Store } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { PageHeader, cx } from '../components/admin/ui';
+import { PageHeader, Tabs } from '../components/admin/ui';
 
 const SETTINGS_SECTIONS = [
   {
@@ -44,27 +44,11 @@ const AdminSettingsLayout: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader title="Settings" description={current.description}>
-        <nav className="-mb-5 flex gap-1 overflow-x-auto no-scrollbar" aria-label="Settings sections">
-          {SETTINGS_SECTIONS.map(item => {
-            const active = item.id === current.id;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.id}
-                to={item.path}
-                aria-current={active ? 'page' : undefined}
-                className={cx(
-                  'relative flex items-center gap-2 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                )}
-              >
-                <Icon size={16} className={active ? 'text-emerald-600 dark:text-emerald-400' : ''} />
-                {item.label}
-                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
-              </Link>
-            );
-          })}
-        </nav>
+        <Tabs
+          ariaLabel="Settings sections"
+          value={current.id}
+          items={SETTINGS_SECTIONS.map(item => ({ value: item.id, label: item.label, icon: item.icon, to: item.path }))}
+        />
       </PageHeader>
 
       <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-[880px] mx-auto w-full">

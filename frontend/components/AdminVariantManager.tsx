@@ -154,7 +154,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const totalVariantStock = colorSizeVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
   const overAllocated = totalVariantStock > productStock;
 
-  const rowInputClass = 'px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white';
+  const rowInputClass = 'w-full min-w-0 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white';
 
   return (
     <div className="space-y-6">
@@ -349,12 +349,12 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             </button>
           </div>
           {uncategorized.map((variant) => (
-            <div key={variant.id} className="grid grid-cols-5 gap-2">
+            <div key={variant.id} className="grid grid-cols-2 sm:grid-cols-5 gap-2 pb-2 sm:pb-0 border-b border-slate-100 dark:border-slate-800 sm:border-0 last:border-0">
               <input type="text" placeholder="Color" value={variant.color} onChange={(e) => updateVariant(variant.id, 'color', e.target.value)} className={rowInputClass} />
               <input type="text" placeholder="Size" value={variant.size} onChange={(e) => updateVariant(variant.id, 'size', e.target.value)} className={rowInputClass} />
               <input type="number" placeholder="Price" value={isNaN(variant.price) ? '' : variant.price} onChange={(e) => updateVariant(variant.id, 'price', e.target.value === '' ? 0 : parseFloat(e.target.value))} className={rowInputClass} />
               <input type="number" placeholder="Stock" value={isNaN(variant.stock) ? '' : variant.stock} onChange={(e) => updateVariant(variant.id, 'stock', e.target.value === '' ? 0 : parseInt(e.target.value))} className={rowInputClass} />
-              <button type="button" onClick={() => removeVariant(variant.id)} className="text-rose-500 hover:text-rose-700 p-2 justify-self-start"><Trash2 size={18} /></button>
+              <button type="button" onClick={() => removeVariant(variant.id)} className="text-rose-500 hover:text-rose-700 p-2 justify-self-start" aria-label="Remove this size"><Trash2 size={18} /></button>
             </div>
           ))}
         </div>
@@ -368,7 +368,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             placeholder="New color name (e.g. Maroon)"
             className={`flex-1 ${rowInputClass}`}
           />
-          <button type="button" onClick={addNewColor} className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-bold flex items-center gap-1 shrink-0">
+          <button type="button" onClick={addNewColor} className="px-3 sm:px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium flex items-center gap-1 shrink-0 whitespace-nowrap">
             <Plus size={16} /> Add color
           </button>
         </div>

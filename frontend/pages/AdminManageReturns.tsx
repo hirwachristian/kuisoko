@@ -4,7 +4,7 @@ import { useAppContext } from '../context/AppContext';
 import { apiFetch, ApiError } from '../api';
 import { ReturnRequestNotification } from '../types';
 import { getInitials } from '../utils';
-import { PageHeader, PageBody, Card, Button, Badge, EmptyState, Tone, cx } from '../components/admin/ui';
+import { PageHeader, PageBody, Card, Button, Badge, EmptyState, Tone, cx, Tabs } from '../components/admin/ui';
 
 const LIST_POLL_MS = 15000;
 
@@ -141,38 +141,16 @@ const AdminManageReturns: React.FC = () => {
           ? `${counts.pending} request${counts.pending === 1 ? '' : 's'} waiting for your decision · approving marks the order Returned and puts its items back in stock`
           : 'Customers can ask to return Delivered orders. Approving marks the order Returned and puts its items back in stock.'}
       >
-        <div className="-mb-5 flex gap-1 overflow-x-auto no-scrollbar">
-          {TABS.map(t => {
-            const active = tab === t.value;
-            return (
-              <button
-                key={t.value}
-                onClick={() => setTab(t.value)}
-                className={cx(
-                  'relative flex items-center gap-2 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                )}
-              >
-                {t.label}
-                <span className={cx(
-                  'min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums',
-                  active
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                    : t.value === 'pending' && counts.pending > 0
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                )}>
-                  {counts[t.value]}
-                </span>
-                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          ariaLabel="Filter return requests"
+          value={tab}
+          onChange={setTab}
+          items={TABS.map(t => ({ value: t.value, label: t.label, count: counts[t.value], highlight: t.value === 'pending' }))}
+        />
       </PageHeader>
 
       <PageBody>
-        <Card className="overflow-hidden flex h-[calc(100vh_-_230px)] min-h-[520px]">
+        <Card className="overflow-hidden flex h-[calc(100dvh_-_230px)] min-h-[520px]">
           {/* Request list */}
           <div className={cx(selectedId ? 'hidden md:flex' : 'flex', 'w-full md:w-80 lg:w-96 flex-col border-r border-slate-100 dark:border-slate-800 shrink-0')}>
             <div className="flex-1 overflow-y-auto">

@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { motion, useInView } from 'motion/react';
+import { Link } from 'react-router-dom';
 import { useCountUp } from '../../hooks/useCountUp';
 
 // Shared building blocks for every admin page, so headers, cards, badges and empty states look
@@ -99,6 +100,77 @@ export const Button: React.FC<
     {children}
   </button>
 );
+
+export type TabItem<T extends string> = {
+  value: T;
+  label: React.ReactNode;
+  count?: number;
+  /** CSS color for a small status dot before the label. */
+  dot?: string;
+  /** Draw the count in amber when inactive, for "needs attention" tabs. */
+  highlight?: boolean;
+  icon?: React.ElementType;
+  /** Render as a router link instead of a button. */
+  to?: string;
+};
+
+/**
+ * Filter / section tabs. Phones, tablets and small laptops get wrapping chips, so every tab is
+ * always visible (no hidden sideways scrolling); wide screens get underline tabs, which also
+ * wrap instead of scrolling if they ever run out of room.
+ * `inHeader` pulls the underline onto the PageHeader's bottom border.
+ */
+export function Tabs<T extends string>({
+  items, value, onChange, inHeader = true, ariaLabel,
+}: {
+  items: TabItem<NoInfer<T>>[];
+  value: T;
+  onChange?: (v: NoInfer<T>) => void;
+  inHeader?: boolean;
+  ariaLabel?: string;
+}) {
+  return (
+    <nav aria-label={ariaLabel} className={cx('flex flex-wrap gap-1.5 xl:gap-x-1 xl:gap-y-0', inHeader && 'xl:-mb-5')}>
+      {items.map(item => {
+        const active = item.value === value;
+        const Icon = item.icon;
+        const cls = cx(
+          'relative inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] xl:text-sm font-medium transition-colors',
+          'h-8 px-3 rounded-full border',
+          'xl:h-auto xl:px-3 xl:pb-3 xl:pt-1 xl:rounded-none xl:border-0 xl:gap-2',
+          active
+            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white xl:bg-transparent xl:text-slate-900 xl:dark:bg-transparent xl:dark:text-white'
+            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700 dark:hover:text-white xl:bg-transparent xl:dark:bg-transparent xl:text-slate-500 xl:dark:text-slate-400'
+        );
+        const content = (
+          <>
+            {Icon && <Icon size={15} className={active ? 'xl:text-emerald-600 xl:dark:text-emerald-400' : ''} />}
+            {item.dot && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: item.dot }} />}
+            {item.label}
+            {item.count !== undefined && (
+              <span className={cx(
+                'min-w-[20px] h-[18px] xl:h-5 px-1.5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums',
+                active
+                  ? 'bg-white/20 text-white dark:bg-slate-900/10 dark:text-slate-900 xl:bg-slate-900 xl:text-white xl:dark:bg-white xl:dark:text-slate-900'
+                  : item.highlight && item.count > 0
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+              )}>
+                {item.count}
+              </span>
+            )}
+            {active && <span className="hidden xl:block absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
+          </>
+        );
+        return item.to ? (
+          <Link key={item.value} to={item.to} className={cls} aria-current={active ? 'page' : undefined}>{content}</Link>
+        ) : (
+          <button key={item.value} type="button" className={cls} aria-pressed={active} onClick={() => onChange?.(item.value)}>{content}</button>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** A pill-style segmented control, used for time ranges and list filters. */
 export function SegmentedControl<T extends string>({
@@ -218,8 +290,8 @@ export const EmptyState: React.FC<{ icon?: React.ElementType; title: string; des
 );
 
 /** Shared table styling - use on <th>/<td> so every admin table reads the same. */
-export const th = 'px-5 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap';
-export const td = 'px-5 py-3.5 text-sm text-slate-700 dark:text-slate-300';
+export const th = 'px-3 sm:px-5 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap';
+export const td = 'px-3 sm:px-5 py-3.5 text-sm text-slate-700 dark:text-slate-300';
 export const theadRow = 'bg-slate-50/80 dark:bg-slate-950/50 border-y border-slate-100 dark:border-slate-800';
 export const tbodyClass = 'divide-y divide-slate-100 dark:divide-slate-800';
 export const trHover = 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors';
@@ -265,12 +337,12 @@ export const StatCard: React.FC<{
   return (
     <div ref={ref} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 sm:p-5 flex flex-col min-w-0">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 truncate">{label}</p>
+        <p className="text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 leading-snug">{label}</p>
         <div className="hidden min-[400px]:flex w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 items-center justify-center shrink-0">
           <Icon size={16} />
         </div>
       </div>
-      <p className="mt-2 text-xl sm:text-[28px] leading-tight font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums truncate">
+      <p className="mt-2 text-lg min-[400px]:text-xl sm:text-[28px] leading-tight font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
         {formatValue ? formatValue(displayValue) : displayValue.toLocaleString()}
       </p>
       <div className="mt-1 min-h-[20px] flex flex-wrap items-center gap-x-1.5 text-xs">
@@ -280,9 +352,9 @@ export const StatCard: React.FC<{
           </span>
         )}
         {hasTrend && <span className="text-slate-400 dark:text-slate-500">{trendLabel}</span>}
-        {!hasTrend && hint && <span className="text-slate-500 dark:text-slate-400 truncate">{hint}</span>}
+        {!hasTrend && hint && <span className="text-slate-500 dark:text-slate-400 leading-snug">{hint}</span>}
       </div>
-      {hasTrend && hint && <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{hint}</p>}
+      {hasTrend && hint && <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">{hint}</p>}
       {line && area ? (
         <svg viewBox="0 0 100 28" className="mt-3 w-full h-8 overflow-visible" preserveAspectRatio="none" aria-hidden>
           <defs>
