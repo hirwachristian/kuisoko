@@ -134,6 +134,10 @@ export function SegmentedControl<T extends string>({
   );
 }
 
+/** Class for an <input type="checkbox"> drawn as an on/off switch. */
+export const switchInputClass =
+  "relative shrink-0 appearance-none w-9 h-5 rounded-full bg-slate-300 dark:bg-slate-600 checked:bg-emerald-500 dark:checked:bg-emerald-500 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 before:content-[''] before:absolute before:top-0.5 before:left-0.5 before:w-4 before:h-4 before:rounded-full before:bg-white before:shadow before:transition-transform checked:before:translate-x-4";
+
 export const selectClass =
   'h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-colors';
 

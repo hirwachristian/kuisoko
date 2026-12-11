@@ -1,8 +1,33 @@
 
 import React from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { User, Shield, Bell, CreditCard, Settings, ChevronRight, Sliders } from 'lucide-react';
+import { Shield, Bell, Store } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import { PageHeader, cx } from '../components/admin/ui';
+
+const SETTINGS_SECTIONS = [
+  {
+    id: 'account-security',
+    label: 'Account & security',
+    icon: Shield,
+    path: '/admin/settings/account-security',
+    description: 'Your admin profile, photo and sign-in protection.',
+  },
+  {
+    id: 'store-configuration',
+    label: 'Store',
+    icon: Store,
+    path: '/admin/settings/store-configuration',
+    description: 'Homepage images, shipping zones, contact details and footer links.',
+  },
+  {
+    id: 'business-notifications',
+    label: 'Payments & notifications',
+    icon: Bell,
+    path: '/admin/settings/business-notifications',
+    description: 'Payment methods, newsletter subscribers, announcements and site banners.',
+  },
+];
 
 const AdminSettingsLayout: React.FC = () => {
   const location = useLocation();
@@ -14,86 +39,36 @@ const AdminSettingsLayout: React.FC = () => {
     return null;
   }
 
-  const settingsNavItems = [
-    {
-      id: 'account-security',
-      label: 'Account & Security',
-      icon: Shield,
-      path: '/admin/settings/account-security',
-      description: 'Manage your profile, password, 2FA, and device sessions.',
-    },
-    {
-      id: 'store-configuration',
-      label: 'Store Configuration',
-      icon: Settings,
-      path: '/admin/settings/store-configuration',
-      description: 'Manage storefront customization, localization, and preferences.',
-    },
-    {
-      id: 'business-notifications',
-      label: 'Business & Notifications',
-      icon: Bell,
-      path: '/admin/settings/business-notifications',
-      description: 'Control notifications, payment gateways, and billing.',
-    },
-  ];
-
-  const breadcrumbs = [
-    { label: 'Settings', path: '/admin/settings/account-security' },
-    { label: settingsNavItems.find(item => location.pathname.startsWith(item.path))?.label || '', path: location.pathname }
-  ].filter(crumb => crumb.label !== '');
-
+  const current = SETTINGS_SECTIONS.find(item => location.pathname.startsWith(item.path)) ?? SETTINGS_SECTIONS[0];
 
   return (
-    <div className="flex-1 flex flex-col dark:bg-slate-950 transition-colors duration-300">
-      {/* Page Header (replicated from AdminDashboardContent for consistency) */}
-      <header className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-6 sticky top-0 z-10 transition-colors duration-300">
-        <div className="flex flex-wrap justify-between items-end gap-3 max-w-[1200px] mx-auto w-full">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-3xl font-black text-slate-900 dark:text-emerald-50 tracking-tight">Settings</h1>
-            <p className="text-slate-500 dark:text-emerald-300 text-sm mt-1">Manage your preferences.</p>
-          </div>
-        </div>
-      </header>
-
-      <div className="max-w-[1200px] mx-auto w-full p-4 sm:p-6 lg:p-8 flex flex-col md:flex-row gap-8">
-        <aside className="w-full md:w-72 flex-shrink-0 bg-white dark:bg-slate-900 rounded-[2.5rem] p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-          <h3 className="text-base font-bold text-slate-900 dark:text-emerald-50 mb-6">Manage your preferences</h3>
-          <nav className="space-y-2">
-            {settingsNavItems.map((item) => {
-              const isActive = location.pathname.startsWith(item.path);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.id}
-                  to={item.path}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-                    isActive ? 'bg-emerald-800 dark:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 hover:text-emerald-800 dark:hover:text-emerald-300'
-                  }`}
-                >
-                  <Icon size={18} className={isActive ? 'text-white' : 'text-slate-400 group-hover:text-emerald-600'} />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="flex-1">
-          <div className="flex items-center text-sm font-medium text-slate-500 dark:text-emerald-400 mb-6">
-            {breadcrumbs.map((crumb, index) => (
-              <React.Fragment key={index}>
-                <Link to={crumb.path} className="hover:text-emerald-700 dark:hover:text-emerald-300">
-                  {crumb.label}
-                </Link>
-                {index < breadcrumbs.length - 1 && (
-                  <ChevronRight size={14} className="mx-2 text-slate-400 dark:text-slate-600" />
+    <div className="flex-1 flex flex-col">
+      <PageHeader title="Settings" description={current.description}>
+        <nav className="-mb-5 flex gap-1 overflow-x-auto no-scrollbar" aria-label="Settings sections">
+          {SETTINGS_SECTIONS.map(item => {
+            const active = item.id === current.id;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.id}
+                to={item.path}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'relative flex items-center gap-2 px-3 pb-3 pt-1 text-sm font-medium whitespace-nowrap transition-colors',
+                  active ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 )}
-              </React.Fragment>
-            ))}
-          </div>
-          <Outlet />
-        </div>
+              >
+                <Icon size={16} className={active ? 'text-emerald-600 dark:text-emerald-400' : ''} />
+                {item.label}
+                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-emerald-600" />}
+              </Link>
+            );
+          })}
+        </nav>
+      </PageHeader>
+
+      <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-[880px] mx-auto w-full">
+        <Outlet />
       </div>
     </div>
   );

@@ -22,11 +22,11 @@ const LinkForm: React.FC<{
   return (
     <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50" onClick={onCancel}>
       <div
-        className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-5 sm:p-8 w-full max-w-md shadow-xl"
+        className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-emerald-50">{title}</h3>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
           <button
             onClick={onCancel}
             className="p-2 -mr-2 rounded-lg text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
@@ -35,16 +35,16 @@ const LinkForm: React.FC<{
             <X size={20} />
           </button>
         </div>
-        <label className="block text-xs font-semibold text-slate-600 dark:text-emerald-300 mb-1.5">Label</label>
-        <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 mb-4" placeholder="e.g. Shop All" />
-        <label className="block text-xs font-semibold text-slate-600 dark:text-emerald-300 mb-1.5">URL Path</label>
-        <input type="text" value={to} onChange={(e) => setTo(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 mb-6" placeholder="e.g. /shop" />
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Label</label>
+        <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 mb-4" placeholder="e.g. Shop All" />
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">URL Path</label>
+        <input type="text" value={to} onChange={(e) => setTo(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 mb-6" placeholder="e.g. /shop" />
         <div className="flex gap-3">
-          <button onClick={onCancel} className="flex-1 px-6 py-3 rounded-xl font-bold border-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+          <button onClick={onCancel} className="flex-1 h-10 px-5 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
           <button
             onClick={() => canSave && onSave({ label: label.trim(), to: to.trim() })}
             disabled={!canSave}
-            className="flex-1 px-6 py-3 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 h-10 px-5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitLabel}
           </button>
@@ -82,7 +82,7 @@ const AdminStoreConfiguration: React.FC = () => {
     showToast('Store configuration saved!', 'success');
   };
 
-  // Unlike the fields above (buffered locally, saved together via "Save Configuration"), links are
+  // Unlike the fields above (buffered locally, saved together via "Save configuration"), links are
   // a list - each add/edit/delete is its own discrete action, so it saves immediately, the same
   // way the Shipping Zones list below already works.
   const [linkModal, setLinkModal] = useState<{ type: 'quick' | 'support'; index: number | null } | null>(null);
@@ -193,15 +193,11 @@ const AdminStoreConfiguration: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-emerald-50 mb-2">Store Configuration</h2>
-        <p className="text-slate-600 dark:text-emerald-300 text-sm max-w-xl">Manage localization, branding, and store-wide preferences.</p>
-      </div>
+    <div className="space-y-6">
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-emerald-50 mb-6">Localization</h3>
-        <div className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-emerald-100 font-semibold">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-4">Localization</h3>
+        <div className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-900">
           RWF - Rwandan Franc
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">KuISOKO currently operates in Rwandan Francs only.</p>
@@ -209,17 +205,17 @@ const AdminStoreConfiguration: React.FC = () => {
 
       <AdminHomepageImages />
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-emerald-50 mb-2 flex items-center gap-2"><Truck size={20} /> Shipping Zones</h3>
-        <p className="text-sm text-slate-500 dark:text-emerald-300 mb-6">Set a flat shipping fee per set of districts. Orders from a district not listed in any zone use the default zone's fee.</p>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1 flex items-center gap-2"><Truck size={18} className="text-slate-400" /> Shipping zones</h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">Set a flat shipping fee per set of districts. Orders from a district not listed in any zone use the default zone's fee.</p>
 
         <div className="space-y-3 mb-6">
           {zones.map((zone) => (
             <div key={zone.id} className="flex flex-wrap items-center gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
               <div className="flex-1 min-w-[160px]">
-                <p className="font-bold text-slate-900 dark:text-emerald-50 flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                   {zone.name}
-                  {zone.isDefault && <span className="text-[10px] uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">Default</span>}
+                  {zone.isDefault && <span className="text-[10px] uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-slate-400 px-2 py-0.5 rounded-full">Default</span>}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{zone.districts.length > 0 ? zone.districts.join(', ') : 'Fallback for any unlisted district'}</p>
               </div>
@@ -232,7 +228,7 @@ const AdminStoreConfiguration: React.FC = () => {
                     const fee = parseFloat(e.target.value);
                     if (!isNaN(fee) && fee >= 0 && fee !== zone.fee) handleUpdateZoneFee(zone, fee);
                   }}
-                  className="w-24 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-24 px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
               {!zone.isDefault && (
@@ -249,68 +245,68 @@ const AdminStoreConfiguration: React.FC = () => {
 
         <div className="flex flex-wrap gap-2 items-end p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900">
           <div className="flex-1 min-w-[140px]">
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 block mb-1">Zone Name</label>
-            <input type="text" value={newZoneName} onChange={(e) => setNewZoneName(e.target.value)} placeholder="e.g. Northern Province" className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-emerald-100" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block mb-1">Zone Name</label>
+            <input type="text" value={newZoneName} onChange={(e) => setNewZoneName(e.target.value)} placeholder="e.g. Northern Province" className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100" />
           </div>
           <div className="flex-1 min-w-[200px]">
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 block mb-1">Districts (comma separated)</label>
-            <input type="text" value={newZoneDistricts} onChange={(e) => setNewZoneDistricts(e.target.value)} placeholder="e.g. Musanze, Gicumbi" className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-emerald-100" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block mb-1">Districts (comma separated)</label>
+            <input type="text" value={newZoneDistricts} onChange={(e) => setNewZoneDistricts(e.target.value)} placeholder="e.g. Musanze, Gicumbi" className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100" />
           </div>
           <div className="w-28">
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 block mb-1">Fee (RWF)</label>
-            <input type="number" value={newZoneFee} onChange={(e) => setNewZoneFee(e.target.value)} placeholder="0" className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-emerald-100" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block mb-1">Fee (RWF)</label>
+            <input type="number" value={newZoneFee} onChange={(e) => setNewZoneFee(e.target.value)} placeholder="0" className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100" />
           </div>
-          <button onClick={handleAddZone} className="flex items-center gap-1 bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-emerald-800">
+          <button onClick={handleAddZone} className="flex items-center gap-1.5 bg-emerald-600 text-white h-9 px-3.5 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors">
             <Plus size={16} /> Add Zone
           </button>
         </div>
 
         <div className="flex flex-wrap items-end gap-3 mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 block mb-1">Free Shipping Threshold (RWF)</label>
-            <input type="number" value={freeShippingThreshold} onChange={(e) => setFreeShippingThreshold(e.target.value)} placeholder="0 = disabled" className="w-48 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-emerald-100" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block mb-1">Free Shipping Threshold (RWF)</label>
+            <input type="number" value={freeShippingThreshold} onChange={(e) => setFreeShippingThreshold(e.target.value)} placeholder="0 = disabled" className="w-48 px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100" />
           </div>
-          <button onClick={handleSaveThreshold} className="px-4 py-2 rounded-lg bg-slate-900 dark:bg-emerald-700 text-white text-sm font-bold">Save Threshold</button>
+          <button onClick={handleSaveThreshold} className="h-[42px] px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium transition-colors">Save threshold</button>
           <p className="text-xs text-slate-500 dark:text-slate-400">Orders with a subtotal at or above this amount get free shipping, regardless of zone.</p>
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-emerald-50 mb-6">Contact & Storefront</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-4">Contact & storefront</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 flex items-center gap-1.5 mb-1.5"><Phone size={13} /> Call Number</label>
-            <input type="text" value={phoneNumberInput} onChange={(e) => setPhoneNumberInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="Phone Number" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"><Phone size={13} /> Call Number</label>
+            <input type="text" value={phoneNumberInput} onChange={(e) => setPhoneNumberInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="Phone Number" />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 flex items-center gap-1.5 mb-1.5"><WhatsAppIcon size={13} className="text-green-600 dark:text-green-400" /> WhatsApp Number</label>
-            <input type="text" value={whatsappNumberInput} onChange={(e) => setWhatsappNumberInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="WhatsApp Number" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"><WhatsAppIcon size={13} className="text-green-600 dark:text-green-400" /> WhatsApp Number</label>
+            <input type="text" value={whatsappNumberInput} onChange={(e) => setWhatsappNumberInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="WhatsApp Number" />
           </div>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2 mb-4">Use two different numbers if your call line and WhatsApp line aren't the same.</p>
-        <input type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-4 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="Email Address" />
-        <textarea rows={3} value={locationInput} onChange={(e) => setLocationInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-2 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="Location" />
+        <input type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 mb-4 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="Email Address" />
+        <textarea rows={3} value={locationInput} onChange={(e) => setLocationInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 mb-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="Location" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-1.5">
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 flex items-center gap-1.5 mb-1.5"><MapPin size={13} /> Store Latitude</label>
-            <input type="text" inputMode="decimal" value={storeLatInput} onChange={(e) => setStoreLatInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="e.g. -1.9441" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"><MapPin size={13} /> Store Latitude</label>
+            <input type="text" inputMode="decimal" value={storeLatInput} onChange={(e) => setStoreLatInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="e.g. -1.9441" />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 flex items-center gap-1.5 mb-1.5"><MapPin size={13} /> Store Longitude</label>
-            <input type="text" inputMode="decimal" value={storeLngInput} onChange={(e) => setStoreLngInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="e.g. 30.0619" />
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"><MapPin size={13} /> Store Longitude</label>
+            <input type="text" inputMode="decimal" value={storeLngInput} onChange={(e) => setStoreLngInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="e.g. 30.0619" />
           </div>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
           Used to show the store on delivery-tracking maps. Find these by right-clicking your shop on Google Maps and copying the coordinates.
         </p>
-        <input type="text" value={copyrightInput} onChange={(e) => setCopyrightInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600" placeholder="Copyright" />
+        <input type="text" value={copyrightInput} onChange={(e) => setCopyrightInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="Copyright" />
 
         {/* Footer Links - the Quick Links and Support Links columns shown in the site footer,
             editable here as two lists (same immediate-save-per-action pattern as Shipping Zones). */}
         <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-6">
           {([['quick', 'Quick Links', footerSettings.quickLinks], ['support', 'Support Links', footerSettings.supportLinks]] as const).map(([type, title, links]) => (
             <div key={type}>
-              <h4 className="text-sm font-bold text-slate-700 dark:text-emerald-300 mb-3">{title}</h4>
+              <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">{title}</h4>
               <div className="space-y-2 mb-3">
                 {links.length === 0 ? (
                   <p className="text-xs text-slate-400 dark:text-slate-500 italic">No links yet.</p>
@@ -318,7 +314,7 @@ const AdminStoreConfiguration: React.FC = () => {
                   links.map((link, index) => (
                     <div key={`${link.label}-${index}`} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-emerald-50 truncate">{link.label}</p>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{link.label}</p>
                         <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{link.to}</p>
                       </div>
                       <button
@@ -364,7 +360,11 @@ const AdminStoreConfiguration: React.FC = () => {
         />
       )}
 
-      <button onClick={handleSaveAll} className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold bg-orange-500 text-white shadow-lg hover:bg-orange-600 transition-colors">Save Configuration</button>
+      {/* Pinned to the bottom of the viewport so the save action is reachable on this long page. */}
+      <div className="sticky bottom-0 -mx-4 sm:mx-0 px-4 sm:px-5 py-3 sm:rounded-xl border-t sm:border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur flex items-center justify-between gap-3 shadow-[0_-4px_12px_rgba(15,23,42,0.04)]">
+        <p className="text-xs text-slate-500 dark:text-slate-400">Saves contact details, store location and copyright text.</p>
+        <button onClick={handleSaveAll} className="shrink-0 h-10 px-5 rounded-lg text-sm font-medium bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 transition-colors">Save configuration</button>
+      </div>
     </div>
   );
 };

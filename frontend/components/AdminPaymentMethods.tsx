@@ -1,3 +1,4 @@
+import { switchInputClass } from './admin/ui';
 import React, { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { z } from 'zod';
@@ -41,11 +42,12 @@ const AdminPaymentMethods: React.FC = () => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-      <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50 mb-6">Payment Settings</h3>
+    <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-4">Payment methods</h3>
+      <p className="-mt-3 mb-4 text-sm text-slate-500 dark:text-slate-400">What shoppers can choose at checkout. Switch one off to hide it without deleting it.</p>
       <div className="space-y-4">
         <div className="flex gap-2 flex-wrap">
-          <select value={selectedType} onChange={(e) => { setSelectedType(e.target.value); setError(null); }} className="px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-slate-900 dark:text-emerald-100">
+          <select value={selectedType} onChange={(e) => { setSelectedType(e.target.value); setError(null); }} className="px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100">
              <option value="MTN">MTN</option>
              <option value="Airtel">Airtel</option>
              <option value="Momo Pay">Momo Pay</option>
@@ -57,22 +59,22 @@ const AdminPaymentMethods: React.FC = () => {
             <input
               value={methodDetail}
               onChange={(e) => { setMethodDetail(e.target.value); setError(null); }}
-              className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-slate-900 dark:text-emerald-100"
+              className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100"
               placeholder={selectedType === 'Momo Pay' ? 'Enter Code' : selectedType === 'Cash on Delivery' ? 'e.g. Pay when it arrives' : selectedType === 'Wallet' ? 'e.g. Pay from wallet balance' : 'Enter Number'}
             />
             {error && <p className="text-rose-600 dark:text-rose-400 text-sm mt-1">{error}</p>}
           </div>
-          <button onClick={handleAddPayment} className="px-6 py-3 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white font-bold">Add</button>
+          <button onClick={handleAddPayment} className="h-[42px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors">Add method</button>
         </div>
-        <div className="space-y-2">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
           {paymentMethods?.map(method => (
-            <div key={method.name + method.detail} className="flex justify-between items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-emerald-100 transition-colors duration-300">
+            <div key={method.name + method.detail} className="flex justify-between items-center gap-3 px-3.5 py-3 text-sm text-slate-700 dark:text-slate-200">
               <div className="flex items-center gap-3">
-                <input type="checkbox" checked={method.enabled} onChange={() => handleTogglePayment(method.name, method.detail)} />
+                <input type="checkbox" role="switch" className={switchInputClass} aria-label={`${method.enabled ? 'Disable' : 'Enable'} ${method.name}`} checked={method.enabled} onChange={() => handleTogglePayment(method.name, method.detail)} />
                 {/mtn/i.test(method.name) && <MtnBadge />}
-                {method.name} ({method.detail})
+                <span className={method.enabled ? '' : 'text-slate-400'}><span className="font-medium text-slate-900 dark:text-white">{method.name}</span> <span className="text-slate-500 dark:text-slate-400">· {method.detail}</span></span>
               </div>
-              <button onClick={() => handleDeletePayment(method.name, method.detail)} className="text-rose-600 dark:text-rose-400 font-bold px-2">Delete</button>
+              <button onClick={() => handleDeletePayment(method.name, method.detail)} className="shrink-0 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors">Delete</button>
             </div>
           ))}
         </div>

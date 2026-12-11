@@ -1,4 +1,5 @@
 
+import { switchInputClass } from '../components/admin/ui';
 import React, { useState, useEffect } from 'react';
 import { Send, Users } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
@@ -108,27 +109,26 @@ const AdminBusinessAndNotifications: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-3xl font-black text-slate-900 dark:text-emerald-50 mb-2">Business & Notifications</h2>
-        <p className="text-slate-600 dark:text-emerald-300 text-sm max-w-xl">Configure payment gateways and notification preferences.</p>
-      </div>
+    <div className="space-y-6">
 
       <AdminPaymentMethods />
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50 mb-6">Notification Preferences</h3>
-        <div className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800 text-slate-700 dark:text-emerald-100">
-          <span>Order Updates via Email</span>
-          <input type="checkbox" checked={emailOrderUpdates} onChange={(e) => setEmailOrderUpdates(e.target.checked)} />
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-4">Notifications</h3>
+        <div className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-100">
+          <span className="text-sm font-medium">Order updates via email</span>
+          <input type="checkbox" role="switch" aria-label="Order updates via email" className={switchInputClass} checked={emailOrderUpdates} onChange={(e) => setEmailOrderUpdates(e.target.checked)} />
         </div>
-        <div className="flex items-center justify-between py-4 text-slate-700 dark:text-emerald-100">
+        <div className="flex items-center justify-between py-4 text-slate-700 dark:text-slate-100">
           <div>
-            <span>Push Alerts</span>
+            <span className="text-sm font-medium">Push alerts</span>
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Lets you email discounts & specials to everyone in the "inner circle" newsletter below.</p>
           </div>
           <input
             type="checkbox"
+            role="switch"
+            aria-label="Push alerts"
+            className={switchInputClass}
             checked={marketingEmailsEnabled}
             disabled={isSavingToggle}
             onChange={(e) => handleTogglePushAlerts(e.target.checked)}
@@ -136,9 +136,9 @@ const AdminBusinessAndNotifications: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50 mb-2 flex items-center gap-2">
-          <Users size={20} className="text-orange-500" /> Subscribers
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+          <Users size={18} className="text-slate-400" /> Subscribers
           <span className="text-sm font-semibold text-slate-400 dark:text-slate-500">({subscriberNotifications.length})</span>
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
@@ -150,7 +150,7 @@ const AdminBusinessAndNotifications: React.FC = () => {
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {subscriberNotifications.map((subscriber) => (
               <div key={subscriber.id} className="flex items-center justify-between py-3">
-                <span className="text-sm font-semibold text-slate-800 dark:text-emerald-100">{subscriber.email}</span>
+                <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{subscriber.email}</span>
                 <span className="text-xs text-slate-400 dark:text-slate-500">{formatDate(subscriber.subscribedAt)}</span>
               </div>
             ))}
@@ -158,45 +158,45 @@ const AdminBusinessAndNotifications: React.FC = () => {
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50 mb-2 flex items-center gap-2">
-          <Send size={20} className="text-orange-500" /> Send Announcement
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+          <Send size={18} className="text-slate-400" /> Send announcement
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
           Email a discount or special offer to every active newsletter subscriber. Requires Push Alerts to be enabled above.
         </p>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-emerald-300 mb-2">Subject</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Subject</label>
             <input
               type="text"
               value={announcementSubject}
               onChange={(e) => setAnnouncementSubject(e.target.value)}
               placeholder="20% off this weekend only!"
-              className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+              className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
           <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-emerald-300 mb-2">Message</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Message</label>
             <textarea
               value={announcementMessage}
               onChange={(e) => setAnnouncementMessage(e.target.value)}
               rows={5}
               placeholder="Tell your subscribers what's new..."
-              className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm resize-y text-slate-900 dark:text-emerald-100"
+              className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm resize-y text-slate-900 dark:text-slate-100"
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-emerald-100 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-100 cursor-pointer">
             <input type="checkbox" checked={showAsBanner} onChange={(e) => setShowAsBanner(e.target.checked)} />
             Also add to the site banners ("Subject: Message", shown above the navbar to every visitor - multiple can be live at once)
           </label>
           {showAsBanner && (
             <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-emerald-300 mb-2">Banner duration</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Banner duration</label>
               <select
                 value={bannerDurationHours}
                 onChange={(e) => setBannerDurationHours(e.target.value)}
-                className="w-full sm:w-64 px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                className="w-full sm:w-64 px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100"
               >
                 <option value="">No expiry (until manually turned off)</option>
                 <option value="1">1 hour</option>
@@ -213,14 +213,14 @@ const AdminBusinessAndNotifications: React.FC = () => {
           <button
             onClick={handleSendAnnouncement}
             disabled={isSendingAnnouncement}
-            className="px-6 py-3 rounded-xl font-bold bg-orange-500 text-white shadow-lg hover:bg-orange-600 transition-all disabled:opacity-60"
+            className="h-10 px-5 rounded-lg font-medium bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 transition-colors disabled:opacity-60"
           >
             {isSendingAnnouncement ? 'Sending...' : 'Send'}
           </button>
 
           {banners.length > 0 && (
             <div className="space-y-3 mt-4">
-              <p className="text-xs font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
                 Live site banners ({banners.length})
               </p>
               {banners.map((b) => (
@@ -229,7 +229,7 @@ const AdminBusinessAndNotifications: React.FC = () => {
                     <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-1">
                       {b.expiresAt ? `Expires ${formatDate(b.expiresAt)}` : 'No expiry'}
                     </p>
-                    <p className="text-sm text-slate-700 dark:text-emerald-100">{b.message}</p>
+                    <p className="text-sm text-slate-700 dark:text-slate-100">{b.message}</p>
                   </div>
                   <button
                     onClick={() => handleTurnOffBanner(b.id)}
@@ -245,7 +245,9 @@ const AdminBusinessAndNotifications: React.FC = () => {
         </div>
       </div>
 
-      <button onClick={handleSave} className="px-6 py-3 rounded-xl font-bold bg-orange-500 text-white shadow-lg">Save Changes</button>
+      <div className="flex justify-end">
+        <button onClick={handleSave} className="h-10 px-5 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">Save changes</button>
+      </div>
     </div>
   );
 };

@@ -118,14 +118,10 @@ const AdminAccountAndSecurity: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-3xl font-black text-slate-900 dark:text-emerald-50 mb-2">Account & Security</h2>
-        <p className="text-slate-600 dark:text-emerald-300 text-sm max-w-xl">Manage your public profile, password, 2FA, and device sessions.</p>
-      </div>
+    <div className="space-y-6">
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-emerald-50 mb-6">Profile Details</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-4">Profile</h3>
 
         <div className="flex items-center gap-5 mb-8">
           <div className="relative group">
@@ -133,7 +129,7 @@ const AdminAccountAndSecurity: React.FC = () => {
               type="button"
               onClick={handleAvatarClick}
               disabled={isUploadingAvatar}
-              className="w-20 h-20 rounded-full overflow-hidden bg-emerald-700 dark:bg-emerald-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-white disabled:opacity-60"
+              className="w-20 h-20 rounded-full overflow-hidden bg-emerald-600 ring-4 ring-emerald-50 dark:ring-emerald-950 flex items-center justify-center text-white disabled:opacity-60"
               title="Click to upload a profile photo"
             >
               {adminProfileImagePreview ? (
@@ -166,22 +162,22 @@ const AdminAccountAndSecurity: React.FC = () => {
             />
           </div>
           <div>
-            <p className="font-bold text-slate-900 dark:text-emerald-50">{adminNameInput || 'Admin'}</p>
-            <p className="text-sm text-slate-500 dark:text-emerald-300">
+            <p className="font-bold text-slate-900 dark:text-white">{adminNameInput || 'Admin'}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {isUploadingAvatar ? 'Uploading...' : 'Click the avatar to upload or remove your photo'}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
-           <input type="text" value={adminNameInput} onChange={(e) => setAdminNameInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100" placeholder="Full Name" />
-           <input type="email" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} className="w-full px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100" placeholder="Email Address" />
+           <input type="text" value={adminNameInput} onChange={(e) => setAdminNameInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100" placeholder="Full Name" />
+           <input type="email" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100" placeholder="Email Address" />
         </div>
-        <button onClick={handleUpdateAdminProfile} className="mt-6 px-6 py-3 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95">Update Profile</button>
+        <button onClick={handleUpdateAdminProfile} className="mt-6 h-10 px-5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-sm">Save profile</button>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-emerald-50 mb-2">Two-Factor Authentication</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Two-factor authentication</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 max-w-xl">
           Signing in also requires a 6-digit code sent to <span className="font-semibold">{user?.email}</span> - a stolen password alone won't be enough to get in.
           {' '}Required for admin accounts and can't be turned off.
@@ -206,7 +202,7 @@ const AdminAccountAndSecurity: React.FC = () => {
 
         {twoFAStep === 'awaiting-code' && (
           <div className="max-w-sm">
-            <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 flex items-center gap-1.5 mb-2">
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-2">
               <Mail size={13} /> Enter the code we emailed you
             </label>
             <input
@@ -217,7 +213,7 @@ const AdminAccountAndSecurity: React.FC = () => {
               value={twoFACodeInput}
               onChange={(e) => setTwoFACodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="000000"
-              className="w-full text-center tracking-[0.4em] text-lg font-bold px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 mb-3"
+              className="w-full text-center tracking-[0.4em] text-lg font-bold px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 mb-3"
             />
             <div className="flex gap-2">
               <button onClick={handleCancel2FAStep} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-bold border-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
