@@ -32,6 +32,7 @@ import { UPLOADS_DIR } from './lib/uploads.js';
 import { imageResizeMiddleware } from './lib/imageResize.js';
 import { initMonitoring, captureError } from './lib/monitoring.js';
 import { scheduleBackups } from './lib/backup.js';
+import { scheduleOrderExpiry } from './lib/orderExpiry.js';
 
 declare global {
   namespace Express {
@@ -145,3 +146,4 @@ app.listen(port, () => {
 });
 
 scheduleBackups();
+scheduleOrderExpiry();

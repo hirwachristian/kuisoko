@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db.js';
+import { warnPaidAfterCancel } from '../lib/orderExpiry.js';
 import { optionalAuthenticate } from '../middleware/auth.js';
 import { paypackRequestLimiter } from '../middleware/rateLimit.js';
 import {
@@ -25,7 +26,11 @@ async function settleTransaction(txId: string, orderId: string, status: 'SUCCESS
   await withTransaction(async (client) => {
     await client.query(`UPDATE paypack_transactions SET status = $1 WHERE id = $2`, [status, txId]);
     if (status === 'SUCCESSFUL') {
-      await client.query(`UPDATE orders SET payment_status = 'paid', payment_method = 'Paypack' WHERE id = $1`, [orderId]);
+      const paid = await client.query(
+        `UPDATE orders SET payment_status = 'paid', payment_method = 'Paypack' WHERE id = $1 RETURNING status`,
+        [orderId]
+      );
+      if (paid.rows[0]?.status === 'Cancelled') warnPaidAfterCancel(orderId, 'Paypack');
     } else {
       await client.query(`UPDATE orders SET payment_status = 'failed' WHERE id = $1`, [orderId]);
     }
@@ -44,10 +49,15 @@ router.post('/cashin', paypackRequestLimiter, optionalAuthenticate, async (req, 
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
   try {
-    const orderResult = await pool.query(`SELECT id, total, payment_status FROM orders WHERE id = $1`, [parsed.data.orderId]);
+    const orderResult = await pool.query(`SELECT id, total, status, payment_status FROM orders WHERE id = $1`, [parsed.data.orderId]);
     const order = orderResult.rows[0];
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order has already been paid.' });
+    // Its stock has already been released (e.g. expired unpaid - see lib/orderExpiry.ts), so taking
+    // payment now could charge for items that are no longer reserved.
+    if (order.status === 'Cancelled') {
+      return res.status(409).json({ error: 'This order was cancelled because payment was not received in time. Please place your order again.' });
+    }
 
     const phoneNumber = normalizeRwandaLocalPhone(parsed.data.phoneNumber);
     const { ref } = await cashin({ amount: Number(order.total), phoneNumber });

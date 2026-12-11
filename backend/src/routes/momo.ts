@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db.js';
+import { warnPaidAfterCancel } from '../lib/orderExpiry.js';
 import { optionalAuthenticate } from '../middleware/auth.js';
 import { momoRequestLimiter } from '../middleware/rateLimit.js';
 import { requestToPay, getTransactionStatus, normalizeRwandaMsisdn, isMomoConfigured } from '../lib/momo.js';
@@ -23,10 +24,15 @@ router.post('/request-to-pay', momoRequestLimiter, optionalAuthenticate, async (
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
   try {
-    const orderResult = await pool.query(`SELECT id, total, payment_status FROM orders WHERE id = $1`, [parsed.data.orderId]);
+    const orderResult = await pool.query(`SELECT id, total, status, payment_status FROM orders WHERE id = $1`, [parsed.data.orderId]);
     const order = orderResult.rows[0];
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order has already been paid.' });
+    // Its stock has already been released (e.g. expired unpaid - see lib/orderExpiry.ts), so taking
+    // payment now could charge for items that are no longer reserved.
+    if (order.status === 'Cancelled') {
+      return res.status(409).json({ error: 'This order was cancelled because payment was not received in time. Please place your order again.' });
+    }
 
     const phoneNumber = normalizeRwandaMsisdn(parsed.data.phoneNumber);
     const { referenceId } = await requestToPay({
@@ -68,7 +74,11 @@ router.get('/status/:referenceId', optionalAuthenticate, async (req, res, next) 
       await withTransaction(async (client) => {
         await client.query(`UPDATE momo_transactions SET status = $1, reason = $2 WHERE id = $3`, [status, reason ?? null, tx.id]);
         if (status === 'SUCCESSFUL') {
-          await client.query(`UPDATE orders SET payment_status = 'paid', payment_method = 'MTN Mobile Money' WHERE id = $1`, [tx.orderId]);
+          const paid = await client.query(
+            `UPDATE orders SET payment_status = 'paid', payment_method = 'MTN Mobile Money' WHERE id = $1 RETURNING status`,
+            [tx.orderId]
+          );
+          if (paid.rows[0]?.status === 'Cancelled') warnPaidAfterCancel(tx.orderId, 'MTN MoMo');
         } else {
           await client.query(`UPDATE orders SET payment_status = 'failed' WHERE id = $1`, [tx.orderId]);
         }

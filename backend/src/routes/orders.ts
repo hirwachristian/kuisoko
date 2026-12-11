@@ -200,6 +200,15 @@ export async function restoreOrderStock(client: PoolClient, orderId: string): Pr
   const locked = await client.query(`SELECT stock_restored_at FROM orders WHERE id = $1 FOR UPDATE`, [orderId]);
   if (locked.rowCount === 0 || locked.rows[0].stock_restored_at) return;
 
+  // Same fixed lock order as insertOrder, so a cancellation running alongside a checkout of the
+  // same products can't deadlock with it (an UPDATE ... FROM locks rows in whatever order it scans).
+  await client.query(
+    `SELECT p.id FROM products p
+     WHERE p.id IN (SELECT product_id FROM order_items WHERE order_id = $1)
+     ORDER BY p.id FOR UPDATE`,
+    [orderId]
+  );
+
   await client.query(
     `UPDATE products p SET stock = stock + oi.quantity
      FROM order_items oi WHERE oi.order_id = $1 AND oi.product_id = p.id`,
@@ -341,6 +350,17 @@ export async function insertOrder(
   userId: string | null,
   opts?: { groupOrderId?: string; groupDiscountPercent?: number }
 ): Promise<string> {
+  // Lock every product this order touches up front, in a fixed (id) order. Without this, two
+  // concurrent checkouts with carts [A, B] and [B, A] each lock their first product and then wait
+  // on the other's - a deadlock Postgres resolves by aborting one checkout with a 500. Locking in a
+  // consistent order means the second checkout simply waits its turn. The per-item FOR UPDATE below
+  // then re-acquires a lock this transaction already holds, which is a no-op. Variant rows need no
+  // ordering of their own: a variant is only ever locked by a transaction already holding its product.
+  const productIdsToLock = [...new Set(data.items.map((i) => i.productId).filter((id): id is string => !!id))].sort();
+  if (productIdsToLock.length > 0) {
+    await client.query(`SELECT id FROM products WHERE id = ANY($1) ORDER BY id FOR UPDATE`, [productIdsToLock]);
+  }
+
   const resolvedItems: (typeof data.items[number] & { name: string })[] = [];
   for (const item of data.items) {
     if (item.productId) {
