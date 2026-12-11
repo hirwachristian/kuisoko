@@ -1,10 +1,12 @@
 
 import React, { useState } from 'react';
-import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, X, Wand2, Loader2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, X, Wand2, Loader2, Tag } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { CategorySection } from '../constants';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { apiFetch, ApiError } from '../api';
+import { translateCategory } from '../translations';
+import { PageHeader, PageBody, Card, Button, Badge, EmptyState, cx } from '../components/admin/ui';
 
 const AdminManageCategories: React.FC = () => {
   const {
@@ -19,7 +21,10 @@ const AdminManageCategories: React.FC = () => {
     deleteCategorySection,
     token,
     showToast,
+    products,
   } = useAppContext();
+  const totalSections = categories.reduce((n, c) => n + (categoryHierarchy[c]?.length || 0), 0);
+  const totalItems = categories.reduce((n, c) => n + (categoryHierarchy[c] || []).reduce((m, s) => m + s.items.length, 0), 0);
 
   // Fetches Kinyarwanda suggestions for a batch of English strings - a *suggestion* only, never
   // saved on its own. The free translation API is unreliable enough for Kinyarwanda that some
@@ -291,159 +296,160 @@ const AdminManageCategories: React.FC = () => {
 
   return (
     <>
-      <header className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-4 sm:py-6 sticky top-0 z-10 transition-colors duration-300">
-        <div className="flex flex-wrap justify-between items-end gap-3 max-w-[1200px] mx-auto w-full">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-emerald-50 tracking-tight">Manage Categories</h1>
-            <p className="text-slate-500 dark:text-emerald-300 text-xs sm:text-sm mt-1">Add, edit, and organize your product categories.</p>
-          </div>
-          <button
-            onClick={handleAddCategoryClick}
-            className="flex items-center gap-2 bg-orange-500 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
-          >
-            <Plus size={18} className="sm:w-5 sm:h-5" /> Add Category
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Categories"
+        description={`${categories.length} categories · ${totalSections} sections · ${totalItems} sub-categories shoppers can browse`}
+        actions={<Button variant="primary" icon={Plus} onClick={handleAddCategoryClick}>Add category</Button>}
+      />
 
-      <div className="p-4 sm:p-6 lg:p-8 flex flex-col gap-6 sm:gap-8 max-w-[1200px] mx-auto w-full dark:bg-slate-950 transition-colors duration-300">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden transition-colors duration-300">
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 transition-colors duration-300">
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-1/3 whitespace-nowrap">Category Name</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-1/3 whitespace-nowrap">Sub-categories</th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-right w-1/3 whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 transition-colors duration-300">
-                {categories.length > 0 ? categories.map((category) => (
-                  <React.Fragment key={category}>
-                    <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950 transition-colors">
-                      <td className="px-3 sm:px-6 py-3 sm:py-4">
-                        <div className="flex items-center gap-2 sm:gap-3">
-                          <button
-                            onClick={() => toggleCategoryExpansion(category)}
-                            aria-expanded={expandedCategories[category]}
-                            aria-controls={`subcategories-${category}`}
-                            className="p-1 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-800"
-                            title={expandedCategories[category] ? "Collapse sub-categories" : "Expand sub-categories"}
-                          >
-                            {expandedCategories[category] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                          </button>
-                          <p className="font-semibold text-slate-800 dark:text-emerald-50">{category}</p>
-                        </div>
-                      </td>
-                      <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-slate-600 dark:text-emerald-200">
-                        {(categoryHierarchy[category] || []).length > 0
-                          ? `${(categoryHierarchy[category] || []).length} Sections`
-                          : "No sections"}
-                      </td>
-                      <td className="px-3 sm:px-6 py-3 sm:py-4 text-right">
-                        <div className="flex items-center justify-end gap-2 sm:gap-3">
-                          <button
-                            onClick={() => handleEditCategoryClick(category)}
-                            className="p-1.5 sm:p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                            aria-label={`Edit ${category}`}
-                            title={`Edit ${category}`}
-                          >
-                            <Pencil size={16} className="sm:w-[18px] sm:h-[18px]" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCategoryClick(category)}
-                            className="p-1.5 sm:p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                            aria-label={`Delete ${category}`}
-                            title={`Delete ${category}`}
-                          >
-                            <Trash2 size={16} className="sm:w-[18px] sm:h-[18px]" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {expandedCategories[category] && (
-                      <tr id={`subcategories-${category}`} className="bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 animate-fade-in transition-colors duration-300">
-                        <td colSpan={3} className="px-3 sm:px-6 py-4 sm:py-5">
-                          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pl-6 sm:pl-12">
-                            <h4 className="text-sm sm:text-lg font-bold text-slate-900 dark:text-emerald-50">Sub-category Sections</h4>
-                            <button
-                              onClick={() => handleAddSubCategorySectionClick(category)}
-                              className="flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900 transition-colors"
-                            >
-                              <Plus size={14} className="sm:w-4 sm:h-4" /> Add Section
-                            </button>
+      <PageBody>
+        {categories.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={Tag}
+              title="No categories yet"
+              description="Categories group your products in the shop menu. Add your first one to get started."
+              action={<Button variant="primary" icon={Plus} onClick={handleAddCategoryClick}>Add category</Button>}
+            />
+          </Card>
+        ) : (
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {categories.map((category) => {
+                const sections = categoryHierarchy[category] || [];
+                const itemCount = sections.reduce((n, s) => n + s.items.length, 0);
+                const productCount = products.filter(p => p.category === category).length;
+                const expanded = !!expandedCategories[category];
+                // What shoppers see in Kinyarwanda: the admin-saved name first, else the built-in dictionary.
+                const kinName = categoryTranslations[category] ?? translateCategory('kin', category);
+                return (
+                  <li key={category}>
+                    <div className={cx('flex items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors', expanded ? 'bg-slate-50/70 dark:bg-slate-800/30' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30')}>
+                      <button
+                        onClick={() => toggleCategoryExpansion(category)}
+                        aria-expanded={expanded}
+                        aria-controls={`subcategories-${category}`}
+                        className="flex flex-1 min-w-0 items-center gap-3 text-left"
+                      >
+                        <span className={cx('w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors', expanded ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500')}>
+                          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium text-slate-900 dark:text-white truncate">{category}</span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {kinName && kinName !== category ? kinName : <span className="italic">No Kinyarwanda name</span>}
+                          </span>
+                        </span>
+                      </button>
+                      <div className="hidden sm:flex items-center gap-2 shrink-0">
+                        <Badge tone={productCount ? 'green' : 'neutral'}>{productCount} product{productCount === 1 ? '' : 's'}</Badge>
+                        <Badge>{sections.length} section{sections.length === 1 ? '' : 's'} · {itemCount} item{itemCount === 1 ? '' : 's'}</Badge>
+                      </div>
+                      <div className="flex items-center shrink-0">
+                        <button
+                          onClick={() => handleEditCategoryClick(category)}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                          aria-label={`Edit ${category}`}
+                          title="Rename category"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteCategoryClick(category)}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950 hover:text-rose-600 transition-colors"
+                          aria-label={`Delete ${category}`}
+                          title="Delete category"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {expanded && (
+                      <div id={`subcategories-${category}`} className="px-4 sm:px-5 pb-5 pt-1 bg-slate-50/70 dark:bg-slate-800/30 animate-fade-in">
+                        <div className="sm:pl-10">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                              <span className="sm:hidden">{productCount} products · </span>
+                              Sections appear as columns in the shop's category menu.
+                            </p>
+                            <Button size="sm" icon={Plus} onClick={() => handleAddSubCategorySectionClick(category)}>Add section</Button>
                           </div>
-                          <div className="pl-6 sm:pl-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-y-3 sm:gap-y-4 gap-x-4 sm:gap-x-6">
-                            {(categoryHierarchy[category] || []).length > 0 ? (
-                              (categoryHierarchy[category] || []).map(section => (
-                                <div key={section.title} className="text-sm border border-slate-100 dark:border-slate-800 rounded-lg p-4 bg-white dark:bg-slate-900 shadow-sm transition-colors duration-300">
-                                  <div className="flex justify-between items-center mb-2">
-                                    <h5 className="font-bold text-slate-900 dark:text-emerald-50">{section.title}</h5>
-                                    <div className="flex gap-1">
+                          {sections.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                              {sections.map(section => (
+                                <div key={section.title} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+                                  <div className="flex items-start justify-between gap-2 mb-2.5">
+                                    <div className="min-w-0">
+                                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{section.title}</p>
+                                      {section.titleKin && <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{section.titleKin}</p>}
+                                    </div>
+                                    <div className="flex shrink-0 -mr-1.5 -mt-1">
                                       <button
                                         onClick={() => handleEditSubCategorySectionClick(category, section)}
-                                        className="p-1 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                                        title="Edit Section"
+                                        className="w-7 h-7 flex items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 transition-colors"
+                                        title="Edit section"
+                                        aria-label={`Edit section ${section.title}`}
                                       >
-                                        <Pencil size={14} />
+                                        <Pencil size={13} />
                                       </button>
                                       <button
                                         onClick={() => handleDeleteSubCategorySectionClick(category, section.title)}
-                                        className="p-1 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                                        title="Delete Section"
+                                        className="w-7 h-7 flex items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950 hover:text-rose-600 transition-colors"
+                                        title="Delete section"
+                                        aria-label={`Delete section ${section.title}`}
                                       >
-                                        <Trash2 size={14} />
+                                        <Trash2 size={13} />
                                       </button>
                                     </div>
                                   </div>
-                                  <ul className="list-disc list-inside text-slate-600 dark:text-emerald-200 space-y-0.5 pl-4 transition-colors">
+                                  <div className="flex flex-wrap gap-1.5">
                                     {section.items.map(subItem => (
-                                      <li key={subItem}>{subItem}</li>
+                                      <span key={subItem} className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300">
+                                        {subItem}
+                                      </span>
                                     ))}
-                                  </ul>
+                                  </div>
                                 </div>
-                              ))
-                            ) : (
-                              <p className="text-sm text-slate-500 dark:text-emerald-300 col-span-full text-center py-4">No sub-category sections defined.</p>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-slate-900/40">
+                              <EmptyState title="No sections yet" description="Add a section (e.g. “Gaming Gear”) with the sub-categories under it." />
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     )}
-                  </React.Fragment>
-                )) : (
-                  <tr>
-                    <td colSpan={3} className="text-center py-10 text-sm sm:text-lg text-slate-500 dark:text-emerald-300">No categories found.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
+      </PageBody>
 
       {showAddCategoryModal && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 w-full max-w-md shadow-xl border border-slate-100 dark:border-slate-800 relative">
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-emerald-50 mb-4 sm:mb-6 pr-8">Add New Category</h3>
-            <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Category name (English)</label>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Add category</h3>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Category name (English)</label>
             <input
               type="text"
               placeholder="Category name"
               value={newCategoryName}
               onChange={(e) => { setNewCategoryName(e.target.value); setCategoryNameError(''); }}
-              className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 mb-4"
+              className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors mb-4"
             />
             <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-              <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                 Category name (Kinyarwanda) <span className="font-normal text-slate-400 dark:text-slate-500">- optional</span>
               </label>
               <button
                 type="button"
                 onClick={handleSuggestNewCategoryName}
                 disabled={isSuggestingNewCategory}
-                className="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
+                className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
               >
                 {isSuggestingNewCategory ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
                 Suggest
@@ -454,56 +460,56 @@ const AdminManageCategories: React.FC = () => {
               placeholder="e.g. Ikoranabuhanga"
               value={newCategoryNameKin}
               onChange={(e) => setNewCategoryNameKin(e.target.value)}
-              className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 mb-4"
+              className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors mb-4"
             />
-            <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 -mt-2 mb-4">"Suggest" fills this in automatically via machine translation - always double-check it before saving, since it isn't always accurate.</p>
-            {categoryNameError && <p className="text-red-500 text-xs sm:text-sm mb-4">{categoryNameError}</p>}
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2 mb-4">"Suggest" fills this in automatically via machine translation - always double-check it before saving, since it isn't always accurate.</p>
+            {categoryNameError && <p className="text-rose-600 text-sm mb-4">{categoryNameError}</p>}
+            <div className="flex flex-wrap justify-end gap-2 mt-2 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setShowAddCategoryModal(false)}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-9 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveNewCategory}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
+                className="h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition-colors disabled:opacity-50"
               >
-                Add Category
+                Add category
               </button>
             </div>
             <button
               onClick={() => setShowAddCategoryModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               title="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
         </div>
       )}
 
       {showEditCategoryModal && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 w-full max-w-md shadow-xl border border-slate-100 dark:border-slate-800 relative">
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-emerald-50 mb-4 sm:mb-6 pr-8">Edit Category: {editingCategoryOldName}</h3>
-            <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Category name (English)</label>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Rename “{editingCategoryOldName}”</h3>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Category name (English)</label>
             <input
               type="text"
               placeholder="New category name"
               value={editingCategoryNewName}
               onChange={(e) => { setEditingCategoryNewName(e.target.value); setEditingCategoryError(''); }}
-              className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 mb-4"
+              className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors mb-4"
             />
             <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-              <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                 Category name (Kinyarwanda) <span className="font-normal text-slate-400 dark:text-slate-500">- optional</span>
               </label>
               <button
                 type="button"
                 onClick={handleSuggestEditCategoryName}
                 disabled={isSuggestingEditCategory}
-                className="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
+                className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
               >
                 {isSuggestingEditCategory ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
                 Suggest
@@ -514,60 +520,60 @@ const AdminManageCategories: React.FC = () => {
               placeholder="e.g. Ikoranabuhanga"
               value={editingCategoryNewNameKin}
               onChange={(e) => setEditingCategoryNewNameKin(e.target.value)}
-              className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100 mb-4"
+              className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors mb-4"
             />
-            <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 -mt-2 mb-4">"Suggest" fills this in automatically via machine translation - always double-check it before saving, since it isn't always accurate.</p>
-            {editingCategoryError && <p className="text-red-500 text-xs sm:text-sm mb-4">{editingCategoryError}</p>}
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2 mb-4">"Suggest" fills this in automatically via machine translation - always double-check it before saving, since it isn't always accurate.</p>
+            {editingCategoryError && <p className="text-rose-600 text-sm mb-4">{editingCategoryError}</p>}
+            <div className="flex flex-wrap justify-end gap-2 mt-2 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setShowEditCategoryModal(false)}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-9 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveEditedCategory}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
+                className="h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition-colors disabled:opacity-50"
               >
-                Save Changes
+                Save changes
               </button>
             </div>
             <button
               onClick={() => setShowEditCategoryModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               title="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
         </div>
       )}
 
       {showAddSubCategorySectionModal && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 w-full max-w-lg shadow-xl border border-slate-100 dark:border-slate-800 relative">
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-emerald-50 mb-4 sm:mb-6 pr-8">Add Section to {currentCategoryForSub}</h3>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Add section to {currentCategoryForSub}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Section Title (English)</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Section Title (English)</label>
                 <input
                   type="text"
                   value={newSectionTitle}
                   onChange={(e) => { setNewSectionTitle(e.target.value); setNewSectionError(''); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                   placeholder="e.g. Gaming Gear"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300">
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                     Section Title (Kinyarwanda) <span className="font-normal text-slate-400 dark:text-slate-500">- optional</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => suggestSectionTranslations(newSectionTitle, newSectionItems, setNewSectionTitleKin, setNewSectionItemsKin, setIsSuggestingNewSection)}
                     disabled={isSuggestingNewSection}
-                    className="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
+                    className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
                   >
                     {isSuggestingNewSection ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
                     Suggest title + items
@@ -577,80 +583,80 @@ const AdminManageCategories: React.FC = () => {
                   type="text"
                   value={newSectionTitleKin}
                   onChange={(e) => setNewSectionTitleKin(e.target.value)}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                   placeholder="e.g. Ibikoresho by'Imikino"
                 />
               </div>
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Items (English, comma separated)</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Items (English, comma separated)</label>
                 <textarea
                   value={newSectionItems}
                   onChange={(e) => { setNewSectionItems(e.target.value); setNewSectionError(''); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm h-24 resize-y text-slate-900 dark:text-emerald-100"
+                  className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm h-24 resize-y text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Items (Kinyarwanda, comma separated) <span className="font-normal text-slate-400 dark:text-slate-500">- optional</span>
                 </label>
                 <textarea
                   value={newSectionItemsKin}
                   onChange={(e) => setNewSectionItemsKin(e.target.value)}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm h-24 resize-y text-slate-900 dark:text-emerald-100"
+                  className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm h-24 resize-y text-slate-900 dark:text-slate-100"
                 />
-                <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 mt-1.5">"Suggest title + items" above fills this in automatically - always double-check it before saving, since machine translation isn't always accurate. Must stay in the same order as the English items.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">"Suggest title + items" above fills this in automatically - always double-check it before saving, since machine translation isn't always accurate. Must stay in the same order as the English items.</p>
               </div>
             </div>
-            {newSectionError && <p className="text-red-500 text-xs sm:text-sm mt-4">{newSectionError}</p>}
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-3 mt-6">
+            {newSectionError && <p className="text-rose-600 text-sm mt-4">{newSectionError}</p>}
+            <div className="flex flex-wrap justify-end gap-2 mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setShowAddSubCategorySectionModal(false)}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-9 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveNewSubCategorySection}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
+                className="h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition-colors disabled:opacity-50"
               >
-                Add Section
+                Add section
               </button>
             </div>
             <button
               onClick={() => setShowAddSubCategorySectionModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               title="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
         </div>
       )}
 
       {showEditSubCategorySectionModal && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 w-full max-w-lg shadow-xl border border-slate-100 dark:border-slate-800 relative">
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-emerald-50 mb-4 sm:mb-6 pr-8">Edit Section in {editingSubCategoryCategoryName}</h3>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 relative">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-5 pr-10">Edit section in {editingSubCategoryCategoryName}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Section Title (English)</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Section Title (English)</label>
                 <input
                   type="text"
                   value={editingSubCategorySectionTitle}
                   onChange={(e) => { setEditingSubCategorySectionTitle(e.target.value); setEditingSubCategoryError(''); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300">
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                     Section Title (Kinyarwanda) <span className="font-normal text-slate-400 dark:text-slate-500">- optional</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => suggestSectionTranslations(editingSubCategorySectionTitle, editingSubCategorySectionItems, setEditingSubCategorySectionTitleKin, setEditingSubCategorySectionItemsKin, setIsSuggestingEditSection)}
                     disabled={isSuggestingEditSection}
-                    className="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
+                    className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 shrink-0"
                   >
                     {isSuggestingEditSection ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
                     Suggest title + items
@@ -660,50 +666,50 @@ const AdminManageCategories: React.FC = () => {
                   type="text"
                   value={editingSubCategorySectionTitleKin}
                   onChange={(e) => setEditingSubCategorySectionTitleKin(e.target.value)}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm text-slate-900 dark:text-emerald-100"
+                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm text-slate-900 dark:text-slate-100 disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-900 transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">Items (English, comma separated)</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Items (English, comma separated)</label>
                 <textarea
                   value={editingSubCategorySectionItems}
                   onChange={(e) => { setEditingSubCategorySectionItems(e.target.value); setEditingSubCategoryError(''); }}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm h-24 resize-y text-slate-900 dark:text-emerald-100"
+                  className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm h-24 resize-y text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-emerald-300 mb-1.5 sm:mb-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Items (Kinyarwanda, comma separated) <span className="font-normal text-slate-400 dark:text-slate-500">- optional</span>
                 </label>
                 <textarea
                   value={editingSubCategorySectionItemsKin}
                   onChange={(e) => setEditingSubCategorySectionItemsKin(e.target.value)}
-                  className="w-full px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 outline-none focus:ring-2 focus:ring-emerald-800 dark:focus:ring-emerald-600 text-sm h-24 resize-y text-slate-900 dark:text-emerald-100"
+                  className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm h-24 resize-y text-slate-900 dark:text-slate-100"
                 />
-                <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 mt-1.5">"Suggest title + items" above fills this in automatically - always double-check it before saving, since machine translation isn't always accurate. Must stay in the same order as the English items.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">"Suggest title + items" above fills this in automatically - always double-check it before saving, since machine translation isn't always accurate. Must stay in the same order as the English items.</p>
               </div>
             </div>
-            {editingSubCategoryError && <p className="text-red-500 text-xs sm:text-sm mt-4">{editingSubCategoryError}</p>}
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-3 mt-6">
+            {editingSubCategoryError && <p className="text-rose-600 text-sm mt-4">{editingSubCategoryError}</p>}
+            <div className="flex flex-wrap justify-end gap-2 mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setShowEditSubCategorySectionModal(false)}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="h-9 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveEditedSubCategorySection}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95"
+                className="h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition-colors disabled:opacity-50"
               >
-                Save Changes
+                Save changes
               </button>
             </div>
             <button
               onClick={() => setShowEditSubCategorySectionModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               title="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
         </div>
@@ -713,18 +719,18 @@ const AdminManageCategories: React.FC = () => {
         isOpen={showDeleteCategoryConfirm}
         onClose={() => setShowDeleteCategoryConfirm(false)}
         onConfirm={confirmDeleteCategory}
-        title="Delete Category?"
+        title="Delete category?"
         message={`Are you sure you want to delete the category '${categoryToDelete}'? This action cannot be undone.`}
-        confirmButtonText="Delete Category"
+        confirmButtonText="Delete category"
       />
 
       <ConfirmationModal
         isOpen={showDeleteSectionConfirm}
         onClose={() => setShowDeleteSectionConfirm(false)}
         onConfirm={confirmDeleteSubCategorySection}
-        title="Delete Section?"
+        title="Delete section?"
         message={`Are you sure you want to delete the section '${sectionToDelete}' from category '${categoryForSectionToDelete}'? This action cannot be undone.`}
-        confirmButtonText="Delete Section"
+        confirmButtonText="Delete section"
       />
     </>
   );
