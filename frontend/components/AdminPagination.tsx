@@ -21,22 +21,23 @@ const AdminPagination: React.FC<AdminPaginationProps> = ({ currentPage, totalPag
   const pages = getPageNumbers(currentPage, totalPages);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 sm:p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-      <span className="text-xs sm:text-sm text-slate-600 dark:text-emerald-300 order-2 sm:order-1">
-        {`Showing ${startItem}-${endItem} of ${totalItems} ${itemLabel}`}
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800">
+      <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 order-2 sm:order-1">
+        Showing <span className="font-medium text-slate-700 dark:text-slate-200">{startItem}–{endItem}</span> of{' '}
+        <span className="font-medium text-slate-700 dark:text-slate-200">{totalItems}</span> {itemLabel}
       </span>
-      <div className="flex items-center gap-1 sm:gap-1.5 order-1 sm:order-2 flex-wrap justify-center">
+      <div className="flex items-center gap-1 order-1 sm:order-2 flex-wrap justify-center">
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Previous page"
         >
-          <ChevronLeft size={16} className="sm:w-[18px] sm:h-[18px]" />
+          <ChevronLeft size={16} />
         </button>
         {pages.map((p, i) =>
           p === 'ellipsis' ? (
-            <span key={`ellipsis-${i}`} className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center text-xs sm:text-sm text-slate-400 dark:text-slate-600">
+            <span key={`ellipsis-${i}`} className="w-8 h-8 flex items-center justify-center text-sm text-slate-400 dark:text-slate-600">
               &hellip;
             </span>
           ) : (
@@ -44,10 +45,10 @@ const AdminPagination: React.FC<AdminPaginationProps> = ({ currentPage, totalPag
               key={p}
               onClick={() => onPageChange(p)}
               aria-current={currentPage === p ? 'page' : undefined}
-              className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              className={`min-w-[32px] h-8 px-2 flex items-center justify-center rounded-lg text-sm font-medium tabular-nums transition-colors ${
                 currentPage === p
-                  ? 'bg-orange-500 text-white shadow-md'
-                  : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               {p}
@@ -57,10 +58,10 @@ const AdminPagination: React.FC<AdminPaginationProps> = ({ currentPage, totalPag
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Next page"
         >
-          <ChevronRight size={16} className="sm:w-[18px] sm:h-[18px]" />
+          <ChevronRight size={16} />
         </button>
       </div>
     </div>
