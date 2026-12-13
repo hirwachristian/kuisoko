@@ -473,9 +473,55 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
 
 const CSV_COLUMNS = ['id', 'name', 'description', 'price', 'discount', 'category', 'subCategory', 'stock', 'featured', 'images', 'videoUrls', 'colorImages', 'sizeImages', 'variants'] as const;
 
+type CsvVariant = { sku?: string | null; color?: string | null; size?: string | null; imageUrl?: string | null; price: number; stock: number };
+
+/** Packs a product's variants into one CSV cell. Plain color/size variants use the readable
+ * "color:size:price:stock" entries separated by ";" (easy to edit in Excel/Sheets). As soon as any
+ * variant is tied to a photo (per-image stock), the cell is a JSON array instead - a photo URL
+ * contains ":" itself, so it can't survive the colon format, and dropping it would make a
+ * re-import recreate those variants without their photo. */
+function variantsToCsvCell(variants: CsvVariant[]): string {
+  if (!variants.length) return '';
+  if (variants.some((v) => v.imageUrl)) {
+    return JSON.stringify(variants.map((v) => ({
+      sku: v.sku ?? undefined,
+      color: v.color ?? undefined,
+      size: v.size ?? undefined,
+      imageUrl: v.imageUrl ?? undefined,
+      price: Number(v.price),
+      stock: Number(v.stock),
+    })));
+  }
+  return variants.map((v) => `${v.color ?? ''}:${v.size ?? ''}:${v.price}:${v.stock}`).join(';');
+}
+
+/** Reads a variants cell in either format variantsToCsvCell writes. */
+function variantsFromCsvCell(cell: string): CsvVariant[] {
+  if (cell.startsWith('[')) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(cell);
+    } catch {
+      throw new Error('variants is not valid JSON.');
+    }
+    if (!Array.isArray(parsed)) throw new Error('variants must be a JSON list.');
+    return parsed.map((v: any) => ({
+      sku: v?.sku || undefined,
+      color: v?.color || undefined,
+      size: v?.size || undefined,
+      imageUrl: v?.imageUrl || undefined,
+      price: Number(v?.price),
+      stock: Number(v?.stock),
+    }));
+  }
+  return cell.split(';').filter(Boolean).map((entry) => {
+    const [color, size, price, stock] = entry.split(':').map((s) => s.trim());
+    return { color: color || undefined, size: size || undefined, price: Number(price), stock: Number(stock) };
+  });
+}
+
 // GET /api/products/export/csv - admin: full catalog as a spreadsheet-editable CSV. Multi-value
-// fields (images, videoUrls) are pipe-separated and variants are packed as "color:size:price:stock"
-// entries separated by ";" - compact enough to read and edit in Excel/Sheets without a nested format.
+// fields (images, videoUrls) are pipe-separated; variants use variantsToCsvCell above.
 router.get('/export/csv', authenticate, requireAdmin, async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -496,7 +542,7 @@ router.get('/export/csv', authenticate, requireAdmin, async (_req, res, next) =>
       videoUrls: (p.videoUrls || []).join('|'),
       colorImages: p.colorImages && Object.keys(p.colorImages).length > 0 ? JSON.stringify(p.colorImages) : '',
       sizeImages: p.sizeImages && Object.keys(p.sizeImages).length > 0 ? JSON.stringify(p.sizeImages) : '',
-      variants: (p.variants || []).map((v: any) => `${v.color ?? ''}:${v.size ?? ''}:${v.price}:${v.stock}`).join(';'),
+      variants: variantsToCsvCell(p.variants || []),
     }));
     const csv = stringifyCsv(rows, { header: true, columns: CSV_COLUMNS as unknown as string[] });
     res.set('Content-Type', 'text/csv; charset=utf-8');
@@ -544,12 +590,7 @@ function parseCsvRow(row: Record<string, string>) {
       throw new Error('sizeImages is not valid JSON.');
     }
   }
-  if (val('variants')) {
-    data.variants = val('variants').split(';').filter(Boolean).map((entry) => {
-      const [color, size, price, stock] = entry.split(':').map(s => s.trim());
-      return { color: color || undefined, size: size || undefined, price: Number(price), stock: Number(stock) };
-    });
-  }
+  if (val('variants')) data.variants = variantsFromCsvCell(val('variants'));
 
   return { id: val('id') || undefined, data };
 }
@@ -582,6 +623,28 @@ router.post('/import/csv', authenticate, requireAdmin, csvImportUpload.single('f
         if (!parsed.success) {
           errors.push({ row: rowNumber, message: parsed.error.issues[0].message });
           continue;
+        }
+        if (parsed.data.variants) {
+          // Updating variants replaces them all, so look at what the product has now first.
+          const existing = await pool.query(
+            `SELECT sku, color, size, image_url AS "imageUrl" FROM product_variants WHERE product_id = $1`,
+            [id]
+          );
+          // Refuse a file that would silently wipe per-photo stock: an older export (before photos
+          // were written to the variants column) has no photo links for those variants.
+          if (existing.rows.some((v) => v.imageUrl) && !parsed.data.variants.some((v) => v.imageUrl)) {
+            errors.push({
+              row: rowNumber,
+              message: 'This product has stock per photo, but the variants in this row have no photos. Export again to get a file that includes them, or leave the variants cell empty to keep the current ones.',
+            });
+            continue;
+          }
+          // Keep each variant's existing SKU when the row doesn't give one, so re-importing an
+          // export doesn't hand every variant a brand-new code.
+          const key = (v: { color?: string | null; size?: string | null; imageUrl?: string | null }) =>
+            `${v.color ?? ''}\u0000${v.size ?? ''}\u0000${v.imageUrl ?? ''}`;
+          const skuByKey = new Map(existing.rows.map((v) => [key(v), v.sku as string]));
+          parsed.data.variants = parsed.data.variants.map((v) => (v.sku ? v : { ...v, sku: skuByKey.get(key(v)) ?? v.sku }));
         }
         await updateProduct(id, parsed.data);
         updated++;
