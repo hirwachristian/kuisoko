@@ -153,37 +153,39 @@ const WalletPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="sm:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t('wallet_available_balance')}</span>
-              <div className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-emerald-50 mt-2 tracking-tight">
-                {getFormattedPrice(summary?.balance ?? 0)}
-              </div>
-            </div>
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Wallet size={20} />
+      {/* Balance card: brand gradient, with the statement download tucked inside it instead of
+          a mostly-empty card of its own. */}
+      <div className="relative overflow-hidden rounded-3xl p-5 sm:p-8 text-white bg-gradient-to-br from-emerald-600 via-emerald-700 to-emerald-950 shadow-xl shadow-emerald-900/20">
+        <span className="pointer-events-none absolute -right-10 -top-16 w-56 h-56 rounded-full bg-white/10" aria-hidden />
+        <span className="pointer-events-none absolute right-24 -bottom-24 w-56 h-56 rounded-full bg-orange-400/15" aria-hidden />
+        <div className="relative flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-100/80">
+              <Wallet size={14} /> {t('wallet_available_balance')}
+            </span>
+            <div className="text-3xl sm:text-5xl font-black mt-2 tracking-tight tabular-nums truncate">
+              {getFormattedPrice(summary?.balance ?? 0)}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-slate-100 dark:border-slate-800">
-            <div>
-              <span className="text-xs text-slate-400 dark:text-slate-500">{t('wallet_pending_deposits')}</span>
-              <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-emerald-100 mt-0.5">{getFormattedPrice(summary?.pendingDeposits ?? 0)}</div>
-            </div>
-            <div>
-              <span className="text-xs text-slate-400 dark:text-slate-500">{t('wallet_lifetime_topups')}</span>
-              <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-emerald-100 mt-0.5">{getFormattedPrice(summary?.lifetimeTopups ?? 0)}</div>
-            </div>
+          <button
+            onClick={handleExportStatement}
+            className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-sm px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold transition-colors"
+            title={t('wallet_download_statement')}
+          >
+            <Download size={16} />
+            <span className="hidden sm:inline">{t('wallet_download_statement')}</span>
+          </button>
+        </div>
+        <div className="relative grid grid-cols-2 gap-3 mt-6 sm:mt-8">
+          <div className="rounded-2xl bg-white/10 border border-white/10 px-4 py-3">
+            <span className="text-[11px] sm:text-xs text-emerald-100/80">{t('wallet_pending_deposits')}</span>
+            <div className="text-base sm:text-lg font-bold mt-0.5 tabular-nums">{getFormattedPrice(summary?.pendingDeposits ?? 0)}</div>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/10 px-4 py-3">
+            <span className="text-[11px] sm:text-xs text-emerald-100/80">{t('wallet_lifetime_topups')}</span>
+            <div className="text-base sm:text-lg font-bold mt-0.5 tabular-nums">{getFormattedPrice(summary?.lifetimeTopups ?? 0)}</div>
           </div>
         </div>
-        <button
-          onClick={handleExportStatement}
-          className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8 shadow-sm flex flex-col items-center justify-center gap-3 text-slate-600 dark:text-slate-300 hover:border-emerald-200 dark:hover:border-emerald-800 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
-        >
-          <Download size={22} />
-          <span className="text-sm font-bold text-center">{t('wallet_download_statement')}</span>
-        </button>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8 shadow-sm">

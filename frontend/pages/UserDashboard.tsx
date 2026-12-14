@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Package, User, Heart, LogOut, Clock, MapPin, Plus, Pencil, Sun, Moon, CheckCircle2, Truck, PackageCheck, X, Menu, KeyRound, RefreshCw, Check, Loader2, Receipt, CreditCard, ShoppingBag, ShoppingCart, Trash2, Building2, Home, Phone, Camera, ShieldCheck, Mail, IdCard, Eye, EyeOff, Search, Wallet } from 'lucide-react';
+import { Package, User, Heart, LogOut, Clock, MapPin, Plus, Pencil, Sun, Moon, CheckCircle2, Truck, PackageCheck, X, Menu, KeyRound, RefreshCw, Check, Loader2, Receipt, CreditCard, ShoppingBag, ShoppingCart, Trash2, Building2, Home, Phone, Camera, ShieldCheck, Mail, IdCard, Eye, EyeOff, Search, Wallet, ChevronRight, Store, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import AddressFormModal from '../components/AddressFormModal';
 import AddressMapPreview from '../components/AddressMapPreview';
 import DashboardPagination from '../components/DashboardPagination';
@@ -60,8 +60,42 @@ const ORDER_ICON_STYLES: Record<Order['status'], string> = {
 const formatOrderCardDate = (dateString: string) =>
   new Date(dateString).toLocaleDateString('en-RW', { timeZone: 'Africa/Kigali', month: 'short', day: 'numeric', year: 'numeric' });
 
+const SIDEBAR_COLLAPSE_KEY = 'kuisoko.account.sidebarCollapsed';
+const DESKTOP_QUERY = '(min-width: 1024px)';
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+/** True at the `lg` breakpoint and up, where the sidebar is a static column that can collapse. */
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(DESKTOP_QUERY);
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mql.addEventListener('change', handler);
+    return () => mql.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
+
+/** The rounded tile each sidebar icon sits in - solid green for the open tab. */
+const IconTile: React.FC<{ icon: React.ElementType; active?: boolean; big?: boolean }> = ({ icon: Icon, active, big }) => (
+  <span
+    className={cx(
+      'shrink-0 flex items-center justify-center rounded-lg transition-all duration-200',
+      big ? 'w-9 h-9' : 'w-8 h-8',
+      active
+        ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+        : 'bg-slate-100/80 text-slate-500 group-hover:bg-white group-hover:text-emerald-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-slate-700 dark:group-hover:text-emerald-300 dark:group-hover:ring-slate-600'
+    )}
+  >
+    <Icon size={big ? 18 : 17} strokeWidth={2} />
+  </span>
+);
+
+/** Hover label for the collapsed rail; position: fixed so the nav's scroll area can't clip it. */
+type SidebarTip = { label: string; count?: number; top: number; left: number } | null;
+
 const UserDashboard: React.FC = () => {
-  const { user, products, getFormattedPrice, logout, orders: userOrders, wishlist, toggleWishlist, theme, toggleTheme, updateCurrentUser, token, showToast, addToCart, requestReturn, acknowledgeReturnResult, start2FASetup, confirm2FASetup, disable2FA, t } = useAppContext();
+  const { user, products, getFormattedPrice, logout, orders: userOrders, wishlist, toggleWishlist, theme, toggleTheme, updateCurrentUser, token, showToast, addToCart, requestReturn, acknowledgeReturnResult, start2FASetup, confirm2FASetup, disable2FA, t, tCategory } = useAppContext();
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
@@ -77,6 +111,34 @@ const UserDashboard: React.FC = () => {
   const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
+  const isDesktop = useIsDesktop();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1'; } catch { return false; }
+  });
+  const [sidebarTip, setSidebarTip] = useState<SidebarTip>(null);
+  // The icon-only rail is a desktop thing; the phone drawer always shows full labels.
+  const rail = sidebarCollapsed && isDesktop;
+  const toggleSidebar = useCallback(() => {
+    setSidebarTip(null);
+    setSidebarCollapsed((c) => {
+      const next = !c;
+      try { localStorage.setItem(SIDEBAR_COLLAPSE_KEY, next ? '1' : '0'); } catch { /* private mode */ }
+      return next;
+    });
+  }, []);
+  // "[" toggles the sidebar on desktop, unless the customer is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      if (!window.matchMedia(DESKTOP_QUERY).matches) return;
+      e.preventDefault();
+      toggleSidebar();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleSidebar]);
 
   // Once the customer opens an order carrying an unseen return resolution (approved/rejected),
   // clear that flag server-side - the banner itself is the notification, this just stops it from
@@ -467,6 +529,13 @@ const UserDashboard: React.FC = () => {
     { key: 'profile', labelKey: 'dashboard_profile_settings', icon: User },
     { key: 'address', labelKey: 'dashboard_address_book', icon: MapPin },
   ];
+  const NAV_SECTIONS: { titleKey: string; keys: string[] }[] = [
+    { titleKey: 'dashboard_section_shopping', keys: ['orders', 'wallet', 'wishlist'] },
+    { titleKey: 'dashboard_section_account', keys: ['profile', 'address'] },
+  ];
+  // Orders still on their way - shown as a quiet count next to "My Orders".
+  const activeOrderCount = userOrders.filter((o) => o.status === 'Pending' || o.status === 'Processing' || o.status === 'Shipped').length;
+  const navBadge = (key: string) => (key === 'wishlist' ? wishlist.length : key === 'orders' ? activeOrderCount : 0);
 
   const TAB_SUBTITLES: Record<string, string> = {
     orders: t('dashboard_orders_subtitle'),
@@ -476,68 +545,218 @@ const UserDashboard: React.FC = () => {
     address: t('dashboard_address_subtitle'),
   };
 
+  const openTab = (key: string) => { setActiveTab(key); setSelectedOrder(null); setIsMobileMenuOpen(false); setSidebarTip(null); };
+  const collapseLabel = rail ? t('dashboard_expand_sidebar') : t('dashboard_collapse_sidebar');
+  const firstName = (user?.name || '').split(/\s+/)[0] || '';
+
+  /** Props that show the floating label next to an element while the sidebar is a rail. */
+  const tipProps = (label: string, count?: number) =>
+    rail
+      ? {
+        onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setSidebarTip({ label, count, top: r.top + r.height / 2, left: r.right + 12 });
+        },
+        onMouseLeave: () => setSidebarTip(null),
+        onFocus: (e: React.FocusEvent<HTMLElement>) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setSidebarTip({ label, count, top: r.top + r.height / 2, left: r.right + 12 });
+        },
+        onBlur: () => setSidebarTip(null),
+      }
+      : {};
+
+  const railButton = 'relative flex items-center justify-center w-10 h-9 rounded-lg text-slate-400 dark:text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40';
+  const footerLink = 'group flex items-center gap-3 h-10 px-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white transition-colors';
+
+  const avatar = (size: string, text: string) =>
+    user?.profileImage ? (
+      <img src={user.profileImage} alt="" className={cx(size, 'rounded-full object-cover shrink-0 ring-2 ring-white dark:ring-slate-700')} />
+    ) : (
+      <span className={cx(size, text, 'rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white font-bold flex items-center justify-center shrink-0 ring-2 ring-white dark:ring-slate-700')}>
+        {getInitials(user?.name || '')}
+      </span>
+    );
+
   const sidebarContent = (
     <>
-      <div className="flex flex-col items-center text-center px-6 pt-8 pb-6">
-        <Link to="/" className="flex items-center gap-2 mb-2">
-          <KuISOKOLogoSVG className="h-7 w-auto" />
-        </Link>
-        <p className="text-sm text-slate-400 dark:text-slate-500 font-medium">{t('dashboard_my_account')}</p>
-      </div>
+      {/* A faint brand wash behind the header */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-48"
+        style={{ background: 'linear-gradient(180deg, rgba(16,185,129,0.08) 0%, rgba(16,185,129,0) 100%)' }}
+        aria-hidden
+      />
 
-      <nav className="flex-1 px-4 space-y-1.5 overflow-y-auto">
-        {NAV_ITEMS.map(({ key, labelKey, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => { setActiveTab(key); setSelectedOrder(null); setIsMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-base font-bold transition-all ${
-              activeTab === key
-                ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400'
-                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Icon size={20} />
-            {t(labelKey)}
-            {key === 'wishlist' && wishlist.length > 0 && (
-              <span className="ml-auto bg-rose-500 text-white text-[10px] font-black min-w-[18px] h-4.5 px-1 flex items-center justify-center rounded-full">
-                {wishlist.length}
-              </span>
-            )}
+      {/* Brand + controls */}
+      {rail ? (
+        <div className="relative flex flex-col items-center gap-1 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <Link to="/" className="rounded-full shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 hover:ring-emerald-300 transition" {...tipProps('KuISOKO')}>
+            <KuISOKOLogoSVG className="h-9 w-auto rounded-full bg-white" />
+          </Link>
+          <button onClick={toggleSidebar} className={cx(railButton, 'mt-1')} aria-label={collapseLabel} {...tipProps(`${collapseLabel}  [`)}>
+            <PanelLeftOpen size={18} />
           </button>
+        </div>
+      ) : (
+        <div className="relative flex items-center justify-between gap-2 h-[72px] px-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <Link to="/" className="flex items-center gap-3 min-w-0 group">
+            <KuISOKOLogoSVG className="h-10 w-auto shrink-0 rounded-full bg-white shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 group-hover:ring-emerald-300 transition" />
+            <div className="min-w-0 leading-tight">
+              <p className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white">KuISOKO</p>
+              <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">{t('dashboard_my_account')}</p>
+            </div>
+          </Link>
+          <button
+            onClick={toggleSidebar}
+            className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+            aria-label={collapseLabel}
+            title={`${collapseLabel} ( [ )`}
+          >
+            <PanelLeftClose size={18} />
+          </button>
+          <button
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="lg:hidden p-2 -mr-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label={t('nav_close_menu')}
+          >
+            <X size={20} />
+          </button>
+        </div>
+      )}
+
+      {/* Greeting + wallet balance - one tap opens the wallet. */}
+      {!rail && (
+        <div className="relative px-3 pt-4 shrink-0">
+          <button
+            onClick={() => openTab('wallet')}
+            className="group w-full text-left rounded-2xl p-4 bg-gradient-to-br from-emerald-600 via-emerald-700 to-emerald-900 text-white shadow-lg shadow-emerald-900/20 overflow-hidden relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            <span className="pointer-events-none absolute -right-6 -top-8 w-28 h-28 rounded-full bg-white/10" aria-hidden />
+            <span className="pointer-events-none absolute right-6 -bottom-10 w-24 h-24 rounded-full bg-orange-400/20" aria-hidden />
+            <span className="relative block text-[13px] font-semibold text-emerald-50/90 truncate">{t('dashboard_greeting', { name: firstName })}</span>
+            <span className="relative mt-3 block text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100/70">{t('wallet_available_balance')}</span>
+            <span className="relative flex items-center justify-between gap-2">
+              <span className="text-xl font-black tracking-tight tabular-nums truncate">{getFormattedPrice(user?.balance ?? 0)}</span>
+              <ChevronRight size={18} className="shrink-0 text-emerald-100/80 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav className={cx('relative flex-1 overflow-y-auto overflow-x-hidden flex flex-col', rail ? 'px-0 items-center gap-2 py-3' : 'px-3 gap-4 py-4')}>
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.titleKey} className={cx('flex flex-col', rail ? 'items-center gap-0.5 w-full' : 'gap-0.5')}>
+            {rail ? (
+              <span className="block w-6 h-px bg-slate-200 dark:bg-slate-800 mb-1.5 first:hidden" aria-hidden />
+            ) : (
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-500">{t(section.titleKey)}</p>
+            )}
+            {section.keys.map((key) => {
+              const item = NAV_ITEMS.find((i) => i.key === key)!;
+              const active = activeTab === key;
+              const count = navBadge(key);
+              const label = t(item.labelKey);
+              return (
+                <button
+                  key={key}
+                  onClick={() => openTab(key)}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={rail ? (count ? `${label}, ${count}` : label) : undefined}
+                  {...tipProps(label, count)}
+                  className={cx(
+                    'group relative flex items-center rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40',
+                    rail ? 'justify-center w-11 h-11' : 'w-full gap-3 h-11 px-2',
+                    active
+                      ? rail
+                        ? ''
+                        : 'bg-emerald-50/80 text-emerald-900 font-semibold ring-1 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-100 dark:ring-emerald-500/20'
+                      : 'text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white'
+                  )}
+                >
+                  <IconTile icon={item.icon} active={active} big={rail} />
+                  {rail ? (
+                    count > 0 && (
+                      <span className={cx('absolute top-0 right-0 min-w-[16px] h-4 px-1 rounded-full text-white text-[10px] font-semibold flex items-center justify-center ring-2 ring-white dark:ring-slate-900 tabular-nums', key === 'wishlist' ? 'bg-rose-500' : 'bg-emerald-600')}>
+                        {count > 9 ? '9+' : count}
+                      </span>
+                    )
+                  ) : (
+                    <>
+                      <span className="truncate">{label}</span>
+                      {count > 0 && (
+                        <span className={cx(
+                          'ml-auto min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums',
+                          key === 'wishlist' ? 'bg-rose-500 text-white' : active ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        )}>
+                          {count > 99 ? '99+' : count}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         ))}
-
-        <div className="my-4 border-t border-slate-100 dark:border-slate-800" />
-
-        <button
-          onClick={toggleTheme}
-          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-base font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-        >
-          {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
-          {theme === 'light' ? t('dashboard_dark_mode') : t('dashboard_light_mode')}
-        </button>
       </nav>
 
-      <div className="p-4 border-t border-slate-100 dark:border-slate-800">
-        <div className="flex items-center gap-3 mb-4 px-2">
-          {user?.profileImage ? (
-            <div className="w-11 h-11 rounded-full bg-cover bg-center shrink-0" style={{ backgroundImage: `url('${user.profileImage}')` }} />
-          ) : (
-            <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-sm shrink-0">
-              {getInitials(user?.name || '')}
-            </div>
-          )}
-          <div className="min-w-0">
-            <p className="font-bold text-slate-900 dark:text-emerald-50 truncate">{user?.name}</p>
-            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">{t('dashboard_customer')}</p>
-          </div>
-        </div>
-        <button
-          onClick={() => { logout(); navigate('/'); }}
-          className="w-full flex items-center justify-center gap-2 rounded-xl h-11 px-4 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950 hover:text-rose-600 dark:hover:text-rose-400 transition-all text-sm font-bold"
+      {/* Footer: back to the shop, theme, account */}
+      <div className={cx('relative shrink-0 border-t border-slate-100 dark:border-slate-800 flex flex-col', rail ? 'items-center gap-0.5 py-2' : 'p-3 gap-0.5')}>
+        <Link
+          to="/"
+          aria-label={rail ? t('cart_continue_shopping') : undefined}
+          {...tipProps(t('cart_continue_shopping'))}
+          className={rail ? railButton : footerLink}
         >
-          <LogOut size={18} />
-          {t('dashboard_logout')}
+          {rail ? <Store size={18} /> : <IconTile icon={Store} />}
+          {!rail && t('cart_continue_shopping')}
+        </Link>
+        <button
+          onClick={toggleTheme}
+          aria-label={rail ? (theme === 'light' ? t('dashboard_dark_mode') : t('dashboard_light_mode')) : undefined}
+          {...tipProps(theme === 'light' ? t('dashboard_dark_mode') : t('dashboard_light_mode'))}
+          className={rail ? railButton : footerLink}
+        >
+          {rail
+            ? (theme === 'light' ? <Moon size={18} /> : <Sun size={18} />)
+            : <IconTile icon={theme === 'light' ? Moon : Sun} />}
+          {!rail && (theme === 'light' ? t('dashboard_dark_mode') : t('dashboard_light_mode'))}
         </button>
+
+        {rail ? (
+          <>
+            <button onClick={() => openTab('profile')} className="mt-1 mb-0.5 rounded-full shadow-sm hover:ring-2 hover:ring-emerald-200 transition" {...tipProps(user?.name || '')} aria-label={t('dashboard_profile_settings')}>
+              {avatar('w-8 h-8', 'text-[11px]')}
+            </button>
+            <button
+              onClick={() => { logout(); navigate('/'); }}
+              className={cx(railButton, 'hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-400')}
+              aria-label={t('dashboard_logout')}
+              {...tipProps(t('dashboard_logout'))}
+            >
+              <LogOut size={17} />
+            </button>
+          </>
+        ) : (
+          <div className="mt-2 flex items-center gap-3 rounded-xl bg-gradient-to-br from-slate-50 to-white ring-1 ring-slate-200/80 shadow-sm p-2.5 dark:from-slate-800/80 dark:to-slate-800/40 dark:ring-slate-700/60 dark:shadow-none">
+            <button onClick={() => openTab('profile')} className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40">
+              {avatar('w-9 h-9', 'text-xs')}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold truncate text-slate-900 dark:text-white">{user?.name}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">{user?.email || t('dashboard_customer')}</span>
+              </span>
+            </button>
+            <button
+              onClick={() => { logout(); navigate('/'); }}
+              className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+              aria-label={t('dashboard_logout')}
+              title={t('dashboard_logout')}
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        )}
       </div>
     </>
   );
@@ -545,35 +764,51 @@ const UserDashboard: React.FC = () => {
   return (
     <div className="flex h-screen overflow-hidden bg-[#FBF8F2] dark:bg-slate-950 text-slate-900 dark:text-emerald-50 transition-colors duration-300">
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 flex-shrink-0 border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col transition-transform duration-300 lg:static lg:z-auto lg:translate-x-0 ${
+        className={cx(
+          'fixed inset-y-0 left-0 z-50 flex-shrink-0 flex flex-col overflow-hidden',
+          'bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800',
+          'transition-[width,transform] duration-300 ease-in-out lg:static lg:z-auto lg:translate-x-0',
+          rail ? 'w-[76px]' : 'w-[280px] max-w-[85vw]',
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        )}
+        aria-label={t('dashboard_my_account')}
       >
         {sidebarContent}
       </aside>
 
+      {rail && sidebarTip && (
+        <div
+          className="fixed z-[70] -translate-y-1/2 pointer-events-none flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap dark:bg-slate-700"
+          style={{ top: sidebarTip.top, left: sidebarTip.left }}
+          role="tooltip"
+        >
+          {sidebarTip.label}
+          {!!sidebarTip.count && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-white/20 text-[10px] flex items-center justify-center tabular-nums">{sidebarTip.count}</span>}
+        </div>
+      )}
+
       <main ref={mainRef} className="flex-1 min-w-0 flex flex-col overflow-y-auto overscroll-y-contain">
-        <div className="lg:hidden flex items-center justify-between px-4 h-16 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 z-30">
-          <Link to="/" className="shrink-0">
-            <KuISOKOLogoSVG className="h-6 w-auto" />
+        <div className="lg:hidden flex items-center justify-between px-3 h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shrink-0 sticky top-0 z-30">
+          <Link to="/" className="shrink-0 rounded-full shadow-sm ring-1 ring-slate-200 dark:ring-slate-700">
+            <KuISOKOLogoSVG className="h-9 w-auto rounded-full bg-white" />
           </Link>
           <p className="flex-1 min-w-0 text-center font-bold text-slate-900 dark:text-emerald-50 truncate px-3">
             {selectedOrder ? t('dashboard_order_details') : t(NAV_ITEMS.find(i => i.key === activeTab)?.labelKey || 'dashboard_my_orders')}
           </p>
           <button
             onClick={() => setIsMobileMenuOpen(true)}
-            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0"
-            aria-label="Open menu"
+            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+            aria-label={t('nav_open_menu')}
           >
             <Menu size={22} />
           </button>
         </div>
 
-        <div className="max-w-4xl w-full mx-auto px-2 sm:px-6 lg:px-10 py-6 sm:py-10">
+        <div className="max-w-5xl w-full mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-10">
           {activeTab === 'orders' && (
             <>
               {selectedOrder ? (() => {
@@ -874,10 +1109,10 @@ const UserDashboard: React.FC = () => {
                       Delivered: userOrders.filter((o) => o.status === 'Delivered').length,
                     };
                     const statCards: { key: keyof typeof orderCounts | 'Total'; labelKey: string; value: number; icon: React.ElementType; iconClass: string }[] = [
-                      { key: 'Total', labelKey: 'dashboard_orders_total', value: userOrders.length, icon: Receipt, iconClass: 'bg-blue-50 text-blue-600' },
-                      { key: 'Pending', labelKey: 'status_pending', value: orderCounts.Pending, icon: Clock, iconClass: 'bg-amber-50 text-amber-600' },
-                      { key: 'Shipped', labelKey: 'status_shipped', value: orderCounts.Shipped, icon: Truck, iconClass: 'bg-lime-50 text-lime-600' },
-                      { key: 'Delivered', labelKey: 'status_delivered', value: orderCounts.Delivered, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600' },
+                      { key: 'Total', labelKey: 'dashboard_orders_total', value: userOrders.length, icon: Receipt, iconClass: 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400' },
+                      { key: 'Pending', labelKey: 'status_pending', value: orderCounts.Pending, icon: Clock, iconClass: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' },
+                      { key: 'Shipped', labelKey: 'status_shipped', value: orderCounts.Shipped, icon: Truck, iconClass: 'bg-lime-50 text-lime-600 dark:bg-lime-500/10 dark:text-lime-400' },
+                      { key: 'Delivered', labelKey: 'status_delivered', value: orderCounts.Delivered, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400' },
                     ];
                     const allFilterTabs: { key: 'All' | Order['status']; labelKey: string; count: number }[] = [
                       { key: 'All', labelKey: 'dashboard_orders_all', count: userOrders.length },
@@ -896,7 +1131,7 @@ const UserDashboard: React.FC = () => {
                         {userOrders.length > 0 && (
                           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-6">
                             {statCards.map(({ key, labelKey, value, icon: Icon, iconClass }) => (
-                              <div key={key} className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                              <button key={key} type="button" onClick={() => { setOrderStatusFilter(key === 'Total' ? 'All' : key); setOrdersPage(1); }} className={`text-left bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border shadow-sm flex items-center justify-between transition-all hover:shadow-md hover:-translate-y-0.5 ${(key === 'Total' ? 'All' : key) === orderStatusFilter ? 'border-emerald-300 ring-2 ring-emerald-100 dark:border-emerald-700 dark:ring-emerald-900/50' : 'border-slate-200/70 dark:border-slate-800'}`}>
                                 <div>
                                   <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">{t(labelKey)}</p>
                                   <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-emerald-50">{value}</h3>
@@ -904,7 +1139,7 @@ const UserDashboard: React.FC = () => {
                                 <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0 ${iconClass}`}>
                                   <Icon size={20} />
                                 </div>
-                              </div>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -936,6 +1171,10 @@ const UserDashboard: React.FC = () => {
                                 const dateLabel = isDelivered && order.deliveryConfirmedAt
                                   ? t('dashboard_delivered_on', { date: formatOrderCardDate(order.deliveryConfirmedAt) })
                                   : t('dashboard_placed_on', { date: formatOrderCardDate(order.date) });
+                                const thumbs = order.items.map((it) => it.selectedImage || it.images?.[0]).filter(Boolean).slice(0, 3) as string[];
+                                const firstItemName = order.items[0]?.name || `${order.items.length} ${order.items.length === 1 ? t('dashboard_item') : t('dashboard_items')}`;
+                                const CARD_STEPS: Order['status'][] = ['Pending', 'Processing', 'Shipped', 'Delivered'];
+                                const progressStep = isDelivered ? -1 : CARD_STEPS.indexOf(order.status);
                                 return (
                                   <div
                                     key={order.id}
@@ -943,34 +1182,72 @@ const UserDashboard: React.FC = () => {
                                     role="button"
                                     tabIndex={0}
                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedOrder(order); } }}
-                                    className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 cursor-pointer"
+                                    className="group bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-lg hover:shadow-slate-900/5 hover:border-emerald-200 dark:hover:border-emerald-800 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                                   >
-                                    <div className="flex items-center gap-4 min-w-0">
-                                      <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl border flex items-center justify-center shrink-0 ${ORDER_ICON_STYLES[order.status]}`}>
-                                        <StatusIcon size={22} />
+                                    <div className="flex items-center gap-3 sm:gap-4">
+                                      {/* What's in the box: up to three product photos, stacked */}
+                                      <div className="relative shrink-0 w-14 h-14 sm:w-16 sm:h-16">
+                                        {thumbs.length > 0 ? (
+                                          thumbs.map((src, i) => (
+                                            <img
+                                              key={i}
+                                              src={src}
+                                              alt=""
+                                              loading="lazy"
+                                              className="absolute w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-cover bg-white ring-2 ring-white dark:ring-slate-900 shadow-sm"
+                                              style={{ left: i * 6, top: i * 6, zIndex: 3 - i }}
+                                            />
+                                          ))
+                                        ) : (
+                                          <div className={`w-full h-full rounded-xl border flex items-center justify-center ${ORDER_ICON_STYLES[order.status]}`}>
+                                            <StatusIcon size={22} />
+                                          </div>
+                                        )}
                                       </div>
-                                      <div className="min-w-0">
+                                      <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                          <h4 className="font-bold text-slate-900 dark:text-emerald-50 text-sm sm:text-base truncate">Order #{order.orderNumber || order.id}</h4>
-                                          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 shrink-0 ${CUSTOMER_STATUS_STYLES[order.status]}`}>
+                                          <h4 className="font-bold text-slate-900 dark:text-emerald-50 text-sm sm:text-base truncate">#{order.orderNumber || order.id}</h4>
+                                          <span className={`text-[11px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 shrink-0 ${CUSTOMER_STATUS_STYLES[order.status]}`}>
                                             <span className={`w-1.5 h-1.5 rounded-full ${ORDER_STATUS_DOT[order.status]}`} />
                                             {t(`status_${order.status.toLowerCase()}`)}
                                           </span>
                                           {order.returnRequest?.customerUnread && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />}
                                         </div>
-                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium truncate">
-                                          {order.items.length} {order.items.length === 1 ? t('dashboard_item') : t('dashboard_items')} • <span className="text-slate-700 dark:text-slate-300 font-semibold">{getFormattedPrice(order.total)}</span> • {dateLabel}
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+                                          {firstItemName}
+                                          {order.items.length > 1 && <span className="text-slate-400 dark:text-slate-500"> {t('dashboard_more_items', { n: order.items.length - 1 })}</span>}
                                         </p>
+                                        <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate">{dateLabel}</p>
+                                      </div>
+                                      <div className="flex flex-col items-end gap-2 shrink-0">
+                                        <span className="text-sm sm:text-base font-black text-slate-900 dark:text-emerald-50 tabular-nums">{getFormattedPrice(order.total)}</span>
+                                        {isDelivered ? (
+                                          <button
+                                            onClick={(e) => { e.stopPropagation(); handleReorder(order); }}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-[11px] sm:text-xs transition-all shadow-sm"
+                                          >
+                                            <RefreshCw size={12} /> {t('dashboard_buy_again')}
+                                          </button>
+                                        ) : (
+                                          <span className="hidden sm:inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 opacity-70 group-hover:opacity-100 transition-opacity">
+                                            {t('dashboard_view_details')} <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
-                                    {isDelivered && (
-                                      <div className="flex items-center gap-2 w-full md:w-auto justify-end shrink-0">
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); handleReorder(order); }}
-                                          className="px-3 sm:px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-xs transition-all shadow-sm"
-                                        >
-                                          {t('dashboard_buy_again')}
-                                        </button>
+                                    {/* Delivery progress for orders still on their way */}
+                                    {progressStep >= 0 && (
+                                      <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800">
+                                        <div className="grid grid-cols-4 gap-1.5">
+                                          {CARD_STEPS.map((step, i) => (
+                                            <div key={step} className="min-w-0">
+                                              <div className={`h-1.5 rounded-full ${i < progressStep ? 'bg-emerald-500' : i === progressStep ? ORDER_STATUS_DOT[order.status] : 'bg-slate-100 dark:bg-slate-800'}`} />
+                                              <p className={`mt-1.5 text-[10px] sm:text-[11px] font-semibold truncate ${i === progressStep ? 'text-slate-900 dark:text-emerald-50' : i < progressStep ? 'text-slate-500 dark:text-slate-400' : 'text-slate-300 dark:text-slate-600'}`}>
+                                                {t(`status_${step.toLowerCase()}`)}
+                                              </p>
+                                            </div>
+                                          ))}
+                                        </div>
                                       </div>
                                     )}
                                   </div>
@@ -1091,7 +1368,7 @@ const UserDashboard: React.FC = () => {
                       </div>
                     ) : (
                       <>
-                        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
+                        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
                           {paginatedWishlist.map((product) => {
                             const stockLevel = getStockLevel(product.stock);
                             const stockPill = stockLevel === 'out'
@@ -1102,26 +1379,29 @@ const UserDashboard: React.FC = () => {
                             const hasDiscount = (product.discount || 0) > 0;
                             const returnTo = '/dashboard?tab=wishlist';
                             return (
-                              <div key={product.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all p-4 flex flex-col relative">
+                              <div key={product.id} className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-lg hover:shadow-slate-900/5 hover:-translate-y-0.5 transition-all flex flex-col relative overflow-hidden">
                                 <button
                                   onClick={() => toggleWishlist(product.id)}
-                                  className="absolute top-6 right-6 w-9 h-9 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm flex items-center justify-center text-rose-500 hover:bg-rose-500 hover:text-white transition-all z-10 shadow-sm"
+                                  className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm flex items-center justify-center text-rose-500 hover:bg-rose-500 hover:text-white transition-all z-10 shadow-sm"
                                   aria-label={t('product_remove_from_wishlist')}
                                 >
                                   <Trash2 size={15} />
                                 </button>
-                                <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-800 mb-4">
-                                  <img src={product.images[0]} alt={product.name} className="w-full h-full object-contain p-2" />
-                                  <span className={`absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wide shadow-sm ${stockPill.className}`}>
+                                <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="relative w-full aspect-square overflow-hidden bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
+                                  <img src={product.images[0]} alt={product.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                  {hasDiscount && (
+                                    <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-sm">-{product.discount}%</span>
+                                  )}
+                                  <span className={`absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wide shadow-sm ${stockPill.className}`}>
                                     {stockPill.label}
                                   </span>
                                 </Link>
-                                <div className="mb-4 flex-1">
-                                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{product.category}</span>
+                                <div className="px-3 sm:px-4 pt-3 pb-3 flex-1">
+                                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{tCategory(product.category)}</span>
                                   {/* `line-clamp-1` sets its own `display: -webkit-box` - pairing it with `block` let
                                       Tailwind's later-in-the-stylesheet `.block{display:block}` win on equal
                                       specificity, silently cancelling the clamp and letting long names wrap freely. */}
-                                  <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="font-bold text-slate-900 dark:text-emerald-50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors line-clamp-1 mt-0.5">
+                                  <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="text-sm sm:text-[15px] font-bold leading-snug text-slate-900 dark:text-emerald-50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors line-clamp-2 min-h-[2.5rem] mt-0.5">
                                     {product.name}
                                   </Link>
                                   <div className="flex items-center gap-2 pt-1.5">
@@ -1132,7 +1412,7 @@ const UserDashboard: React.FC = () => {
                                 <button
                                   onClick={() => handleMoveToCart(product)}
                                   disabled={stockLevel === 'out'}
-                                  className="w-full py-2.5 px-4 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-orange-500 dark:hover:bg-orange-500 text-slate-700 dark:text-slate-200 hover:text-white font-semibold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:hover:bg-slate-100 disabled:dark:hover:bg-slate-800 disabled:cursor-not-allowed"
+                                  className="mx-3 sm:mx-4 mb-3 sm:mb-4 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-orange-500 dark:hover:bg-orange-500 text-slate-700 dark:text-slate-200 hover:text-white font-semibold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:hover:bg-slate-100 disabled:dark:hover:bg-slate-800 disabled:cursor-not-allowed"
                                 >
                                   <ShoppingBag size={15} />
                                   {stockLevel === 'out' ? t('product_out_of_stock') : t('dashboard_move_to_cart')}
