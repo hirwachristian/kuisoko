@@ -1438,85 +1438,134 @@ const UserDashboard: React.FC = () => {
             </>
           )}
 
-          {activeTab === 'profile' && (
+          {activeTab === 'profile' && (() => {
+            const cardCls = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm';
+            const inputCls = 'w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 text-sm text-slate-900 dark:text-emerald-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition';
+            const labelCls = 'block text-[13px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5';
+            const eyeCls = 'absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200';
+            // Rough strength guide while typing a new password - length plus character variety.
+            const pwScore = newPassword
+              ? [newPassword.length >= 8, newPassword.length >= 12, /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword), /\d/.test(newPassword), /[^A-Za-z0-9]/.test(newPassword)].filter(Boolean).length
+              : 0;
+            const pwLevel = pwScore <= 2 ? { key: 'dashboard_pw_weak', bar: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400', filled: 1 }
+              : pwScore === 3 ? { key: 'dashboard_pw_fair', bar: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', filled: 2 }
+              : { key: 'dashboard_pw_strong', bar: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', filled: 3 };
+            const sectionHeader = (Icon: React.ElementType, title: string, subtitle: string) => (
+              <div className="flex items-center gap-3.5 px-5 sm:px-7 py-5 border-b border-slate-100 dark:border-slate-800">
+                <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-600/30">
+                  <Icon size={18} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-emerald-50 leading-tight">{title}</h3>
+                  <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
+                </div>
+              </div>
+            );
+            return (
             <>
               <div className="mb-6 sm:mb-8">
                 <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-emerald-50 tracking-tight">{t('dashboard_profile_settings')}</h1>
                 <p className="text-slate-500 dark:text-slate-400 mt-1">{TAB_SUBTITLES.profile}</p>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Left column: avatar + security */}
-                <div className="flex flex-col gap-6">
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-6 shadow-sm flex flex-col items-center text-center transition-colors duration-300">
-                    <div className="relative group mb-4">
-                      <button
-                        type="button"
-                        onClick={handleAvatarClick}
-                        disabled={isUploadingAvatar}
-                        className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-2xl shadow-md disabled:opacity-60"
-                        title={t('dashboard_upload_photo_hint')}
-                      >
-                        {profileImagePreview ? (
-                          <img src={profileImagePreview} alt={fullName || 'Profile'} className="w-full h-full object-cover" />
-                        ) : (
-                          <span>{getInitials(fullName || 'U')}</span>
-                        )}
-                        <span className="absolute inset-0 rounded-full bg-slate-900/0 group-hover:bg-slate-900/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-                          <Camera size={22} className="text-white" />
-                        </span>
-                      </button>
-                      {profileImagePreview && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 items-start">
+                {/* Left column: profile card + security */}
+                <div className="flex flex-col gap-5 sm:gap-6">
+                  <div className={`${cardCls} overflow-hidden`}>
+                    <div className="relative h-24 overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-700 to-emerald-900">
+                      <span className="pointer-events-none absolute -right-6 -top-10 w-32 h-32 rounded-full bg-white/10" aria-hidden />
+                      <span className="pointer-events-none absolute left-10 -bottom-12 w-28 h-28 rounded-full bg-orange-400/20" aria-hidden />
+                    </div>
+                    <div className="px-6 pb-6 -mt-12 flex flex-col items-center text-center">
+                      <div className="relative mb-3">
                         <button
                           type="button"
-                          onClick={handleRemoveAvatar}
+                          onClick={handleAvatarClick}
                           disabled={isUploadingAvatar}
-                          className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-rose-500 text-white flex items-center justify-center shadow hover:bg-rose-600 transition-colors disabled:opacity-60"
-                          title={t('dashboard_remove_photo')}
-                          aria-label={t('dashboard_remove_photo')}
+                          className="group relative w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white font-black text-2xl ring-4 ring-white dark:ring-slate-900 shadow-lg disabled:opacity-60"
+                          title={t('dashboard_upload_photo_hint')}
+                          aria-label={t('dashboard_change_photo')}
                         >
-                          <X size={14} />
+                          {profileImagePreview ? (
+                            <img src={profileImagePreview} alt={fullName || 'Profile'} className="w-full h-full object-cover" />
+                          ) : (
+                            <span>{getInitials(fullName || 'U')}</span>
+                          )}
+                          <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition-colors" />
+                          {isUploadingAvatar && (
+                            <span className="absolute inset-0 bg-slate-900/40 flex items-center justify-center">
+                              <Loader2 size={22} className="animate-spin text-white" />
+                            </span>
+                          )}
                         </button>
-                      )}
-                      <input
-                        ref={avatarFileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleAvatarFileChange}
-                        className="hidden"
-                      />
-                    </div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-emerald-50">{fullName || t('dashboard_customer')}</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
-                      <IdCard size={12} /> {t('dashboard_customer_id')}: #{user?.id}
-                    </p>
-                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-2 h-4">
-                      {isUploadingAvatar ? t('dashboard_uploading') : ''}
-                    </p>
-                    {user?.isActive !== false && (
-                      <div className="mt-2 inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 font-semibold text-xs border border-emerald-100 dark:border-emerald-900">
-                        <span className="w-2 h-2 rounded-full bg-emerald-600 mr-2"></span> {t('dashboard_active_account')}
+                        {/* Always visible (not hover-only) so phones can find it too */}
+                        <button
+                          type="button"
+                          onClick={handleAvatarClick}
+                          disabled={isUploadingAvatar}
+                          className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center ring-[3px] ring-white dark:ring-slate-900 shadow-md transition-colors disabled:opacity-60"
+                          aria-label={t('dashboard_change_photo')}
+                          title={t('dashboard_change_photo')}
+                        >
+                          <Camera size={14} />
+                        </button>
+                        {profileImagePreview && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveAvatar}
+                            disabled={isUploadingAvatar}
+                            className="absolute top-0.5 right-0.5 w-7 h-7 rounded-full bg-white dark:bg-slate-800 text-rose-500 flex items-center justify-center ring-[3px] ring-white dark:ring-slate-900 shadow-md hover:bg-rose-500 hover:text-white transition-colors disabled:opacity-60"
+                            title={t('dashboard_remove_photo')}
+                            aria-label={t('dashboard_remove_photo')}
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                        <input
+                          ref={avatarFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleAvatarFileChange}
+                          className="hidden"
+                        />
                       </div>
-                    )}
+                      <h3 className="font-bold text-lg text-slate-900 dark:text-emerald-50 leading-tight">{fullName || t('dashboard_customer')}</h3>
+                      {user?.username && <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">@{user.username}</p>}
+                      <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 h-4 mt-1">
+                        {isUploadingAvatar ? t('dashboard_uploading') : ''}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                        {user?.isActive !== false && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold text-xs ring-1 ring-emerald-100 dark:ring-emerald-500/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {t('dashboard_active_account')}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold text-xs max-w-full" title={`${t('dashboard_customer_id')}: #${user?.id}`}>
+                          <IdCard size={12} className="shrink-0" /> <span className="truncate max-w-[9rem]">#{user?.id}</span>
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-6 shadow-sm transition-colors duration-300">
-                    <h4 className="font-bold text-slate-900 dark:text-emerald-50 text-base mb-4 flex items-center">
-                      <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400 mr-2" /> {t('dashboard_security_status')}
+                  <div className={cardCls}>
+                    <h4 className="font-bold text-slate-900 dark:text-emerald-50 text-base px-5 pt-5 pb-3 flex items-center gap-2">
+                      <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400" /> {t('dashboard_security_status')}
                     </h4>
-                    <div className="space-y-3.5 text-sm mb-1">
+                    <div className="px-3 pb-3 space-y-1">
                       {user?.registrationDate && (
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500 dark:text-slate-400">{t('dashboard_member_since')}</span>
-                          <span className="font-semibold text-slate-900 dark:text-emerald-50">{formatOrderCardDate(user.registrationDate)}</span>
+                        <div className="flex items-center gap-3 rounded-xl px-2 py-2.5">
+                          <span className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0"><Clock size={15} /></span>
+                          <span className="text-sm text-slate-500 dark:text-slate-400 flex-1">{t('dashboard_member_since')}</span>
+                          <span className="text-sm font-semibold text-slate-900 dark:text-emerald-50">{formatOrderCardDate(user.registrationDate)}</span>
                         </div>
                       )}
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-slate-500 dark:text-slate-400 shrink-0">{t('dashboard_two_factor_auth')}</span>
+                      <div className="flex items-center gap-3 rounded-xl px-2 py-2.5">
+                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${user?.twoFactorEnabled ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'}`}><Mail size={15} /></span>
+                        <span className="text-sm text-slate-500 dark:text-slate-400 flex-1 min-w-0">{t('dashboard_two_factor_auth')}</span>
                         {twoFAStep === 'idle' && (
                           user?.twoFactorEnabled ? (
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{t('dashboard_2fa_enabled')}</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-1 rounded-full"><Check size={12} /> {t('dashboard_2fa_enabled')}</span>
                               <button
                                 onClick={() => setTwoFAStep('awaiting-disable-password')}
                                 className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline"
@@ -1528,7 +1577,7 @@ const UserDashboard: React.FC = () => {
                             <button
                               onClick={handleStartEnable2FA}
                               disabled={is2FABusy}
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-60"
+                              className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-60"
                             >
                               {is2FABusy ? t('dashboard_sending') : t('dashboard_2fa_enable')}
                             </button>
@@ -1538,11 +1587,11 @@ const UserDashboard: React.FC = () => {
                     </div>
 
                     {twoFAStep === 'idle' && (
-                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">{t('dashboard_2fa_description')}</p>
+                      <p className="text-xs text-slate-400 dark:text-slate-500 px-5 pb-5 -mt-1 leading-relaxed">{t('dashboard_2fa_description')}</p>
                     )}
 
                     {twoFAStep === 'awaiting-code' && (
-                      <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <div className="mx-5 mb-5 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 flex items-center gap-1.5 mb-2">
                           <Mail size={13} /> {t('dashboard_2fa_enter_code')}
                         </label>
@@ -1554,10 +1603,10 @@ const UserDashboard: React.FC = () => {
                           value={twoFACodeInput}
                           onChange={(e) => setTwoFACodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="000000"
-                          className="w-full text-center tracking-[0.4em] text-lg font-bold px-5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-500 mb-3"
+                          className="w-full text-center tracking-[0.4em] text-lg font-bold px-5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-emerald-100 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 mb-3"
                         />
                         <div className="flex gap-2">
-                          <button onClick={handleCancel2FAStep} className="flex-1 px-4 py-2 rounded-lg text-sm font-bold border-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <button onClick={handleCancel2FAStep} className="flex-1 px-4 py-2 rounded-lg text-sm font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                             {t('dashboard_cancel')}
                           </button>
                           <button
@@ -1572,7 +1621,7 @@ const UserDashboard: React.FC = () => {
                     )}
 
                     {twoFAStep === 'awaiting-disable-password' && (
-                      <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <div className="mx-5 mb-5 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <label className="text-xs font-semibold text-slate-600 dark:text-emerald-300 mb-2 block">
                           {t('dashboard_2fa_enter_password_to_disable')}
                         </label>
@@ -1581,10 +1630,10 @@ const UserDashboard: React.FC = () => {
                           autoFocus
                           value={disablePasswordInput}
                           onChange={(e) => setDisablePasswordInput(e.target.value)}
-                          className="w-full px-5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-emerald-100 outline-none focus:ring-2 focus:ring-emerald-500 mb-3"
+                          className={`${inputCls} mb-3`}
                         />
                         <div className="flex gap-2">
-                          <button onClick={handleCancel2FAStep} className="flex-1 px-4 py-2 rounded-lg text-sm font-bold border-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <button onClick={handleCancel2FAStep} className="flex-1 px-4 py-2 rounded-lg text-sm font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                             {t('dashboard_cancel')}
                           </button>
                           <button
@@ -1601,37 +1650,26 @@ const UserDashboard: React.FC = () => {
                 </div>
 
                 {/* Right column: forms */}
-                <div className="lg:col-span-2 flex flex-col gap-6">
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-                      <div>
-                        <h3 className="font-bold text-lg text-slate-900 dark:text-emerald-50">{t('dashboard_personal_information')}</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('dashboard_personal_information_subtitle')}</p>
-                      </div>
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <User size={18} />
-                      </div>
-                    </div>
-                    <div className="space-y-5">
+                <div className="lg:col-span-2 flex flex-col gap-5 sm:gap-6">
+                  <div className={cardCls}>
+                    {sectionHeader(User, t('dashboard_personal_information'), t('dashboard_personal_information_subtitle'))}
+                    <div className="px-5 sm:px-7 py-6 space-y-5">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label htmlFor="fullName" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                            {t('auth_full_name')}
-                          </label>
+                          <label htmlFor="fullName" className={labelCls}>{t('auth_full_name')}</label>
                           <input
                             id="fullName"
                             type="text"
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
-                            className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-emerald-100"
+                            className={inputCls}
                             placeholder={t('dashboard_enter_full_name')}
                           />
                         </div>
                         <div>
-                          <label htmlFor="username" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                            {t('auth_username')}
-                          </label>
+                          <label htmlFor="username" className={labelCls}>{t('auth_username')}</label>
                           <div className="relative">
+                            <span className="absolute inset-y-0 left-3.5 flex items-center text-sm text-slate-400 pointer-events-none">@</span>
                             <input
                               id="username"
                               type="text"
@@ -1642,12 +1680,12 @@ const UserDashboard: React.FC = () => {
                               title={t('auth_username_hint')}
                               value={username}
                               onChange={(e) => setUsername(e.target.value)}
-                              className={`w-full px-4 py-2.5 pr-9 rounded-xl bg-slate-50 dark:bg-slate-800 border outline-none focus:ring-2 focus:border-transparent text-sm text-slate-900 dark:text-emerald-100 ${
+                              className={`${inputCls} pl-8 pr-9 ${
                                 usernameStatus === 'taken' || usernameStatus === 'invalid'
-                                  ? 'border-rose-300 focus:ring-rose-600'
+                                  ? '!border-rose-300 focus:!ring-rose-500/15 focus:!border-rose-500'
                                   : usernameStatus === 'available'
-                                  ? 'border-emerald-300 focus:ring-emerald-500'
-                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'
+                                  ? '!border-emerald-300'
+                                  : ''
                               }`}
                             />
                             <span className="absolute inset-y-0 right-3 flex items-center">
@@ -1683,106 +1721,98 @@ const UserDashboard: React.FC = () => {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label htmlFor="phoneNumber" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                            {t('auth_phone_number')}
-                          </label>
-                          <input
-                            id="phoneNumber"
-                            type="tel"
-                            value={phoneNumber}
-                            onChange={(e) => setPhoneNumber(e.target.value)}
-                            className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-emerald-100"
-                            placeholder={t('dashboard_enter_phone_number')}
-                          />
+                          <label htmlFor="phoneNumber" className={labelCls}>{t('auth_phone_number')}</label>
+                          <div className="relative">
+                            <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              id="phoneNumber"
+                              type="tel"
+                              value={phoneNumber}
+                              onChange={(e) => setPhoneNumber(e.target.value)}
+                              className={`${inputCls} pl-10`}
+                              placeholder={t('dashboard_enter_phone_number')}
+                            />
+                          </div>
                         </div>
                         <div>
-                          <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                            {t('auth_email')}
-                          </label>
-                          <input
-                            id="email"
-                            type="email"
-                            value={user?.email || ''}
-                            readOnly
-                            disabled
-                            className="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 outline-none text-sm text-slate-500 dark:text-slate-500 cursor-not-allowed"
-                          />
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label htmlFor="email" className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t('auth_email')}</label>
+                            {!isChangingEmail && (
+                              <button
+                                onClick={() => setIsChangingEmail(true)}
+                                className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                              >
+                                {t('dashboard_change_email')}
+                              </button>
+                            )}
+                          </div>
+                          <div className="relative">
+                            <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              id="email"
+                              type="email"
+                              value={user?.email || ''}
+                              readOnly
+                              disabled
+                              className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 outline-none text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      <div>
-                        {pendingEmailChange && (
-                          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mb-2">
-                            {t('dashboard_email_change_pending', { email: pendingEmailChange })}
-                          </p>
-                        )}
-                        {isChangingEmail ? (
-                          <div className="space-y-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                            <div>
-                              <label htmlFor="newEmail" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                                {t('dashboard_new_email')}
-                              </label>
-                              <input
-                                id="newEmail"
-                                type="email"
-                                value={newEmail}
-                                onChange={(e) => setNewEmail(e.target.value)}
-                                placeholder={t('dashboard_enter_new_email')}
-                                className="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-emerald-100"
-                              />
-                            </div>
-                            <div className="flex gap-2">
-                              <button
-                                onClick={handleRequestEmailChange}
-                                disabled={isRequestingEmailChange || !newEmail.trim()}
-                                className="px-4 py-2 rounded-lg font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors text-sm active:scale-95 disabled:opacity-60"
-                              >
-                                {isRequestingEmailChange ? t('dashboard_sending') : t('dashboard_send_verification')}
-                              </button>
-                              <button
-                                onClick={() => { setIsChangingEmail(false); setNewEmail(''); }}
-                                className="px-4 py-2 rounded-lg font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-sm"
-                              >
-                                {t('dashboard_cancel')}
-                              </button>
-                            </div>
+                      {pendingEmailChange && (
+                        <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium rounded-lg bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2">
+                          {t('dashboard_email_change_pending', { email: pendingEmailChange })}
+                        </p>
+                      )}
+                      {isChangingEmail && (
+                        <div className="space-y-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                          <div>
+                            <label htmlFor="newEmail" className={labelCls}>{t('dashboard_new_email')}</label>
+                            <input
+                              id="newEmail"
+                              type="email"
+                              value={newEmail}
+                              onChange={(e) => setNewEmail(e.target.value)}
+                              placeholder={t('dashboard_enter_new_email')}
+                              className={inputCls}
+                            />
                           </div>
-                        ) : (
-                          <button
-                            onClick={() => setIsChangingEmail(true)}
-                            className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-                          >
-                            {t('dashboard_change_email')}
-                          </button>
-                        )}
-                      </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={handleRequestEmailChange}
+                              disabled={isRequestingEmailChange || !newEmail.trim()}
+                              className="px-4 py-2 rounded-lg font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors text-sm active:scale-95 disabled:opacity-60"
+                            >
+                              {isRequestingEmailChange ? t('dashboard_sending') : t('dashboard_send_verification')}
+                            </button>
+                            <button
+                              onClick={() => { setIsChangingEmail(false); setNewEmail(''); }}
+                              className="px-4 py-2 rounded-lg font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-sm"
+                            >
+                              {t('dashboard_cancel')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex justify-end pt-6 mt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex justify-end px-5 sm:px-7 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/20 rounded-b-2xl">
                       <button
                         onClick={handleUpdateProfile}
                         disabled={isSavingProfile || usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'checking'}
-                        className="px-6 py-3 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95 disabled:opacity-60"
+                        className="inline-flex items-center gap-2 px-5 h-11 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-md shadow-orange-500/20 active:scale-95 disabled:opacity-60"
                       >
+                        {isSavingProfile ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
                         {isSavingProfile ? t('dashboard_saving') : t('dashboard_update_profile')}
                       </button>
                     </div>
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm transition-colors duration-300">
-                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className={cardCls}>
+                    {sectionHeader(KeyRound, t('dashboard_change_password'), t('dashboard_change_password_subtitle'))}
+                    <div className="px-5 sm:px-7 py-6 space-y-5">
                       <div>
-                        <h3 className="font-bold text-lg text-slate-900 dark:text-emerald-50">{t('dashboard_change_password')}</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('dashboard_change_password_subtitle')}</p>
-                      </div>
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <KeyRound size={18} />
-                      </div>
-                    </div>
-                    <div className="space-y-5">
-                      <div>
-                        <label htmlFor="currentPassword" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                          {t('dashboard_current_password')}
-                        </label>
+                        <label htmlFor="currentPassword" className={labelCls}>{t('dashboard_current_password')}</label>
                         <div className="relative">
                           <input
                             id="currentPassword"
@@ -1792,12 +1822,12 @@ const UserDashboard: React.FC = () => {
                             onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                             value={currentPassword}
                             onChange={(e) => setCurrentPassword(e.target.value)}
-                            className="w-full px-4 py-2.5 pr-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-emerald-100"
+                            className={`${inputCls} pr-11`}
                           />
                           <button
                             type="button"
                             onClick={() => setShowCurrentPassword((v) => !v)}
-                            className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                            className={eyeCls}
                             aria-label={showCurrentPassword ? t('dashboard_hide_password') : t('dashboard_show_password')}
                           >
                             {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -1806,9 +1836,7 @@ const UserDashboard: React.FC = () => {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label htmlFor="newPassword" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                            {t('dashboard_new_password')}
-                          </label>
+                          <label htmlFor="newPassword" className={labelCls}>{t('dashboard_new_password')}</label>
                           <div className="relative">
                             <input
                               id="newPassword"
@@ -1816,22 +1844,32 @@ const UserDashboard: React.FC = () => {
                               autoComplete="new-password"
                               value={newPassword}
                               onChange={(e) => setNewPassword(e.target.value)}
-                              className="w-full px-4 py-2.5 pr-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-emerald-100"
+                              className={`${inputCls} pr-11`}
                             />
                             <button
                               type="button"
                               onClick={() => setShowNewPassword((v) => !v)}
-                              className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                              className={eyeCls}
                               aria-label={showNewPassword ? t('dashboard_hide_password') : t('dashboard_show_password')}
                             >
                               {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                             </button>
                           </div>
+                          {newPassword && (
+                            <div className="mt-2" aria-live="polite">
+                              <div className="grid grid-cols-3 gap-1">
+                                {[0, 1, 2].map((i) => (
+                                  <span key={i} className={`h-1 rounded-full ${i < pwLevel.filled ? pwLevel.bar : 'bg-slate-200 dark:bg-slate-700'}`} />
+                                ))}
+                              </div>
+                              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                {t('dashboard_pw_strength')}: <span className={`font-bold ${pwLevel.text}`}>{t(pwLevel.key)}</span>
+                              </p>
+                            </div>
+                          )}
                         </div>
                         <div>
-                          <label htmlFor="confirmNewPassword" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                            {t('dashboard_confirm_new_password')}
-                          </label>
+                          <label htmlFor="confirmNewPassword" className={labelCls}>{t('dashboard_confirm_new_password')}</label>
                           <div className="relative">
                             <input
                               id="confirmNewPassword"
@@ -1839,29 +1877,37 @@ const UserDashboard: React.FC = () => {
                               autoComplete="new-password"
                               value={confirmNewPassword}
                               onChange={(e) => setConfirmNewPassword(e.target.value)}
-                              className="w-full px-4 py-2.5 pr-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-emerald-100"
+                              className={`${inputCls} pr-11`}
                             />
                             <button
                               type="button"
                               onClick={() => setShowConfirmNewPassword((v) => !v)}
-                              className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                              className={eyeCls}
                               aria-label={showConfirmNewPassword ? t('dashboard_hide_password') : t('dashboard_show_password')}
                             >
                               {showConfirmNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                             </button>
                           </div>
+                          {confirmNewPassword && (
+                            confirmNewPassword === newPassword ? (
+                              <p className="mt-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1"><Check size={12} /> {t('dashboard_pw_match')}</p>
+                            ) : confirmNewPassword.length >= newPassword.length ? (
+                              <p className="mt-2 text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1"><X size={12} /> {t('dashboard_password_mismatch')}</p>
+                            ) : null
+                          )}
                         </div>
                       </div>
                       {passwordError && (
                         <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{passwordError}</p>
                       )}
                     </div>
-                    <div className="flex justify-end pt-6 mt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex justify-end px-5 sm:px-7 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/20 rounded-b-2xl">
                       <button
                         onClick={handleChangePassword}
                         disabled={isSavingPassword || !currentPassword || !newPassword || !confirmNewPassword}
-                        className="px-6 py-3 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-lg active:scale-95 disabled:opacity-60"
+                        className="inline-flex items-center gap-2 px-5 h-11 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition-colors shadow-md shadow-orange-500/20 active:scale-95 disabled:opacity-60 disabled:shadow-none"
                       >
+                        {isSavingPassword ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
                         {isSavingPassword ? t('dashboard_saving') : t('dashboard_change_password')}
                       </button>
                     </div>
@@ -1869,7 +1915,8 @@ const UserDashboard: React.FC = () => {
                 </div>
               </div>
             </>
-          )}
+            );
+          })()}
 
           {activeTab === 'address' && (
             <>
@@ -1880,7 +1927,7 @@ const UserDashboard: React.FC = () => {
                 </div>
                 <button
                   onClick={() => { setEditingAddress(null); setShowAddressModal(true); }}
-                  className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-colors shrink-0"
+                  className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 h-11 rounded-xl text-sm font-bold shadow-md shadow-orange-500/20 transition-colors shrink-0 active:scale-95"
                 >
                   <Plus size={16} /> {t('dashboard_add_new_address')}
                 </button>
@@ -1891,101 +1938,102 @@ const UserDashboard: React.FC = () => {
                   <Loader2 size={28} className="animate-spin text-emerald-600" />
                 </div>
               ) : addresses.length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 text-center py-14">
-                  <MapPin size={40} className="text-slate-300 dark:text-slate-700 mx-auto mb-4" />
-                  <p className="text-slate-500 dark:text-slate-400">{t('dashboard_no_addresses')}</p>
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center px-6 py-14">
+                  <span className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white flex items-center justify-center shadow-lg shadow-emerald-600/20">
+                    <MapPin size={28} />
+                  </span>
+                  <p className="text-slate-600 dark:text-slate-300 font-medium">{t('dashboard_no_addresses')}</p>
+                  <button
+                    onClick={() => { setEditingAddress(null); setShowAddressModal(true); }}
+                    className="mt-5 inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 h-10 rounded-xl text-sm font-bold transition-colors"
+                  >
+                    <Plus size={16} /> {t('dashboard_add_new_address')}
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-5">
-                    <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex items-center gap-4">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <MapPin size={20} />
-                      </div>
-                      <div>
-                        <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('dashboard_total_addresses')}</p>
-                        <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-emerald-50">{addresses.length}</h3>
-                      </div>
-                    </div>
-                    <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex items-center gap-4">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <Home size={20} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('dashboard_default_address')}</p>
-                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-emerald-50 truncate">
-                          {addresses.find((a) => a.isDefault)?.label ?? t('dashboard_no_default_address')}
-                        </h3>
-                      </div>
-                    </div>
-                  </div>
-
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                    {addresses.map((address) => {
+                    {[...addresses].sort((a, b) => Number(b.isDefault) - Number(a.isDefault)).map((address) => {
                       const AddressIcon = addressIconFor(address.label);
                       const isSelected = selectedMapAddressId === address.id;
+                      const toggleMap = () => setSelectedMapAddressId((prev) => (prev === address.id ? null : address.id));
                       return (
                         <div
                           key={address.id}
-                          onClick={() => setSelectedMapAddressId((prev) => (prev === address.id ? null : address.id))}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedMapAddressId((prev) => (prev === address.id ? null : address.id)); } }}
-                          className={`bg-white dark:bg-slate-900 p-5 rounded-2xl border shadow-sm flex flex-col justify-between hover:shadow-md transition-all cursor-pointer ${
+                          className={`group bg-white dark:bg-slate-900 rounded-2xl border shadow-sm flex flex-col overflow-hidden transition-all hover:shadow-lg hover:shadow-slate-900/5 ${
                             isSelected
-                              ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/30'
-                              : 'border-slate-100 dark:border-slate-800'
+                              ? 'border-emerald-400 dark:border-emerald-600 ring-4 ring-emerald-500/15'
+                              : address.isDefault
+                              ? 'border-emerald-200 dark:border-emerald-800'
+                              : 'border-slate-200/70 dark:border-slate-800'
                           }`}
                         >
-                          <div>
-                            <div className="flex items-start justify-between gap-2 mb-3">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                                  <AddressIcon size={16} />
-                                </div>
-                                <h3 className="font-bold text-slate-900 dark:text-emerald-50 truncate">{address.label}</h3>
-                              </div>
-                              {address.isDefault && (
-                                <span className="bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide shrink-0">
-                                  {t('dashboard_default_badge')}
-                                </span>
-                              )}
+                          <div className={`flex items-center gap-3 px-5 py-4 ${address.isDefault ? 'bg-gradient-to-r from-emerald-50 to-white dark:from-emerald-500/10 dark:to-slate-900' : ''}`}>
+                            <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${address.isDefault ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-sm shadow-emerald-600/30' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
+                              <AddressIcon size={18} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-bold text-slate-900 dark:text-emerald-50 truncate leading-tight">{address.label}</h3>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{address.district}, {address.cityTown}</p>
                             </div>
-                            <div className="space-y-1 text-sm text-slate-600 dark:text-slate-400">
-                              <p className="font-bold text-slate-900 dark:text-emerald-50">{address.fullName}</p>
-                              <p>{address.streetAddress}{address.houseBuildingNumber ? `, ${address.houseBuildingNumber}` : ''}</p>
-                              {address.additionalInfo && <p>{address.additionalInfo}</p>}
-                              <p>{address.district}, {address.cityTown}</p>
-                              <p>{address.country}</p>
-                              <p className="flex items-center gap-1.5 pt-1 text-slate-700 dark:text-slate-300 font-semibold">
-                                <Phone size={12} className="text-emerald-600" /> {address.phoneNumber}
-                              </p>
+                            {address.isDefault && (
+                              <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-wide shrink-0">
+                                <Check size={11} /> {t('dashboard_default_badge')}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="px-5 pb-4 pt-1 flex-1 space-y-2.5 text-sm">
+                            <div className="flex items-start gap-2.5">
+                              <User size={15} className="mt-0.5 text-slate-400 shrink-0" />
+                              <span className="font-semibold text-slate-900 dark:text-emerald-50">{address.fullName}</span>
+                            </div>
+                            <div className="flex items-start gap-2.5 text-slate-600 dark:text-slate-400">
+                              <MapPin size={15} className="mt-0.5 text-slate-400 shrink-0" />
+                              <span className="leading-snug">
+                                {address.streetAddress}{address.houseBuildingNumber ? `, ${address.houseBuildingNumber}` : ''}
+                                {address.additionalInfo && <span className="block text-slate-500 dark:text-slate-500">{address.additionalInfo}</span>}
+                                <span className="block">{address.district}, {address.cityTown}, {address.country}</span>
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
+                              <Phone size={15} className="text-slate-400 shrink-0" />
+                              <span className="font-medium tabular-nums">{address.phoneNumber}</span>
                             </div>
                           </div>
-                          <p className={`flex items-center gap-1.5 pt-3 mt-3 text-xs font-bold ${isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                            <MapPin size={12} /> {t('dashboard_tap_to_view_map')}
-                          </p>
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex items-center justify-between pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-bold"
-                          >
+
+                          <div className="px-5 pb-4">
+                            <button
+                              onClick={toggleMap}
+                              aria-expanded={isSelected}
+                              className={`w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-lg text-xs font-bold transition-colors ${
+                                isSelected
+                                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20'
+                              }`}
+                            >
+                              <MapPin size={13} /> {isSelected ? t('dashboard_hide_map') : t('dashboard_tap_to_view_map')}
+                            </button>
+                          </div>
+
+                          <div className="flex items-center border-t border-slate-100 dark:border-slate-800 text-xs font-bold divide-x divide-slate-100 dark:divide-slate-800">
                             <button
                               onClick={() => { setEditingAddress(address); setShowAddressModal(true); }}
-                              className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:underline"
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 h-11 text-slate-600 dark:text-slate-300 hover:bg-slate-50 hover:text-emerald-700 dark:hover:bg-slate-800 dark:hover:text-emerald-300 transition-colors"
                             >
                               <Pencil size={13} /> {t('dashboard_edit')}
                             </button>
                             {!address.isDefault && (
                               <button
                                 onClick={() => handleSetDefaultAddress(address)}
-                                className="text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 h-11 text-slate-600 dark:text-slate-300 hover:bg-slate-50 hover:text-emerald-700 dark:hover:bg-slate-800 dark:hover:text-emerald-300 transition-colors px-2 text-center"
                               >
-                                {t('dashboard_set_as_default')}
+                                <Home size={13} className="shrink-0" /> <span className="truncate">{t('dashboard_set_as_default')}</span>
                               </button>
                             )}
                             <button
                               onClick={() => handleDeleteAddress(address)}
-                              className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 hover:underline"
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 h-11 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                             >
                               <Trash2 size={13} /> {t('dashboard_delete')}
                             </button>
@@ -1993,6 +2041,16 @@ const UserDashboard: React.FC = () => {
                         </div>
                       );
                     })}
+
+                    <button
+                      onClick={() => { setEditingAddress(null); setShowAddressModal(true); }}
+                      className="group min-h-[120px] sm:min-h-[220px] rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-600 hover:bg-emerald-50/40 dark:hover:bg-emerald-500/5 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                    >
+                      <span className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
+                        <Plus size={22} />
+                      </span>
+                      <span className="text-sm font-bold">{t('dashboard_add_another_address')}</span>
+                    </button>
                   </div>
 
                   {(() => {
@@ -2000,16 +2058,32 @@ const UserDashboard: React.FC = () => {
                     const selected = addresses.find((a) => a.id === selectedMapAddressId);
                     if (!selected) return null;
                     return (
-                      <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-                        <h3 className="font-bold text-slate-900 dark:text-emerald-50 mb-1">{t('dashboard_delivery_location_title')}</h3>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                          {t('dashboard_delivery_location_subtitle', { label: selected.label })}
-                        </p>
-                        {selected.lat != null && selected.lng != null ? (
-                          <AddressMapPreview key={selected.id} lat={selected.lat} lng={selected.lng} label={selected.label} />
-                        ) : (
-                          <p className="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">{t('dashboard_location_unavailable')}</p>
-                        )}
+                      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div className="flex items-center gap-3 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+                          <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-600/30">
+                            <MapPin size={18} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold text-slate-900 dark:text-emerald-50 leading-tight">{t('dashboard_delivery_location_title')}</h3>
+                            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                              {t('dashboard_delivery_location_subtitle', { label: selected.label })}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => setSelectedMapAddressId(null)}
+                            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shrink-0"
+                            aria-label={t('dashboard_hide_map')}
+                          >
+                            <X size={18} />
+                          </button>
+                        </div>
+                        <div className="p-4 sm:p-5">
+                          {selected.lat != null && selected.lng != null ? (
+                            <AddressMapPreview key={selected.id} lat={selected.lat} lng={selected.lng} label={selected.label} />
+                          ) : (
+                            <p className="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">{t('dashboard_location_unavailable')}</p>
+                          )}
+                        </div>
                       </div>
                     );
                   })()}
