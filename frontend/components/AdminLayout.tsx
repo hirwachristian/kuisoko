@@ -3,7 +3,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, Package, Tag, ShoppingCart, Settings, LogOut, Users, Ticket, MessageCircle, Mail,
-  Menu, X, Bell, RotateCcw, Sun, Moon, ExternalLink, PanelLeftClose, PanelLeftOpen,
+  Menu, X, Bell, RotateCcw, Sun, Moon, ExternalLink, PanelLeftClose, PanelLeftOpen, Bike,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import KuISOKOLogoSVG from './KuISOKOLogoSVG';
@@ -131,6 +131,7 @@ const AdminLayout: React.FC = () => {
       title: 'Customers & support',
       items: [
         { to: '/admin/users', label: 'Users', icon: Users, badge: unreadUserCount },
+        { to: '/admin/riders', label: 'Riders', icon: Bike },
         { to: '/admin/messages', label: 'Messages', icon: MessageCircle, badge: chatAdminUnreadCount },
         { to: '/admin/enquiries', label: 'Enquiries', icon: Mail, badge: enquiryUnreadCount },
       ],

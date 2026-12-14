@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db.js';
-import { authenticate, requireRider } from '../middleware/auth.js';
+import { authenticate, requireRider, requireAdmin } from '../middleware/auth.js';
 import { riderLocationLimiter, riderReportLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../lib/httpError.js';
 import { distanceMeters } from '../lib/geo.js';
@@ -17,6 +17,40 @@ const router = Router();
 const locationSchema = z.object({
   lat: z.number().gte(-90).lte(90),
   lng: z.number().gte(-180).lte(180),
+});
+
+// GET /api/riders - admin overview: every rider, where they are, what they're carrying
+router.get('/', authenticate, requireAdmin, async (_req, res, next) => {
+  try {
+    const ridersResult = await pool.query(
+      `SELECT u.id, u.name, u.email, u.phone_number AS "phoneNumber", u.profile_image AS "profileImage",
+              u.is_active AS "isActive", u.last_active_at AS "lastActiveAt",
+              rl.lat, rl.lng, rl.updated_at AS "locationUpdatedAt", COALESCE(rl.sharing_active, false) AS "isSharing",
+              (SELECT count(*)::int FROM orders o WHERE o.rider_id = u.id AND o.status = 'Delivered'
+                 AND (o.delivery_confirmed_at AT TIME ZONE 'Africa/Kigali') >= date_trunc('day', now() AT TIME ZONE 'Africa/Kigali')) AS "deliveredToday",
+              (SELECT count(*)::int FROM orders o WHERE o.rider_id = u.id AND o.status = 'Delivered') AS "deliveredTotal",
+              (SELECT count(*)::int FROM enquiries e WHERE e.email = u.email AND e.subject LIKE 'Delivery problem%' AND e.is_unread) AS "openReports"
+       FROM users u LEFT JOIN rider_locations rl ON rl.rider_id = u.id
+       WHERE u.role = 'rider'
+       ORDER BY u.name`
+    );
+    const deliveriesResult = await pool.query(
+      `SELECT id, rider_id AS "riderId", 'KS-' || order_number AS "orderNumber", customer_name AS "customerName",
+              delivery_district AS "district", rider_accepted_at AS "acceptedAt", arrival_notified_at AS "arrivedAt"
+       FROM orders WHERE status = 'Shipped' AND rider_id IS NOT NULL
+       ORDER BY order_date`
+    );
+    const riders = ridersResult.rows.map(({ lat, lng, locationUpdatedAt, ...rider }) => ({
+      ...rider,
+      location: lat != null ? { lat, lng, updatedAt: locationUpdatedAt } : null,
+      deliveries: deliveriesResult.rows
+        .filter((d) => d.riderId === rider.id)
+        .map(({ riderId, ...d }) => d),
+    }));
+    return res.json({ riders });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // POST /api/riders/me/location

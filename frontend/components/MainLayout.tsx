@@ -27,6 +27,7 @@ const AdminManageCategories = lazy(() => import('../pages/AdminManageCategories'
 const AdminManageOrders = lazy(() => import('../pages/AdminManageOrders'));
 const AdminMessages = lazy(() => import('../pages/AdminMessages'));
 const AdminEnquiries = lazy(() => import('../pages/AdminEnquiries'));
+const AdminRiders = lazy(() => import('../pages/AdminRiders'));
 const AdminManageReturns = lazy(() => import('../pages/AdminManageReturns'));
 const AdminManageCoupons = lazy(() => import('../pages/AdminManageCoupons'));
 const AdminManageUsers = lazy(() => import('../pages/AdminManageUsers'));
@@ -113,6 +114,7 @@ const MainLayout: React.FC = () => {
               <Route path="orders" element={<AdminManageOrders />} />
               <Route path="messages" element={<AdminMessages />} />
               <Route path="enquiries" element={<AdminEnquiries />} />
+              <Route path="riders" element={<AdminRiders />} />
               <Route path="returns" element={<AdminManageReturns />} />
               <Route path="coupons" element={<AdminManageCoupons />} />
               <Route path="settings" element={<AdminSettingsLayout />}>
