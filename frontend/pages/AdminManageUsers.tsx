@@ -44,7 +44,7 @@ const UserAvatar: React.FC<{ user: User }> = ({ user }) =>
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** "12 Mar 2026" plus a relative hint for recent sign-ups. */
+/** "12 Mar 2026" plus a relative hint for recent sign-ups */
 const joinedLabel = (iso?: string) => {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -56,7 +56,7 @@ const joinedLabel = (iso?: string) => {
   return d.toLocaleDateString('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-/** On/off switch for whether the account may sign in. Admins can't switch themselves off. */
+/** On/off switch for whether the account may sign in */
 const ActiveSwitch: React.FC<{ user: User; isSelf: boolean; onToggle: (u: User) => void }> = ({ user, isSelf, onToggle }) => {
   const on = user.isActive !== false;
   return (

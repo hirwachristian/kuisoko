@@ -27,14 +27,10 @@ function getExtractor(): Promise<ImageFeatureExtractionPipeline> {
   return extractorPromise;
 }
 
-/** Computes a normalized (unit-length) 512-dim embedding for an image buffer. */
+/** Computes a normalized 512-dim embedding for an image buffer */
 export async function computeImageEmbedding(buffer: Buffer): Promise<number[]> {
   const extractor = await getExtractor();
-  // Decode with our own, up-to-date sharp - never RawImage.fromBlob, which hands the raw upload to
-  // the older sharp bundled inside @xenova/transformers (its image decoders have known
-  // vulnerabilities and the package can't be upgraded without breaking). That copy then only ever
-  // sees plain RGB pixels. The image is also shrunk here (CLIP looks at 224x224 anyway) and
-  // capped in size so a crafted "decompression bomb" can't exhaust memory.
+  // Decode with our own, up-to-date sharp
   const { data: pixels, info } = await sharp(buffer, { limitInputPixels: 50_000_000 })
     .rotate()
     .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
@@ -42,9 +38,7 @@ export async function computeImageEmbedding(buffer: Buffer): Promise<number[]> {
     .raw()
     .toBuffer({ resolveWithObject: true });
   const image = new RawImage(new Uint8ClampedArray(pixels), info.width, info.height, info.channels as 3);
-  // CLIP's vision tower doesn't expose the kind of 'pooler' layer this pipeline's `pool` option
-  // expects (passing it throws), but the default call already returns one pooled [1, 512] vector
-  // per image - verified empirically - so no options are needed here.
+  // CLIP's vision tower doesn't expose the kind of 'pooler' layer this pipeline's `pool` option expects
   const output = await extractor(image);
   const data = Array.from(output.data as Float32Array);
   // The pipeline's own `normalize` option doesn't reliably yield unit-length vectors for this
@@ -54,8 +48,7 @@ export async function computeImageEmbedding(buffer: Buffer): Promise<number[]> {
   return data.map((v) => v / norm);
 }
 
-/** Formats an embedding array as a pgvector literal, e.g. "[0.1,-0.2,...]", for use as a query
- * parameter cast with `$1::vector`. */
+/** Formats an embedding array as a pgvector literal, e.g. "[0.1,-0.2,...]", for use as a query parameter cast with `$1::vector` */
 export function toVectorLiteral(embedding: number[]): string {
   return `[${embedding.join(',')}]`;
 }
@@ -63,8 +56,7 @@ export function toVectorLiteral(embedding: number[]): string {
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
-/** Fetches an image (local /uploads URL or external) into a Buffer, with a timeout and size cap
- * so one slow or oversized remote image can't hang or blow up memory while embedding it. */
+/** Fetches an image into a Buffer, with a timeout and size cap */
 export async function fetchImageBuffer(url: string): Promise<Buffer> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);

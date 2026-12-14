@@ -1,7 +1,6 @@
 const EARTH_RADIUS_M = 6371000;
 
-/** Great-circle distance between two lat/lng points, in meters (Haversine formula) - used to tell
- * a rider's real live GPS position apart from a delivery address that's actually still far away. */
+/** Great-circle distance between two lat/lng points, in meters */
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);

@@ -9,9 +9,7 @@ interface AddressFormProps {
 }
 
 export interface AddressFormHandle {
-  /** Validates and, if valid, saves the address and calls onProceed - lets the "Proceed to
-   * Payment" button live in the order summary card (matching how steps 1 and 3 place their
-   * primary action there) while validation stays owned by this form. */
+  /** Validates and, if valid, saves the address and calls onProceed */
   submit: () => void;
 }
 
@@ -32,10 +30,7 @@ const AddressForm = forwardRef<AddressFormHandle, AddressFormProps>(({ onProceed
 
   const [error, setError] = useState('');
 
-  // Pre-fills from the customer's default Address Book entry (if they're signed in and have one)
-  // the moment this form mounts - never overwrites a field the shopper has already typed into,
-  // since the fetch is async and a fast typist could beat it. Guests (no token) just get the
-  // blank form exactly as before; there's nothing to fetch for them.
+  // Pre-fills from the customer's default Address Book entry the moment this form mounts
   const hasAutofilledRef = useRef(false);
   useEffect(() => {
     if (!token || hasAutofilledRef.current) return;

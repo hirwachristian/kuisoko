@@ -7,7 +7,7 @@ export interface CategorySection {
   title: string;
   titleKin?: string;
   items: string[];
-  itemsKin?: string[]; // parallel to `items` - itemsKin[i] translates items[i]
+  itemsKin?: string[]; // parallel to `items`
 }
 
 export const INITIAL_CATEGORY_HIERARCHY: Record<Category, CategorySection[]> = {

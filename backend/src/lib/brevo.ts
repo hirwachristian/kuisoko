@@ -35,7 +35,7 @@ async function sendEmail(params: {
     }
     return true;
   } catch (err) {
-    // Email delivery is best-effort - never let it break the request that triggered it.
+    // Email delivery is best-effort
     console.error('Error sending email via Brevo:', err);
     return false;
   }

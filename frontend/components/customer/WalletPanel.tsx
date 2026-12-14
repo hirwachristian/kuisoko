@@ -31,9 +31,7 @@ const TYPE_META: Record<WalletTransaction['type'], { icon: React.ElementType; co
   purchase: { icon: ArrowUpFromLine, color: 'text-slate-700 dark:text-slate-300', sign: '-' },
 };
 
-// Ports frontend/pages/CartCheckout.tsx's mobile-money approval-prompt flow (request -> poll ->
-// settle) for a wallet top-up instead of an order payment - same state machine, same modal shape,
-// pointed at /api/wallet/topup/* instead of /api/momo|paypack/*.
+// Ports frontend/pages/CartCheckout.tsx's mobile-money approval-prompt flow for a wallet top-up instead of an order payment
 const WalletPanel: React.FC = () => {
   const { user, token, getFormattedPrice, t } = useAppContext();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
@@ -60,8 +58,7 @@ const WalletPanel: React.FC = () => {
       setSummary(summaryRes);
       setTransactions(txRes.transactions);
     } catch {
-      // Silently retried by the next render/action - a failed load here isn't a hard error the
-      // customer needs to acknowledge, and the page below just shows nothing until it succeeds.
+      // Silently retried by the next render/action
     } finally {
       setIsLoading(false);
     }
@@ -132,7 +129,7 @@ const WalletPanel: React.FC = () => {
       a.remove();
       URL.revokeObjectURL(url);
     } catch {
-      // Nothing actionable beyond letting the customer try again - the click is the only signal.
+      // Nothing actionable beyond letting the customer try again
     }
   };
 
@@ -153,8 +150,7 @@ const WalletPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Balance card: brand gradient, with the statement download tucked inside it instead of
-          a mostly-empty card of its own. */}
+      {/* Balance card: brand gradient, with the statement download tucked inside it instead of a mostly-empty card of its own */}
       <div className="relative overflow-hidden rounded-3xl p-5 sm:p-8 text-white bg-gradient-to-br from-emerald-600 via-emerald-700 to-emerald-950 shadow-xl shadow-emerald-900/20">
         <span className="pointer-events-none absolute -right-10 -top-16 w-56 h-56 rounded-full bg-white/10" aria-hidden />
         <span className="pointer-events-none absolute right-24 -bottom-24 w-56 h-56 rounded-full bg-orange-400/15" aria-hidden />

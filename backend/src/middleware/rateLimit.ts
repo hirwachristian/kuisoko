@@ -1,8 +1,7 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 
-/** Login: only failed attempts count (skipSuccessfulRequests) - protects against brute-forcing
- * a password without penalizing a legitimate user who logs in repeatedly across devices. */
+/** Login: only failed attempts count */
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 3,
@@ -12,7 +11,7 @@ export const loginLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please try again in a few minutes.' },
 });
 
-/** Signup: caps how many accounts one address can create in an hour, regardless of outcome. */
+/** Signup: caps how many accounts one address can create in an hour, regardless of outcome */
 export const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 5,
@@ -21,9 +20,7 @@ export const signupLimiter = rateLimit({
   message: { error: 'Too many accounts created from this address. Please try again later.' },
 });
 
-/** Sign in with Google: there's no password to brute-force here (the credential is a Google-signed
- * token verified server-side), but this still caps how many verification calls one IP can trigger,
- * so a malformed/garbage-token flood can't hammer Google's tokeninfo endpoint through this route. */
+/** Sign in with Google: there's no password to brute-force here */
 export const googleAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 20,
@@ -32,9 +29,7 @@ export const googleAuthLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in a few minutes.' },
 });
 
-/** Forgot-password: caps how many reset emails one address can trigger in an hour - the
- * endpoint's response is identical whether or not the email exists, so this is the only
- * real defense against using it to spam an arbitrary inbox. */
+/** Forgot-password: caps how many reset emails one address can trigger in an hour */
 export const forgotPasswordLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 5,
@@ -43,9 +38,7 @@ export const forgotPasswordLimiter = rateLimit({
   message: { error: 'Too many password reset requests. Please try again later.' },
 });
 
-/** Email-change requests: caps how many verification emails one signed-in account can trigger
- * in an hour - this endpoint is authenticated (unlike forgot-password) but a new email address
- * could still be typo'd or malicious, so it shouldn't be usable to spam an arbitrary inbox. */
+/** Email-change requests: caps how many verification emails one signed-in account can trigger in an hour */
 export const emailChangeLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 5,
@@ -54,8 +47,7 @@ export const emailChangeLimiter = rateLimit({
   message: { error: 'Too many email change requests. Please try again later.' },
 });
 
-/** Contact form submissions: public and unauthenticated, so this is the only defense against
- * using it to spam the admin inbox or flood an arbitrary "from" address with replies. */
+/** Contact form submissions: public and unauthenticated */
 export const enquiryLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 5,
@@ -64,9 +56,7 @@ export const enquiryLimiter = rateLimit({
   message: { error: 'Too many messages sent. Please try again later.' },
 });
 
-/** 2FA code verification: only failed attempts count - a 6-digit code is just 1,000,000
- * combinations, so without this an attacker holding a valid pending-login token could brute-force
- * it in well under the code's 10-minute expiry. */
+/** 2FA code verification: only failed attempts count */
 export const twoFactorVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 10,
@@ -76,8 +66,7 @@ export const twoFactorVerifyLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in a few minutes.' },
 });
 
-/** 2FA code sending (login codes, resends, and starting 2FA setup): caps how many codes one
- * account can trigger in an hour, the same reasoning as forgotPasswordLimiter/emailChangeLimiter. */
+/** 2FA code sending: caps how many codes one account can trigger in an hour */
 export const twoFactorCodeLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 5,
@@ -86,9 +75,7 @@ export const twoFactorCodeLimiter = rateLimit({
   message: { error: 'Too many verification codes requested. Please try again later.' },
 });
 
-/** Category translation suggestions: calls a third-party free API per request, so this caps how
- * often one admin session can request suggestions - generous enough for normal category editing,
- * not for scripting bulk translation of unrelated text through this endpoint. */
+/** Category translation suggestions: calls a third-party free API per request */
 export const translateSuggestLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 60,
@@ -97,9 +84,7 @@ export const translateSuggestLimiter = rateLimit({
   message: { error: 'Too many translation requests. Please try again later.' },
 });
 
-/** Search-by-photo: public and unauthenticated, and each request decodes/hashes an uploaded
- * image - real CPU work with no login required to trigger it, so this caps how often one IP can
- * call it rather than leaving it wide open to being hammered. */
+/** Search-by-photo: public and unauthenticated, and each request decodes/hashes an uploaded image */
 export const imageSearchLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 20,
@@ -108,9 +93,7 @@ export const imageSearchLimiter = rateLimit({
   message: { error: 'Too many image searches. Please try again in a few minutes.' },
 });
 
-/** WhatsApp-checkout verification code sending: public and unauthenticated (guest checkout),
- * same reasoning as forgotPasswordLimiter - caps how many codes one IP can trigger to an
- * arbitrary email address in an hour. */
+/** WhatsApp-checkout verification code sending: public and unauthenticated, same reasoning as forgotPasswordLimiter */
 export const checkoutVerificationCodeLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 5,
@@ -119,9 +102,7 @@ export const checkoutVerificationCodeLimiter = rateLimit({
   message: { error: 'Too many verification codes requested. Please try again later.' },
 });
 
-/** WhatsApp-checkout code verification: only failed attempts count, same reasoning as
- * twoFactorVerifyLimiter - a 6-digit code is brute-forceable well within its 10-minute expiry
- * without this. */
+/** WhatsApp-checkout code verification: only failed attempts count, same reasoning as twoFactorVerifyLimiter */
 export const checkoutVerificationVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 10,
@@ -131,9 +112,7 @@ export const checkoutVerificationVerifyLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in a few minutes.' },
 });
 
-/** Forgot-password username lookup: public and unauthenticated, and reveals whether a username
- * exists plus a masked preview of its email - a tighter cap than the plain signup availability
- * check (usernameCheckLimiter) since this one leaks more per request. */
+/** Forgot-password username lookup */
 export const forgotPasswordLookupLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 10,
@@ -142,9 +121,7 @@ export const forgotPasswordLookupLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in a few minutes.' },
 });
 
-/** Username availability check: public, unauthenticated, and called live while someone types in
- * the signup form (debounced client-side) - generous enough for normal typing but capped so it
- * can't be used to enumerate usernames at scale. */
+/** Username availability check: public, unauthenticated, and called live while someone types in the signup form */
 export const usernameCheckLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   limit: 30,
@@ -153,9 +130,7 @@ export const usernameCheckLimiter = rateLimit({
   message: { error: 'Too many checks. Please slow down.' },
 });
 
-/** Rider location pings: authenticated but frequent by design (driven by the rider's phone while
- * "sharing" is on) - caps a runaway client (a stuck retry loop, a mis-set interval) without
- * punishing normal "ping every few seconds while delivering" use. */
+/** Rider location pings: authenticated but frequent by design */
 export const riderLocationLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   limit: 30,
@@ -164,10 +139,7 @@ export const riderLocationLimiter = rateLimit({
   message: { error: 'Too many location updates. Please slow down.' },
 });
 
-/** MTN MoMo payment requests: public and unauthenticated (guest checkout) - each call triggers a
- * real approval prompt on whatever phone number is given, and nothing ties that number to the
- * caller. Without this, the endpoint could be used to repeatedly push payment prompts to a phone
- * number that was never asked for them. */
+/** MTN MoMo payment requests: public and unauthenticated */
 export const momoRequestLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 5,
@@ -176,8 +148,7 @@ export const momoRequestLimiter = rateLimit({
   message: { error: 'Too many payment requests. Please try again in a few minutes.' },
 });
 
-/** Paypack cashin requests: same reasoning as momoRequestLimiter above - public, unauthenticated,
- * and each call pushes a real payment prompt to whatever phone number is given. */
+/** Paypack cashin requests: same reasoning as momoRequestLimiter above */
 export const paypackRequestLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 5,
@@ -186,9 +157,7 @@ export const paypackRequestLimiter = rateLimit({
   message: { error: 'Too many payment requests. Please try again in a few minutes.' },
 });
 
-/** Wallet top-up requests: authenticated, but same reasoning as momoRequestLimiter/
- * paypackRequestLimiter above - each call pushes a real payment prompt to whatever phone number
- * is given, which need not even be the account's own saved number. */
+/** Wallet top-up requests: authenticated, but same reasoning as momoRequestLimiter/ paypackRequestLimiter above */
 export const walletTopupLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -197,8 +166,7 @@ export const walletTopupLimiter = rateLimit({
   message: { error: 'Too many top-up requests. Please try again in a few minutes.' },
 });
 
-/** Coupon validation: public and unauthenticated - the only thing standing between this and
- * brute-forcing short/guessable discount codes. */
+/** Coupon validation: public and unauthenticated */
 export const couponValidateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -207,9 +175,7 @@ export const couponValidateLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in a few minutes.' },
 });
 
-/** Back-in-stock signups: public and unauthenticated - caps how many arbitrary email addresses
- * one IP can queue up for a future restock notification (those do eventually get a real email,
- * once the item restocks, so this is a delayed spam vector otherwise). */
+/** Back-in-stock signups: public and unauthenticated */
 export const restockNotifyLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 10,
@@ -218,8 +184,7 @@ export const restockNotifyLimiter = rateLimit({
   message: { error: 'Too many requests. Please try again later.' },
 });
 
-/** Group order creation/joining: guest checkout allowed, same reasoning as orderCreateLimiter -
- * bounds how fast one IP can spin up or join group-buy codes. */
+/** Group order creation/joining: guest checkout allowed, same reasoning as orderCreateLimiter */
 export const groupOrderLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -228,10 +193,7 @@ export const groupOrderLimiter = rateLimit({
   message: { error: 'Too many requests. Please try again in a few minutes.' },
 });
 
-/** Placing an order: guest checkout allowed, and already gated behind email verification, but
- * that verification isn't single-use - this is the backstop against a script placing orders in a
- * tight loop once it has a verified token. Generous enough that a real customer placing a few
- * separate orders never notices it. */
+/** Placing an order: guest checkout allowed, and already gated behind email verification, but that verification isn't single-use */
 export const orderCreateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -240,8 +202,7 @@ export const orderCreateLimiter = rateLimit({
   message: { error: 'Too many orders placed. Please try again in a few minutes.' },
 });
 
-/** "Find my guest orders" emails: keyed by account so one user can't use it to flood their own
- * inbox from many IPs, and by IP otherwise. */
+/** "Find my guest orders" emails: keyed by account */
 export const guestOrderLinkLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   limit: 3,
@@ -263,7 +224,7 @@ function bodyField(req: { body?: unknown }, field: string): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-/** Failed logins per identifier (email or username). */
+/** Failed logins per identifier */
 export const loginAccountLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -274,8 +235,7 @@ export const loginAccountLimiter = rateLimit({
   message: { error: 'Too many failed attempts for this account. Please try again in 15 minutes or reset your password.' },
 });
 
-/** Failed 2FA codes per account, read from the pending-login token. This only decodes the token
- * for the key; the route still verifies its signature. */
+/** Failed 2FA codes per account, read from the pending-login token */
 export const twoFactorAccountLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -290,8 +250,7 @@ export const twoFactorAccountLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in a few minutes.' },
 });
 
-/** Failed checkout-code checks per email: the code is 4 digits, so this is what keeps it from
- * being guessed by spreading attempts across many IPs. */
+/** Failed checkout-code checks per email: the code is 4 digits */
 export const checkoutVerificationEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 8,
@@ -302,13 +261,13 @@ export const checkoutVerificationEmailLimiter = rateLimit({
   message: { error: 'Too many attempts for this email. Please request a new code in a few minutes.' },
 });
 
-/** Uploads per signed-in user (uploads are authenticated): stops one account filling storage. */
+/** Uploads per signed-in user: stops one account filling storage */
 export const uploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  // Admins upload product photos in bulk, so they're exempt.
+  // Admins upload product photos in bulk, so they're exempt
   skip: (req) => req.authUser?.role === 'admin',
   keyGenerator: (req) => (req.authUser ? `upload:${req.authUser.id}` : ipKeyGenerator(req.ip ?? '')),
   message: { error: 'Too many uploads. Please try again later.' },

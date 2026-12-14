@@ -26,10 +26,7 @@ const AdminManageCategories: React.FC = () => {
   const totalSections = categories.reduce((n, c) => n + (categoryHierarchy[c]?.length || 0), 0);
   const totalItems = categories.reduce((n, c) => n + (categoryHierarchy[c] || []).reduce((m, s) => m + s.items.length, 0), 0);
 
-  // Fetches Kinyarwanda suggestions for a batch of English strings - a *suggestion* only, never
-  // saved on its own. The free translation API is unreliable enough for Kinyarwanda that some
-  // results are outright wrong, so this only ever fills the form field for the admin to review
-  // (and correct or clear) before actually saving anything.
+  // Fetches Kinyarwanda suggestions for a batch of English strings
   const suggestTranslations = async (texts: string[]): Promise<(string | null)[]> => {
     try {
       const { translations } = await apiFetch<{ translations: (string | null)[] }>('/categories/translate', {
@@ -80,9 +77,7 @@ const AdminManageCategories: React.FC = () => {
   const [categoryForSectionToDelete, setCategoryForSectionToDelete] = useState('');
   const [sectionToDelete, setSectionToDelete] = useState('');
 
-  // Comma-separated lists (items/itemsKin) are entered as free text but need to line up by
-  // position - trimming without dropping empty slots keeps "A, , C" translating as ['A','','C'],
-  // not silently collapsing to two items and misaligning with the English list.
+  // Comma-separated lists are entered as free text but need to line up by position
   const parseCommaList = (value: string): string[] => value.split(',').map(item => item.trim());
 
   const [isSuggestingNewCategory, setIsSuggestingNewCategory] = useState(false);
@@ -114,9 +109,7 @@ const AdminManageCategories: React.FC = () => {
     else showToast('No suggestion available for that one - please type it in manually.', 'info');
   };
 
-  // Suggests a translation for the section title + every item in one batch call, then rebuilds
-  // the Kinyarwanda comma-list preserving the exact same positions (including any blank slots) as
-  // the English one, so the two lists stay aligned the same way zipItemsWithTranslations expects.
+  // Suggests a translation for the section title + every item in one batch call
   const suggestSectionTranslations = async (
     title: string,
     itemsRaw: string,
@@ -320,7 +313,7 @@ const AdminManageCategories: React.FC = () => {
                 const itemCount = sections.reduce((n, s) => n + s.items.length, 0);
                 const productCount = products.filter(p => p.category === category).length;
                 const expanded = !!expandedCategories[category];
-                // What shoppers see in Kinyarwanda: the admin-saved name first, else the built-in dictionary.
+                // What shoppers see in Kinyarwanda: the admin-saved name first, else the built-in dictionary
                 const kinName = categoryTranslations[category] ?? translateCategory('kin', category);
                 return (
                   <li key={category}>

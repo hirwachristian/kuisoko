@@ -17,9 +17,7 @@ interface ChatAttachmentProps {
   name: string | null;
 }
 
-/** Renders one chat attachment - inline for images, a small file chip (name + download icon)
- * for anything else. Shared by ChatWidget (customer) and AdminMessages (admin) so both sides
- * render attachments identically. */
+/** Renders one chat attachment */
 const ChatAttachment: React.FC<ChatAttachmentProps> = ({ url, type, name }) => {
   const isImage = type?.startsWith('image/') ?? false;
 

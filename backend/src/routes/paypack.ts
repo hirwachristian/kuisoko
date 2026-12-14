@@ -24,8 +24,7 @@ const requestSchema = z.object({
 
 async function settleTransaction(txId: string, orderId: string, status: 'SUCCESSFUL' | 'FAILED') {
   await withTransaction(async (client) => {
-    // First settle wins (see settleTopup in wallet.ts): a webhook and a poll can race, and a late
-    // FAILED must never overwrite an order that's already been marked paid.
+    // First settle wins: a webhook and a poll can race
     const claimed = await client.query(
       `UPDATE paypack_transactions SET status = $1 WHERE id = $2 AND status = 'PENDING' RETURNING id`,
       [status, txId]
@@ -43,9 +42,7 @@ async function settleTransaction(txId: string, orderId: string, status: 'SUCCESS
   });
 }
 
-// POST /api/paypack/cashin - guest checkout allowed, mirroring guest order creation.
-// Triggers the Paypack cashin prompt on the customer's phone for the order's total. Response shape
-// mirrors /api/momo/request-to-pay (`referenceId`) so the frontend can share one payment flow.
+// POST /api/paypack/cashin
 router.post('/cashin', paypackRequestLimiter, optionalAuthenticate, async (req, res, next) => {
   if (!isPaypackConfigured()) {
     return res.status(503).json({ error: 'Mobile money payment is not configured on this server yet.' });
@@ -59,8 +56,7 @@ router.post('/cashin', paypackRequestLimiter, optionalAuthenticate, async (req, 
     const order = orderResult.rows[0];
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order has already been paid.' });
-    // Its stock has already been released (e.g. expired unpaid - see lib/orderExpiry.ts), so taking
-    // payment now could charge for items that are no longer reserved.
+    // Its stock has already been released
     if (order.status === 'Cancelled') {
       return res.status(409).json({ error: 'This order was cancelled because payment was not received in time. Please place your order again.' });
     }
@@ -80,8 +76,7 @@ router.post('/cashin', paypackRequestLimiter, optionalAuthenticate, async (req, 
   }
 });
 
-// GET /api/paypack/status/:ref - poll for approval status; marks the order paid/failed once
-// resolved. Also settled instantly by the webhook below when Paypack reaches us first.
+// GET /api/paypack/status/:ref
 router.get('/status/:ref', optionalAuthenticate, async (req, res, next) => {
   try {
     const txResult = await pool.query(
@@ -105,10 +100,7 @@ router.get('/status/:ref', optionalAuthenticate, async (req, res, next) => {
   }
 });
 
-// POST /api/paypack/webhook - Paypack pushes a `transaction:processed` event here once a cashin
-// resolves, so paid orders settle immediately instead of waiting on the next poll. Public by
-// necessity (Paypack calls it directly), but every request is verified against the
-// `x-paypack-signature` header before anything is trusted - see verifyWebhookSignature().
+// POST /api/paypack/webhook
 router.post('/webhook', async (req, res, next) => {
   try {
     const signature = req.header('x-paypack-signature');
@@ -135,8 +127,7 @@ router.post('/webhook', async (req, res, next) => {
       return res.status(200).json({ ok: true });
     }
 
-    // Not an order payment - check whether it's a wallet top-up instead (same ref space, resolved
-    // by Paypack's cashin call, but wallet_topups is keyed by user_id rather than order_id).
+    // Not an order payment
     const topupResult = await pool.query(
       `SELECT id, user_id AS "userId", amount, status FROM wallet_topups WHERE reference = $1`,
       [ref]

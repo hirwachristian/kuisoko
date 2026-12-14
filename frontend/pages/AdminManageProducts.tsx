@@ -18,7 +18,7 @@ import {
 } from '../components/admin/ui';
 
 type StockTier = 'in' | 'low' | 'out';
-/** Same thresholds as the dashboard (utils.getStockLevel), collapsed to the three an admin acts on. */
+/** Same thresholds as the dashboard, collapsed to the three an admin acts on */
 const stockTier = (stock: number): StockTier => {
   const level = getStockLevel(stock);
   return level === 'out' ? 'out' : level === 'low' ? 'low' : 'in';
@@ -33,12 +33,7 @@ const StockBadge: React.FC<{ stock: number }> = ({ stock }) => {
 
 const PRODUCTS_PER_PAGE = 10;
 
-// A per-image-stock photo's own stock (imageUrl set, no size) is only real, separately-sellable
-// inventory when it has no sizes checked under it - once it does (AdminImageStockManager), that
-// number becomes a cap its sizes' stock can't exceed, not additional stock on top of them. Naively
-// summing every row's stock double-counts a capped photo (once as its own row, again via its
-// sizes), so this counts only the sizes' stock for a photo that has any, and only the photo's own
-// row for one that doesn't - color/size rows (no imageUrl) are unaffected either way.
+// A per-image-stock photo's own stock is only real, separately-sellable inventory when it has no sizes checked under it
 const effectiveVariantStockTotal = (variants: ProductVariant[]): number => {
   const byImage = new Map<string, ProductVariant[]>();
   let total = 0;
@@ -131,12 +126,10 @@ const AdminManageProducts: React.FC = () => {
   const [newProductDiscount, setNewProductDiscount] = useState<string>('0');
   const [newProductFeatured, setNewProductFeatured] = useState(false);
   const [newProductGroupBuyEnabled, setNewProductGroupBuyEnabled] = useState(false);
-  // Checked by default: a fresh product's photos are assumed to be angles of one item until the
-  // admin sets up real color/size or per-image-stock variants below.
+  // Checked by default: a fresh product's photos are assumed to be angles of one item
   const [newProductIsSingleProduct, setNewProductIsSingleProduct] = useState(true);
   const [newProductVariants, setNewProductVariants] = useState<ProductVariant[]>([]);
-  // Subset of newProductImagePreviews chosen as the card/listing thumbnail(s) - independent of
-  // variants, so it works even for a product with no color/size/image-stock variants at all.
+  // Subset of newProductImagePreviews chosen as the card/listing thumbnail
   const [newProductThumbnailImages, setNewProductThumbnailImages] = useState<string[]>([]);
   const [newProductColorImages, setNewProductColorImages] = useState<Record<string, string>>({});
   const [newProductSizeImages, setNewProductSizeImages] = useState<Record<string, string[]>>({});
@@ -169,9 +162,7 @@ const AdminManageProducts: React.FC = () => {
   const [showDeleteProductConfirm, setShowDeleteProductConfirm] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
-  // Locks background scroll while any full-screen modal in this page is open - without it, a
-  // touch scroll/drag on mobile can "leak" into the page behind the fixed overlay, which is what
-  // made the Add/Edit Product forms feel like they were shaking or shifting side to side.
+  // Locks background scroll while any full-screen modal in this page is open
   useBodyScrollLock(showAddProductModal || showEditProductModal || !!csvImportResult);
 
 
@@ -213,7 +204,7 @@ const AdminManageProducts: React.FC = () => {
   };
 
 
-  // Generic image upload handler for both add/edit - uploads real files, stores back the URLs
+  // Generic image upload handler for both add/edit
   const handleImageFileChange = useCallback(async (
     e: React.ChangeEvent<HTMLInputElement>,
     setPreviews: React.Dispatch<React.SetStateAction<string[]>>,
@@ -241,7 +232,7 @@ const AdminManageProducts: React.FC = () => {
     }
   }, [token, showToast]);
 
-  // Generic video upload handler for both add/edit - mirrors handleImageFileChange, just for videos.
+  // Generic video upload handler for both add/edit
   const handleVideoFileChange = useCallback(async (
     e: React.ChangeEvent<HTMLInputElement>,
     setVideoUrls: React.Dispatch<React.SetStateAction<string[]>>,
@@ -267,9 +258,7 @@ const AdminManageProducts: React.FC = () => {
     }
   }, [token, showToast]);
 
-  // Generic image removal handler for both add/edit. Also strips the removed image out of its
-  // thumbnail selection, if one is tracked here - otherwise a removed image could stay "selected"
-  // as a thumbnail while no longer being one of the product's own images.
+  // Generic image removal handler for both add/edit
   const handleRemoveImage = useCallback((
     indexToRemove: number,
     setPreviews: React.Dispatch<React.SetStateAction<string[]>>,
@@ -289,8 +278,7 @@ const AdminManageProducts: React.FC = () => {
     });
   }, []);
 
-  // Toggles one image in/out of a thumbnailImages list - shared by the add and edit forms' image
-  // preview grids.
+  // Toggles one image in/out of a thumbnailImages list
   const toggleThumbnailImage = useCallback((
     url: string,
     setThumbnails: React.Dispatch<React.SetStateAction<string[]>>
@@ -298,8 +286,7 @@ const AdminManageProducts: React.FC = () => {
     setThumbnails(prev => (prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]));
   }, []);
 
-  // Video removal (no validation needed - videos are always optional). Also strips the removed
-  // video out of its thumbnail selection, if starred - same reasoning as handleRemoveImage above.
+  // Video removal
   const handleRemoveVideo = useCallback((
     indexToRemove: number,
     setVideoUrls: React.Dispatch<React.SetStateAction<string[]>>,
@@ -352,7 +339,7 @@ const AdminManageProducts: React.FC = () => {
     const discountNum = parseFloat(newProductDiscount);
     if (isNaN(discountNum) || discountNum < 0 || discountNum > 100) errors.discount = 'Discount must be between 0 and 100.';
 
-    // Variant stock is a breakdown of the product's total stock, so it can't add up to more.
+    // Variant stock is a breakdown of the product's total stock, so it can't add up to more
     const variantStockTotal = effectiveVariantStockTotal(newProductVariants);
     if (!isNaN(stockNum) && variantStockTotal > stockNum) {
       errors.variants = `Variant stock adds up to ${variantStockTotal}, more than the product's total stock (${stockNum}).`;
@@ -436,7 +423,7 @@ const AdminManageProducts: React.FC = () => {
     const discountNum = parseFloat(editingProductDiscount);
     if (isNaN(discountNum) || discountNum < 0 || discountNum > 100) errors.discount = 'Discount must be between 0 and 100.';
 
-    // Variant stock is a breakdown of the product's total stock, so it can't add up to more.
+    // Variant stock is a breakdown of the product's total stock, so it can't add up to more
     const variantStockTotal = effectiveVariantStockTotal(editingProductVariants);
     if (!isNaN(stockNum) && variantStockTotal > stockNum) {
       errors.variants = `Variant stock adds up to ${variantStockTotal}, more than the product's total stock (${stockNum}).`;

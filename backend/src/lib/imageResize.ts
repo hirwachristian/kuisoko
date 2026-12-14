@@ -6,8 +6,7 @@ import { UPLOADS_DIR } from './uploads.js';
 
 const CACHE_DIR = path.join(UPLOADS_DIR, '.resized');
 
-// Snap any requested width to one of these so the cache can't be flooded with one-off sizes -
-// covers everything from a grid thumbnail up to the full-size product gallery image.
+// Snap any requested width to one of these so the cache can't be flooded with one-off sizes
 const ALLOWED_WIDTHS = [160, 320, 384, 480, 640, 960, 1200];
 
 let cacheDirReady: Promise<void> | null = null;
@@ -23,13 +22,7 @@ function snapWidth(requested: number): number {
   return ALLOWED_WIDTHS[ALLOWED_WIDTHS.length - 1];
 }
 
-/**
- * Serves resized WebP variants of uploaded images on demand (e.g. /uploads/foo.webp?w=320), so a
- * 188px product-card thumbnail doesn't download the same fixed 1200x1200 file as the full detail
- * view. Variants are generated once per (source, width) pair and cached to disk; falls through to
- * the following express.static handler whenever no variant applies, so the original is still
- * served as-is.
- */
+/** Serves resized WebP variants of uploaded images on demand */
 export async function imageResizeMiddleware(req: Request, res: Response, next: NextFunction) {
   const requestedWidth = Number(req.query.w);
   if (!Number.isFinite(requestedWidth) || requestedWidth <= 0) {
@@ -46,8 +39,7 @@ export async function imageResizeMiddleware(req: Request, res: Response, next: N
   }
 
   const extension = path.extname(filename).toLowerCase();
-  // Animated GIFs and already-small/vector formats don't benefit here, and resizing a multi-frame
-  // GIF with sharp's default settings would collapse it to a single frame - leave those alone.
+  // Animated GIFs and already-small/vector formats don't benefit here
   if (!['.jpg', '.jpeg', '.png', '.webp'].includes(extension)) {
     next();
     return;
@@ -60,7 +52,7 @@ export async function imageResizeMiddleware(req: Request, res: Response, next: N
   try {
     await fs.access(sourcePath);
   } catch {
-    next(); // no such source file - let the static handler produce its normal 404
+    next(); // no such source file
     return;
   }
 
@@ -74,7 +66,7 @@ export async function imageResizeMiddleware(req: Request, res: Response, next: N
         .webp({ quality: 80 })
         .toFile(cachePath);
     } catch {
-      next(); // source unreadable by sharp - fall back to serving the original
+      next(); // source unreadable by sharp
       return;
     }
   }

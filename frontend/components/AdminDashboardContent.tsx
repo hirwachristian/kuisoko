@@ -19,9 +19,7 @@ import {
 const SPARKLINE_DAYS = 14;
 const REVENUE_CHART_DAYS = 30;
 
-/** Buckets dated records into a fixed-length array of daily totals, oldest to newest, ending
- * today - used to build each stat card's real sparkline from actual timestamps rather than
- * fabricated data. `value` defaults to 1 per record (a count); pass it for a sum (e.g. revenue). */
+/** Buckets dated records into a fixed-length array of daily totals, oldest to newest, ending today */
 function buildDailySeries(records: { date: string; value?: number }[], days = SPARKLINE_DAYS): number[] {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -37,9 +35,7 @@ function buildDailySeries(records: { date: string; value?: number }[], days = SP
   return series;
 }
 
-/** Percent change between the second half and first half of a daily series - a simple, honest
- * "this period vs. the one before it" comparison. Returns null when there's no earlier-half
- * baseline to compare against, rather than showing a misleading/infinite percentage. */
+/** Percent change between the second half and first half of a daily series */
 function computeTrendPercent(series: number[]): number | null {
   const half = Math.floor(series.length / 2);
   const recent = series.slice(half).reduce((a, b) => a + b, 0);
@@ -64,8 +60,7 @@ export const AdminDashboardContent: React.FC = () => {
     unreadReturnRequestCount, enquiryUnreadCount, chatAdminUnreadCount,
   } = useAppContext();
   const isDark = theme === 'dark';
-  // Full records (not just a count) so the Customers card can draw a real signups-over-time
-  // sparkline from `registrationDate`, the same way the Orders/Revenue cards do from `orders`.
+  // Full records so the Customers card can draw a real signups-over-time sparkline from `registrationDate`
   const [userRecords, setUserRecords] = useState<{ registrationDate?: string }[] | null>(null);
   const totalUsers = userRecords?.length ?? null;
   // Inventory - stock-level filter (out/low/in, mirroring getStockLevel's 4 tiers with medium+high
@@ -107,8 +102,7 @@ export const AdminDashboardContent: React.FC = () => {
     return () => { cancelled = true; };
   }, [token]);
 
-  // Renders the hidden #website-report-content-for-pdf node (see JSX below) to a PDF and saves it -
-  // same html2pdf.js pattern already used for order invoices in AdminManageOrders.tsx.
+  // Renders the hidden #website-report-content-for-pdf node to a PDF and saves it
   const handleGenerateReport = () => {
     const element = document.getElementById('website-report-content-for-pdf');
     if (!element) return;
@@ -124,8 +118,7 @@ export const AdminDashboardContent: React.FC = () => {
     });
   };
 
-  // Collapses getStockLevel's 4 tiers (out/low/medium/high) into the 3 an admin actually restocks
-  // against - "medium" and "high" both just mean "don't worry about this one yet".
+  // Collapses getStockLevel's 4 tiers into the 3 an admin actually restocks against
   const inventoryStockTier = (stock: number): 'out' | 'low' | 'in' => {
     const level = getStockLevel(stock);
     return level === 'out' ? 'out' : level === 'low' ? 'low' : 'in';
@@ -142,7 +135,7 @@ export const AdminDashboardContent: React.FC = () => {
   }, [products, inventoryStockFilter, inventoryCategoryFilter]);
   const inventoryTotalPages = Math.max(1, Math.ceil(filteredInventory.length / INVENTORY_PER_PAGE));
   const paginatedInventory = filteredInventory.slice((inventoryPage - 1) * INVENTORY_PER_PAGE, inventoryPage * INVENTORY_PER_PAGE);
-  // A changed filter starts a fresh browse rather than landing on a now-empty page.
+  // A changed filter starts a fresh browse rather than landing on a now-empty page
   useEffect(() => {
     setInventoryPage(1);
   }, [inventoryStockFilter, inventoryCategoryFilter]);
@@ -171,7 +164,7 @@ export const AdminDashboardContent: React.FC = () => {
     return { totalCategories, totalSubSections };
   }, [categories, categoryHierarchy]);
 
-  // Orders inside the selected time range - drives the Revenue/Orders cards and the status breakdown.
+  // Orders inside the selected time range
   const rangeOrders = useMemo(() => {
     if (timeRange === 'all') return orders;
     const now = new Date();
@@ -192,8 +185,7 @@ export const AdminDashboardContent: React.FC = () => {
     });
   }, [orders, timeRange, startDate, endDate, dateError]);
 
-  // Only orders with confirmed payment count as revenue (MTN MoMo/Paypack auto-confirm; manual
-  // methods are confirmed by the admin) - so this is money actually received, not just placed.
+  // Only orders with confirmed payment count as revenue
   const totalRevenue = useMemo(
     () => orders.filter((o) => o.paymentStatus === 'paid').reduce((sum, o) => sum + o.total, 0),
     [orders]
@@ -202,7 +194,7 @@ export const AdminDashboardContent: React.FC = () => {
   const rangeRevenue = useMemo(() => rangePaidOrders.reduce((s, o) => s + o.total, 0), [rangePaidOrders]);
   const avgOrderValue = rangePaidOrders.length ? rangeRevenue / rangePaidOrders.length : 0;
 
-  // Real day-by-day series for the KPI sparklines and "vs previous 7 days" comparisons.
+  // Real day-by-day series for the KPI sparklines and "vs previous 7 days" comparisons
   const usersDailySeries = useMemo(
     () => buildDailySeries((userRecords ?? []).filter((u) => u.registrationDate).map((u) => ({ date: u.registrationDate! }))),
     [userRecords]
@@ -214,7 +206,7 @@ export const AdminDashboardContent: React.FC = () => {
   );
   const newUsersThisWeek = usersDailySeries.slice(-7).reduce((a, b) => a + b, 0);
 
-  // Daily paid revenue + order counts for the last 30 days - the main trend chart.
+  // Daily paid revenue + order counts for the last 30 days
   const revenueChartData = useMemo(() => {
     const revenue = buildDailySeries(
       orders.filter((o) => o.paymentStatus === 'paid').map((o) => ({ date: o.date, value: o.total })),
@@ -230,7 +222,7 @@ export const AdminDashboardContent: React.FC = () => {
   }, [orders]);
   const revenueLast30 = revenueChartData.reduce((s, d) => s + d.revenue, 0);
 
-  // All-time order counts by status, for the PDF report (never time-range filtered).
+  // All-time order counts by status, for the PDF report
   const allTimeOrderStatusCounts = useMemo(
     () => Object.keys(ORDER_STATUS_COLORS).map((status) => ({ status, count: orders.filter((o) => o.status === status).length })),
     [orders]
@@ -242,7 +234,7 @@ export const AdminDashboardContent: React.FC = () => {
     [rangeOrders]
   );
 
-  // Real revenue per category, derived from actual orders + products.
+  // Real revenue per category, derived from actual orders + products
   const revenueByCategory = useMemo(() => {
     const totals = new Map<string, number>();
     for (const order of orders) {
@@ -260,7 +252,7 @@ export const AdminDashboardContent: React.FC = () => {
   }, [orders, products]);
   const totalPieValue = revenueByCategory.reduce((sum, e) => sum + e.value, 0);
 
-  // Top 5 products by revenue, from actual orders.
+  // Top 5 products by revenue, from actual orders
   const topProducts = useMemo(() => {
     const totals = new Map<string, { name: string; image?: string; revenue: number; unitsSold: number }>();
     for (const order of orders) {
@@ -318,8 +310,7 @@ export const AdminDashboardContent: React.FC = () => {
 
   return (
     <>
-      {/* Hidden website summary report, rendered to PDF by handleGenerateReport via html2pdf.js -
-          same off-screen technique used for order invoices, kept out of the visible layout. */}
+      {/* Hidden website summary report, rendered to PDF by handleGenerateReport via html2pdf.js */}
       <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', opacity: 0, pointerEvents: 'none' }}>
         <div id="website-report-content-for-pdf" style={{ width: '100%', boxSizing: 'border-box', padding: '32px', color: '#1a1a1a', background: '#ffffff', fontFamily: 'sans-serif' }}>
           <div style={{ marginBottom: '36px' }}>
@@ -328,9 +319,7 @@ export const AdminDashboardContent: React.FC = () => {
           <h1 style={{ fontSize: '26px', fontWeight: 900, margin: '0 0 6px' }}>Store Summary Report</h1>
           <p style={{ fontSize: '14px', color: '#666', margin: '0 0 32px' }}>Generated {new Date().toLocaleDateString()} {new Date().toLocaleTimeString()}</p>
 
-          {/* breakInside: 'avoid' on each section (and each row) tells html2pdf.js's CSS pagebreak
-              mode to push the whole block onto the next page instead of slicing it mid-heading or
-              mid-row when it would otherwise straddle a page boundary. */}
+          {/* breakInside: 'avoid' on each section tells html2pdf.js's CSS pagebreak mode to push the whole block onto the next page */}
           <div style={{ breakInside: 'avoid', marginBottom: '32px' }}>
             <h2 style={{ fontSize: '18px', fontWeight: 800, borderBottom: '2px solid #1a1a1a', paddingBottom: '10px', marginBottom: '16px' }}>Overview</h2>
             <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
@@ -416,10 +405,7 @@ export const AdminDashboardContent: React.FC = () => {
           </div>
 
           <div style={{ breakInside: 'avoid' }}>
-            {/* Company stamp sits beside the "Issued by" block in a flex row, not on top of it,
-                so it can never end up overlapping (and obscuring) that text - kept in this same
-                breakInside:'avoid' block, not positioned against the whole possibly-multi-page
-                report, so it reliably lands next to the signature wherever that ends up. */}
+            {/* Company stamp sits beside the "Issued by" block in a flex row, not on top of it, so it can never end up overlapping that text */}
             <div style={{ marginTop: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px' }}>
               <div style={{ fontSize: '13px', color: '#666' }}>
                 <p><strong>Issued by:</strong> {user?.name || 'Admin'}</p>

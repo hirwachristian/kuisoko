@@ -5,8 +5,7 @@ import { authenticate, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/site-images - admin: the whole pool plus which ones are currently assigned to each
-// section (and in what order), in one call so the admin page can hydrate its full state at once.
+// GET /api/site-images
 router.get('/', authenticate, requireAdmin, async (_req, res, next) => {
   try {
     const imagesResult = await pool.query(
@@ -25,9 +24,7 @@ router.get('/', authenticate, requireAdmin, async (_req, res, next) => {
   }
 });
 
-// POST /api/site-images - admin: register an already-uploaded file (POST /uploads) as a pool
-// image. Uploading and pooling are two separate steps, same as every other admin image flow in
-// this app (product images, review images, etc.) - this route never touches the filesystem itself.
+// POST /api/site-images
 const createSchema = z.object({ url: z.string().trim().min(1, 'Image URL is required') });
 router.post('/', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = createSchema.safeParse(req.body);
@@ -45,10 +42,7 @@ router.post('/', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// DELETE /api/site-images/:id - admin: remove a pool image and strip it out of both sections'
-// assignment lists in one transaction. Does not delete the underlying uploaded file - the admin
-// frontend does that itself right after (POST /uploads' own DELETE), same two-step pattern already
-// used for e.g. removing a profile photo, so this route stays a pure DB operation.
+// DELETE /api/site-images/:id
 router.delete('/:id', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const deleted = await withTransaction(async (client) => {
@@ -70,10 +64,7 @@ router.delete('/:id', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// PATCH /api/site-images/hero and /about - admin: full-replace the ordered id list for one
-// section. The admin UI always holds the complete current list in state (it just toggled or
-// reordered one entry), so "send the whole list" is simpler than fine-grained add/remove/move
-// endpoints, at the cost of nothing since this is never called with a stale/partial list.
+// PATCH /api/site-images/hero and /about
 const listSchema = z.object({ imageIds: z.array(z.string()) });
 
 router.patch('/hero', authenticate, requireAdmin, async (req, res, next) => {
@@ -102,12 +93,7 @@ router.patch('/about', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// GET /api/site-images/public - no auth: resolved URLs (not raw ids) for whichever images are
-// currently assigned to each section, in order. Silently drops any id whose pool row was deleted
-// out from under it (shouldn't happen given the transactional cleanup above, but a stale id here
-// should never break the homepage). Home.tsx/AboutSection.tsx (and their mobile equivalents) fall
-// back to their own hardcoded defaults when a list comes back empty - never claim more than "no
-// admin-configured images for this section right now".
+// GET /api/site-images/public
 router.get('/public', async (_req, res, next) => {
   try {
     const settingsResult = await pool.query(

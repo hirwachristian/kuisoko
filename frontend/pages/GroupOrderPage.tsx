@@ -43,8 +43,7 @@ const GroupOrderPage: React.FC = () => {
 
   useEffect(() => {
     fetchGroup();
-    // Polls while the tab is open so the progress bar/tier badges reflect others joining live,
-    // without needing a websocket layer for something this low-frequency.
+    // Polls while the tab is open so the progress bar/tier badges reflect others joining live
     const interval = setInterval(fetchGroup, 8000);
     return () => clearInterval(interval);
   }, [fetchGroup]);

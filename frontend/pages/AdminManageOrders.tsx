@@ -23,7 +23,7 @@ const STATUS_SELECT_TONE: Record<string, string> = {
   Returned: 'bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
 };
 
-/** Compact date for table rows: "9 Sep 2026", with the time on a second line. */
+/** Compact date for table rows: "9 Sep 2026", with the time on a second line */
 const rowDate = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return { day: '', time: '' };
@@ -55,8 +55,7 @@ const AdminManageOrders: React.FC = () => {
 
   const availableStatuses: ('All' | Order['status'])[] = ['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
 
-  // Orders matching the search only - status counts on the tabs are computed from this, so each
-  // tab shows how many results it would give for the current search.
+  // Orders matching the search
   const searchedOrders = useMemo(() => {
     const all = orders || [];
     const q = searchQuery.trim().toLowerCase();
@@ -428,10 +427,7 @@ const AdminManageOrders: React.FC = () => {
                   </tbody>
                 </table>
 
-                {/* Company stamp sits beside the "Issued by" block, not on top of it - a flex
-                    row rather than an absolute-positioned guess, so it can never end up
-                    overlapping (and obscuring) any of that text no matter how tall the items
-                    table above pushed this block down. */}
+                {/* Company stamp sits beside the "Issued by" block, not on top of it */}
                 <div style={{ marginTop: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '24px' }}>
                   <div style={{ fontSize: '14px', color: '#666' }}>
                     <p><strong>Issued by:</strong> {user?.name || 'Admin'}</p>

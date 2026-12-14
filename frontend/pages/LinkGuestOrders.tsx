@@ -4,8 +4,7 @@ import KuISOKOLogoSVG from '../components/KuISOKOLogoSVG';
 import { apiFetch, ApiError } from '../api';
 import { useAppContext } from '../context/AppContext';
 
-/** Opened from the "add your earlier orders" email. Confirming here proves the person controls
- * the inbox, which is what lets the server attach guest orders placed with that email. */
+/** Opened from the "add your earlier orders" email */
 const LinkGuestOrders: React.FC = () => {
   const { t } = useAppContext();
   const [searchParams] = useSearchParams();
@@ -51,7 +50,7 @@ const LinkGuestOrders: React.FC = () => {
             <p className="text-sm text-slate-600">
               {linked > 0 ? t('guest_orders_link_success', { count: linked }) : t('guest_orders_link_none')}
             </p>
-            {/* Full page load so the order list is fetched again with the newly attached orders. */}
+            {/* Full page load so the order list is fetched again with the newly attached orders */}
             <button
               onClick={() => window.location.assign('/dashboard')}
               className="w-full py-3.5 rounded-2xl text-lg font-bold text-white bg-emerald-800 hover:bg-emerald-900 transition-all shadow-lg shadow-emerald-800/20 active:scale-95"

@@ -8,15 +8,13 @@ interface DashboardPaginationProps {
   onPageChange: (page: number) => void;
   totalItems: number;
   itemsPerPage: number;
-  /** Already-translated noun for the count line, e.g. t('dashboard_orders_count_label'). */
+  /** Already-translated noun for the count line */
   itemLabel: string;
-  /** Already-translated "Showing {start}-{end} of {total} {label}" template. */
+  /** Already-translated "Showing {start}-{end} of {total} {label}" template */
   showingLabel: (start: number, end: number, total: number, label: string) => string;
 }
 
-/** Customer-facing counterpart to AdminPagination.tsx - same page-number/prev/next mechanics
- * (shared getPageNumbers helper) but with a translated count line instead of that component's
- * hardcoded English, since this renders on bilingual customer pages, not admin-only ones. */
+/** Customer-facing counterpart to AdminPagination.tsx */
 const DashboardPagination: React.FC<DashboardPaginationProps> = ({
   currentPage, totalPages, onPageChange, totalItems, itemsPerPage, itemLabel, showingLabel,
 }) => {

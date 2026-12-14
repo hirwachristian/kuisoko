@@ -26,8 +26,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   confirmButtonClass = 'bg-rose-500 text-white hover:bg-rose-600',
   cancelButtonClass = 'text-slate-600 hover:bg-slate-100',
 }) => {
-  // Called unconditionally, before the early return below - this component stays mounted
-  // regardless of isOpen, so every hook here must run on every render regardless of it too.
+  // Called unconditionally, before the early return below
   useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;

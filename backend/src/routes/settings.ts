@@ -101,7 +101,7 @@ const paymentMethodsSchema = z.object({
   })),
 });
 
-// PUT /api/settings/payment-methods - admin: replace the whole list
+// PUT /api/settings/payment-methods
 router.put('/payment-methods', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = paymentMethodsSchema.safeParse(req.body);
   if (!parsed.success) {

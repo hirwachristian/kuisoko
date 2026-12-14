@@ -9,10 +9,7 @@ const LANGUAGES: { code: Language; flag: string; labelKey: string }[] = [
 ];
 
 interface LanguageSwitcherProps {
-  // The mobile hamburger menu places this as its last item, right at the bottom of a scrollable
-  // panel - opening the dropdown downward (the default, and fine anywhere with room below, like
-  // the desktop navbar) pushes it past the visible screen edge there. Opening upward instead
-  // keeps it over already-visible content above the button.
+  // The mobile hamburger menu places this as its last item, right at the bottom of a scrollable panel
   dropUp?: boolean;
 }
 

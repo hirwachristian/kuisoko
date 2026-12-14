@@ -22,11 +22,7 @@ interface RiderLocationResponse {
 }
 
 const POLL_MS = 6000;
-// A ping is expected roughly every 5s while the rider is actively sharing (throttled client-side)
-// - anything older than this, even if the server still thinks sharing is "on", almost certainly
-// means their connection dropped or the tab/app closed without an explicit stop. Treating that the
-// same as an explicit stop (last known position + a "not live" notice) covers both cases with one
-// rule instead of only reacting to the button tap.
+// A ping is expected roughly every 5s while the rider is actively sharing
 const STALE_AFTER_MS = 30000;
 
 interface RiderLocationMapProps {
@@ -62,8 +58,7 @@ const RiderLocationMap: React.FC<RiderLocationMapProps> = ({ orderId, riderName 
     ? { lat: footerSettings.storeLat, lng: footerSettings.storeLng }
     : null;
 
-  // usePolling doesn't fire on mount - this covers the initial fetch, matching every other
-  // call site of the hook in this app.
+  // usePolling doesn't fire on mount
   useEffect(() => {
     fetchLocation();
     // eslint-disable-next-line react-hooks/exhaustive-deps

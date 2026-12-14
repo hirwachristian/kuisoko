@@ -8,11 +8,7 @@ import Navbar from './Navbar';
 import Footer from './Footer';
 import Maintenance from '../pages/Maintenance';
 
-// Every customer-facing route is lazy too, same as the admin/dashboard ones below - these were
-// previously plain top-level imports, meaning every single visitor downloaded the code for Home,
-// About, Contact, the shop listing, product detail, checkout, wishlist, AND sign-in/sign-up in one
-// shot regardless of which single page they actually landed on. The Suspense boundary around all
-// routes (below) was already in place for the admin routes, so this is a drop-in change.
+// Every customer-facing route is lazy too, same as the admin/dashboard ones below
 const Home = lazy(() => import('../pages/Home'));
 const AboutUs = lazy(() => import('../pages/AboutUs'));
 const ContactUs = lazy(() => import('../pages/ContactUs'));
@@ -23,9 +19,7 @@ const Wishlist = lazy(() => import('../pages/Wishlist'));
 const SignIn = lazy(() => import('../pages/SignIn'));
 const SignUp = lazy(() => import('../pages/SignUp'));
 
-// Everything below is only ever needed after a login, a password-reset link, or a visit to
-// /admin - splitting it into its own chunks keeps the first page a regular shopper loads (Home,
-// the shop, a product) from paying for admin-only code (recharts, all the admin CRUD screens).
+// Everything below is only ever needed after a login, a password-reset link, or a visit to /admin
 const UserDashboard = lazy(() => import('../pages/UserDashboard').then(m => ({ default: m.UserDashboard })));
 const AdminDashboardContent = lazy(() => import('./AdminDashboardContent').then(m => ({ default: m.AdminDashboardContent })));
 const AdminManageProducts = lazy(() => import('../pages/AdminManageProducts'));
@@ -69,30 +63,18 @@ const MainLayout: React.FC = () => {
   const isDashboardRoute = location.pathname === '/dashboard' || location.pathname === '/rider';
   const isSignInOrSignUp = location.pathname === '/signin' || location.pathname === '/signup';
   const isAdmin = user?.role === 'admin';
-  // Own-account email links an admin might still need to click even though every other public
-  // page is off-limits to them below (forgot/reset password, confirming an email change, or
-  // unsubscribing themselves from marketing mail).
+  // Own-account email links an admin might still need to click even though every other public page is off-limits to them below
   const ADMIN_ALLOWED_PUBLIC_PATHS = ['/forgot-password', '/reset-password', '/confirm-email-change', '/unsubscribe'];
   const isAdminAllowedPublicPath = ADMIN_ALLOWED_PUBLIC_PATHS.includes(location.pathname);
 
   React.useEffect(() => {
     // Navbar sets this when it navigates to Home specifically to smooth-scroll to a section
-    // (About/Contact clicked from another page) - this effect is a sibling of Navbar's own
-    // effects and runs after them, so without this check its instant reset would snap the page
-    // back to the top mid-animation, right after Navbar had just started scrolling it to the
-    // section, fighting over the final resting position.
     if ((location.state as { skipScrollReset?: boolean } | null)?.skipScrollReset) return;
-    // Instant, not smooth: animating this at the same moment the page content swaps underneath
-    // it (old page's height disappearing mid-transition) is what caused the visible "jump".
-    // Same-page section scrolling (About/Contact from Home) uses its own smooth scrollIntoView
-    // and isn't affected by this.
+    // Instant, not smooth: animating this at the same moment the page content swaps underneath it is what caused the visible "jump"
     window.scrollTo(0, 0);
   }, [location.pathname, location.state]);
 
-  // If maintenance mode is on AND user is NOT admin AND current route is NOT an admin route,
-  // AND not on sign-in/sign-up (which should typically be accessible to new users to register, or admins to log in)
-  // then redirect to maintenance page.
-  // Admins can always access all pages.
+  // If maintenance mode is on AND user is NOT admin AND current route is NOT an admin route
   if (isMaintenanceMode && (!user || user.role !== 'admin') && !isAdminRoute && !isSignInOrSignUp) {
     return (
       <>
@@ -104,8 +86,7 @@ const MainLayout: React.FC = () => {
     );
   }
 
-  // Admins are confined to their dashboard - no browsing the public storefront from an admin
-  // session. Bounced straight to /admin instead of the page they tried to reach.
+  // Admins are confined to their dashboard
   if (isAdmin && !isAdminRoute && !isAdminAllowedPublicPath) {
     return <Navigate to="/admin" replace />;
   }

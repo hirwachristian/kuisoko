@@ -4,7 +4,7 @@ import { authenticate, requireCustomer } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/wishlist - authenticated: product ids on the current user's wishlist
+// GET /api/wishlist
 router.get('/', authenticate, requireCustomer, async (req, res, next) => {
   try {
     const result = await pool.query(`SELECT product_id AS "productId" FROM wishlists WHERE user_id = $1`, [req.authUser!.id]);

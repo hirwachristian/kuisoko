@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 const BASE_URL = process.env.MOMO_BASE_URL ?? 'https://sandbox.momodeveloper.mtn.com';
 const TARGET_ENVIRONMENT = process.env.MOMO_TARGET_ENVIRONMENT ?? 'sandbox';
-// MTN's sandbox only accepts EUR; a live Rwanda merchant account uses RWF.
+// MTN's sandbox only accepts EUR; a live Rwanda merchant account uses RWF
 const CURRENCY = process.env.MOMO_CURRENCY ?? (TARGET_ENVIRONMENT === 'sandbox' ? 'EUR' : 'RWF');
 
 function isConfigured(): boolean {
@@ -15,7 +15,7 @@ function assertConfigured() {
   }
 }
 
-/** Normalizes a Rwandan phone number to the MSISDN format MTN expects, e.g. "250788123456". */
+/** Normalizes a Rwandan phone number to the MSISDN format MTN expects, e.g. "250788123456" */
 export function normalizeRwandaMsisdn(rawPhone: string): string {
   const digits = rawPhone.replace(/[^\d]/g, '');
   if (digits.startsWith('250')) return digits;
@@ -46,7 +46,7 @@ async function getAccessToken(): Promise<string> {
   return cachedToken.value;
 }
 
-/** Triggers the "Request to Pay" prompt on the payer's phone. Resolves once MTN accepts the request (202) - not once it's approved. */
+/** Triggers the "Request to Pay" prompt on the payer's phone */
 export async function requestToPay(params: {
   amount: number;
   phoneNumber: string;
@@ -85,7 +85,7 @@ export async function requestToPay(params: {
 
 export type MomoStatus = 'PENDING' | 'SUCCESSFUL' | 'FAILED';
 
-/** Polls MTN for the current status of a previously-submitted request-to-pay. */
+/** Polls MTN for the current status of a previously-submitted request-to-pay */
 export async function getTransactionStatus(referenceId: string): Promise<{ status: MomoStatus; reason?: string }> {
   assertConfigured();
   const token = await getAccessToken();

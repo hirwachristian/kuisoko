@@ -15,7 +15,7 @@ const STATE_META: Record<CouponState, { label: string; tone: Tone }> = {
   'used-up': { label: 'Used up', tone: 'amber' },
 };
 
-/** What a shopper would experience right now if they typed this code at checkout. */
+/** What a shopper would experience right now if they typed this code at checkout */
 const couponState = (c: Coupon): CouponState => {
   if (c.expiresAt && new Date(c.expiresAt).getTime() < Date.now()) return 'expired';
   if (c.usageLimit !== null && c.usageCount >= c.usageLimit) return 'used-up';
@@ -34,7 +34,7 @@ const FILTERS: { value: 'all' | CouponState; label: string }[] = [
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Human countdown for an upcoming expiry: "in 3 days", "today". */
+/** Human countdown for an upcoming expiry: "in 3 days", "today" */
 const expiresIn = (iso: string) => {
   const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
   if (days <= 0) return 'today';
@@ -120,7 +120,7 @@ const AdminManageCoupons: React.FC = () => {
           discountValue: value,
           minOrderAmount: minOrderAmount ? parseFloat(minOrderAmount) : 0,
           usageLimit: usageLimit ? parseInt(usageLimit, 10) : null,
-          // The picked day is the last day the code works: it expires at the end of that day, Kigali time.
+          // The picked day is the last day the code works: it expires at the end of that day, Kigali time
           expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59+02:00`).toISOString() : null,
         }),
       }, token);
@@ -174,7 +174,7 @@ const AdminManageCoupons: React.FC = () => {
   const discountLabel = (type: 'percentage' | 'fixed', value: number) =>
     type === 'percentage' ? `${Number(value)}% off` : `${getFormattedPrice(Number(value))} off`;
 
-  // Plain-language summary of the coupon being typed, shown under the form.
+  // Plain-language summary of the coupon being typed, shown under the form
   const previewValue = parseFloat(discountValue);
   const previewText = !isNaN(previewValue) && previewValue > 0
     ? [

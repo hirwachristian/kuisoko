@@ -8,7 +8,7 @@ const router = Router();
 
 const BANNER_COLUMNS = `id, message, expires_at AS "expiresAt", created_at AS "createdAt"`;
 
-// GET /api/announcements/banners - public: every currently-live banner (active and not yet expired)
+// GET /api/announcements/banners
 router.get('/banners', async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -22,7 +22,7 @@ router.get('/banners', async (_req, res, next) => {
   }
 });
 
-// PATCH /api/announcements/banners/:id - admin: turn off one specific banner
+// PATCH /api/announcements/banners/:id
 router.patch('/banners/:id', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(`UPDATE site_announcements SET is_active = false WHERE id = $1`, [req.params.id]);
@@ -37,13 +37,11 @@ const announcementSchema = z.object({
   subject: z.string().trim().min(1, 'Subject is required'),
   message: z.string().trim().min(1, 'Message is required'),
   showAsBanner: z.boolean().optional().default(false),
-  // Hours the banner should stay up before auto-expiring; omit/null for no expiry.
+  // Hours the banner should stay up before auto-expiring; omit/null for no expiry
   bannerDurationHours: z.number().positive().nullable().optional(),
 });
 
-// POST /api/announcements/send - admin: email a discount/special announcement to every active
-// newsletter subscriber (gated by app_settings.marketing_emails_enabled, "Push Alerts"), and/or
-// add it to the site banner list - visible until the admin turns it off or it expires.
+// POST /api/announcements/send
 router.post('/send', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = announcementSchema.safeParse(req.body);
   if (!parsed.success) {

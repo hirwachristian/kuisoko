@@ -3,10 +3,7 @@ import { motion, useInView } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useCountUp } from '../../hooks/useCountUp';
 
-// Shared building blocks for every admin page, so headers, cards, badges and empty states look
-// and behave the same everywhere instead of each page restyling them slightly differently.
-// Visual language: white cards on a slate-50 canvas, one brand accent (emerald), color reserved
-// for meaning (status, alerts) rather than decoration.
+// Shared building blocks for every admin page, so headers, cards, badges and empty states look and behave the same everywhere
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ');
 
@@ -14,12 +11,12 @@ export const cx = (...classes: (string | false | null | undefined)[]) => classes
  * Page shell
  * -------------------------------------------------------------------------------------------- */
 
-/** Standard top-of-page header: title, one-line description, and right-aligned actions. */
+/** Standard top-of-page header: title, one-line description, and right-aligned actions */
 export const PageHeader: React.FC<{
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
-  children?: React.ReactNode; // optional second row (filters, tabs)
+  children?: React.ReactNode; // optional second row
 }> = ({ title, description, actions, children }) => (
   <header className="border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur supports-[backdrop-filter]:bg-white/70 dark:supports-[backdrop-filter]:bg-slate-950/70 px-4 sm:px-6 lg:px-8 py-5 sticky top-16 lg:top-0 z-20">
     <div className="max-w-[1280px] mx-auto w-full flex flex-col gap-4">
@@ -35,7 +32,7 @@ export const PageHeader: React.FC<{
   </header>
 );
 
-/** Page body container - consistent max width and spacing under a PageHeader. */
+/** Page body container */
 export const PageBody: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
   <div className={cx('px-4 sm:px-6 lg:px-8 py-6 max-w-[1280px] mx-auto w-full flex flex-col gap-6', className)}>{children}</div>
 );
@@ -105,21 +102,16 @@ export type TabItem<T extends string> = {
   value: T;
   label: React.ReactNode;
   count?: number;
-  /** CSS color for a small status dot before the label. */
+  /** CSS color for a small status dot before the label */
   dot?: string;
-  /** Draw the count in amber when inactive, for "needs attention" tabs. */
+  /** Draw the count in amber when inactive, for "needs attention" tabs */
   highlight?: boolean;
   icon?: React.ElementType;
-  /** Render as a router link instead of a button. */
+  /** Render as a router link instead of a button */
   to?: string;
 };
 
-/**
- * Filter / section tabs. Phones, tablets and small laptops get wrapping chips, so every tab is
- * always visible (no hidden sideways scrolling); wide screens get underline tabs, which also
- * wrap instead of scrolling if they ever run out of room.
- * `inHeader` pulls the underline onto the PageHeader's bottom border.
- */
+/** Filter / section tabs */
 export function Tabs<T extends string>({
   items, value, onChange, inHeader = true, ariaLabel,
 }: {
@@ -172,7 +164,7 @@ export function Tabs<T extends string>({
   );
 }
 
-/** A pill-style segmented control, used for time ranges and list filters. */
+/** A pill-style segmented control, used for time ranges and list filters */
 export function SegmentedControl<T extends string>({
   value,
   onChange,
@@ -206,7 +198,7 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-/** Class for an <input type="checkbox"> drawn as an on/off switch. */
+/** Class for an <input type="checkbox"> drawn as an on/off switch */
 export const switchInputClass =
   "relative shrink-0 appearance-none w-9 h-5 rounded-full bg-slate-300 dark:bg-slate-600 checked:bg-emerald-500 dark:checked:bg-emerald-500 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 before:content-[''] before:absolute before:top-0.5 before:left-0.5 before:w-4 before:h-4 before:rounded-full before:bg-white before:shadow before:transition-transform checked:before:translate-x-4";
 
@@ -241,7 +233,7 @@ export const Badge: React.FC<{ tone?: Tone; dot?: boolean; children: React.React
   </span>
 );
 
-/** One distinct color per order status, so statuses can be told apart at a glance. */
+/** One distinct color per order status, so statuses can be told apart at a glance */
 export const ORDER_STATUS_TONE: Record<string, Tone> = {
   Pending: 'amber',
   Processing: 'blue',
@@ -250,7 +242,7 @@ export const ORDER_STATUS_TONE: Record<string, Tone> = {
   Cancelled: 'red',
   Returned: 'neutral',
 };
-/** Hex equivalents of ORDER_STATUS_TONE, for charts. */
+/** Hex equivalents of ORDER_STATUS_TONE, for charts */
 export const ORDER_STATUS_HEX: Record<string, string> = {
   Pending: '#f59e0b',
   Processing: '#3b82f6',
@@ -289,7 +281,7 @@ export const EmptyState: React.FC<{ icon?: React.ElementType; title: string; des
   </div>
 );
 
-/** Shared table styling - use on <th>/<td> so every admin table reads the same. */
+/** Shared table styling */
 export const th = 'px-3 sm:px-5 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap';
 export const td = 'px-3 sm:px-5 py-3.5 text-sm text-slate-700 dark:text-slate-300';
 export const theadRow = 'bg-slate-50/80 dark:bg-slate-950/50 border-y border-slate-100 dark:border-slate-800';
@@ -300,20 +292,16 @@ export const trHover = 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transiti
  * KPI stat card
  * -------------------------------------------------------------------------------------------- */
 
-/**
- * A KPI tile: label, big number (counts up on first view), an honest comparison against the
- * previous period, and an optional sparkline drawn from real daily values. All cards share one
- * neutral style - the number is the hero, not the card's background color.
- */
+/** A KPI tile: label, big number, an honest comparison against the previous period */
 export const StatCard: React.FC<{
   label: string;
   value: number;
   icon: React.ElementType;
   formatValue?: (n: number) => string;
-  /** Percent change vs. the previous period, computed by the caller. null = no baseline. */
+  /** Percent change vs. the previous period, computed by the caller. null = no baseline */
   trendPercent?: number | null;
   trendLabel?: string;
-  /** Secondary line under the number, e.g. "562 units in stock". */
+  /** Secondary line under the number, e.g. "562 units in stock" */
   hint?: React.ReactNode;
   sparkline?: number[];
 }> = ({ label, value, icon: Icon, formatValue, trendPercent, trendLabel = 'vs previous 7 days', hint, sparkline }) => {

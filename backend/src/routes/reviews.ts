@@ -13,7 +13,7 @@ const REVIEW_COLUMNS = `
   r.created_at AS date
 `;
 
-// GET /api/reviews - admin: every review across all products, for the notification feed
+// GET /api/reviews
 router.get('/', async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -27,7 +27,7 @@ router.get('/', async (_req, res, next) => {
 
 const hideSchema = z.object({ isHidden: z.boolean() });
 
-// PATCH /api/reviews/:id - admin: hide or unhide a review
+// PATCH /api/reviews/:id
 router.patch('/:id', async (req, res, next) => {
   const parsed = hideSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -45,7 +45,7 @@ router.patch('/:id', async (req, res, next) => {
   }
 });
 
-// PATCH /api/reviews/:id/read - admin: mark a review notification as read
+// PATCH /api/reviews/:id/read
 router.patch('/:id/read', async (req, res, next) => {
   try {
     const result = await pool.query(`UPDATE reviews SET is_unread = false WHERE id = $1`, [req.params.id]);
@@ -56,7 +56,7 @@ router.patch('/:id/read', async (req, res, next) => {
   }
 });
 
-// DELETE /api/reviews/:id - admin: permanently delete a review
+// DELETE /api/reviews/:id
 router.delete('/:id', async (req, res, next) => {
   try {
     const result = await pool.query(`DELETE FROM reviews WHERE id = $1`, [req.params.id]);

@@ -9,13 +9,11 @@ interface FlyingItem {
 }
 
 interface CartFlyContextValue {
-  /** Attach to the cart icon (Navbar) - the animation's landing spot. */
+  /** Attach to the cart icon */
   cartIconRef: React.RefObject<HTMLElement | null>;
-  /** Call from an "Add to Cart" click handler: the product image flies from `sourceElement`
-   * (typically the button itself) to the cart icon, then the cart badge bumps. */
+  /** Call from an "Add to Cart" click handler */
   flyToCart: (imageUrl: string, sourceElement: HTMLElement) => void;
-  /** Increments every time a fly animation lands - the cart badge watches this to replay its
-   * bump animation on each add, not just the first one. */
+  /** Increments every time a fly animation lands */
   cartBumpKey: number;
 }
 
@@ -59,8 +57,7 @@ export const CartFlyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [cartBumpKey, setCartBumpKey] = useState(0);
 
   const flyToCart = useCallback((imageUrl: string, sourceElement: HTMLElement) => {
-    // No cart icon on screen right now (e.g. hidden on an admin/dashboard route) - nothing
-    // sensible to animate toward, so skip it entirely rather than flying to nowhere.
+    // No cart icon on screen right now
     if (!cartIconRef.current) return;
     const startRect = sourceElement.getBoundingClientRect();
     setFlyingItems((prev) => [...prev, { id: Date.now() + Math.random(), imageUrl, startRect }]);

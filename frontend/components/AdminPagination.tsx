@@ -11,9 +11,7 @@ interface AdminPaginationProps {
   itemLabel: string; // e.g. "orders", "users", "products"
 }
 
-/** Shared pagination bar for admin list pages (Orders/Users/Products) - a "Showing X-Y of Z"
- * label plus Previous/Next and a truncated page-number row, all in one consistent, mobile-sized
- * component instead of each page re-implementing (and subtly re-diverging on) its own version. */
+/** Shared pagination bar for admin list pages */
 const AdminPagination: React.FC<AdminPaginationProps> = ({ currentPage, totalPages, onPageChange, totalItems, itemsPerPage, itemLabel }) => {
   if (totalItems === 0) return null;
   const startItem = Math.min(totalItems, (currentPage - 1) * itemsPerPage + 1);

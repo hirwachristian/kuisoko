@@ -6,8 +6,7 @@ export interface ShippingResult {
   isFreeShipping: boolean;
 }
 
-/** Computes the authoritative shipping fee for a district + order subtotal. Single source of
- * truth, used both by the public /shipping/calculate preview endpoint and by order creation. */
+/** Computes the authoritative shipping fee for a district + order subtotal */
 export async function calculateShippingFee(district: string, subtotal: number): Promise<ShippingResult> {
   const settingsResult = await pool.query(`SELECT free_shipping_threshold FROM shipping_settings WHERE id = 1`);
   const threshold = Number(settingsResult.rows[0]?.free_shipping_threshold ?? 0);

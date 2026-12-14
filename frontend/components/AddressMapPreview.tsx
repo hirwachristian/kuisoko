@@ -9,10 +9,7 @@ interface AddressMapPreviewProps {
   className?: string;
 }
 
-// A small, honest "here's where this is" map - one static pin, no live tracking. DeliveryMap.tsx
-// (this app's other Leaflet wrapper) always renders a moving bike-emoji marker since it's built
-// for tracking a rider in transit, which is the wrong metaphor for a saved address, so this is its
-// own much simpler mount instead of stretching that component to cover both.
+// A small, honest "here's where this is" map
 const AddressMapPreview: React.FC<AddressMapPreviewProps> = ({ lat, lng, label, className }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);

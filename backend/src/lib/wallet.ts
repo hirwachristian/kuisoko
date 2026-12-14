@@ -1,15 +1,10 @@
 import type { PoolClient } from 'pg';
 import { HttpError } from './httpError.js';
 
-// A payment method is treated as the wallet when its admin-configured name mentions "wallet" -
-// mirrors isMomoMethodName/isPaypackMethodName in frontend/pages/CartCheckout.tsx.
+// A payment method is treated as the wallet when its admin-configured name mentions "wallet"
 export const isWalletMethodName = (name: string) => /wallet/i.test(name);
 
-/** Adjusts a user's wallet balance and appends a ledger row, atomically. Must be called with a
- * client already inside withTransaction() - locks the user row first so two concurrent
- * spends/refunds/topups on the same account can never race each other into an inconsistent
- * balance. Throws (rolling back the whole transaction) if a negative `delta` would take the
- * balance below zero - insufficient funds are a hard stop, never an overdraft. */
+/** Adjusts a user's wallet balance and appends a ledger row, atomically */
 export async function adjustBalance(
   client: PoolClient,
   userId: string,
@@ -30,10 +25,7 @@ export async function adjustBalance(
   return next;
 }
 
-/** Refunds a cancelled/returned order's total back to the customer's wallet, if (and only if) it
- * was actually paid via the wallet - a no-op for every other payment method, and guarded by
- * wallet_refunded_at (mirrors restoreOrderStock's stock_restored_at guard) so a second Cancelled/
- * Returned transition on the same order never double-refunds it. */
+/** Refunds a cancelled/returned order's total back to the customer's wallet, if it was actually paid via the wallet */
 export async function refundWalletIfNeeded(client: PoolClient, orderId: string): Promise<void> {
   const locked = await client.query(
     `SELECT user_id AS "userId", total, order_number AS "orderNumber", payment_method AS "paymentMethod", payment_status AS "paymentStatus", wallet_refunded_at AS "walletRefundedAt"
@@ -44,7 +36,7 @@ export async function refundWalletIfNeeded(client: PoolClient, orderId: string):
   const order = locked.rows[0];
   if (order.walletRefundedAt) return;
   if (order.paymentStatus !== 'paid' || !order.paymentMethod || !isWalletMethodName(order.paymentMethod)) return;
-  if (!order.userId) return; // shouldn't happen - wallet payment requires an account - but never crash a status update over it
+  if (!order.userId) return; // shouldn't happen
 
   await adjustBalance(client, order.userId, Number(order.total), {
     type: 'refund',

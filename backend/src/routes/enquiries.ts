@@ -19,7 +19,7 @@ const createEnquirySchema = z.object({
   message: z.string().trim().min(1, 'Message is required'),
 });
 
-// POST /api/enquiries - public: submit the Contact Us form
+// POST /api/enquiries
 router.post('/', enquiryLimiter, async (req, res, next) => {
   const parsed = createEnquirySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -39,7 +39,7 @@ router.post('/', enquiryLimiter, async (req, res, next) => {
 
 router.use(authenticate, requireAdmin);
 
-// GET /api/enquiries - admin: every enquiry, newest first
+// GET /api/enquiries
 router.get('/', async (_req, res, next) => {
   try {
     const result = await pool.query(`SELECT ${ENQUIRY_COLUMNS} FROM enquiries ORDER BY created_at DESC`);
@@ -49,7 +49,7 @@ router.get('/', async (_req, res, next) => {
   }
 });
 
-// GET /api/enquiries/unread-count - admin: badge count for the sidebar
+// GET /api/enquiries/unread-count
 router.get('/unread-count', async (_req, res, next) => {
   try {
     const result = await pool.query(`SELECT COUNT(*)::int AS count FROM enquiries WHERE is_unread = true`);
@@ -59,7 +59,7 @@ router.get('/unread-count', async (_req, res, next) => {
   }
 });
 
-// GET /api/enquiries/:id - admin: view one enquiry, marks it read since it's being viewed now
+// GET /api/enquiries/:id
 router.get('/:id', async (req, res, next) => {
   try {
     const result = await pool.query(`SELECT ${ENQUIRY_COLUMNS} FROM enquiries WHERE id = $1`, [req.params.id]);
@@ -75,9 +75,7 @@ const replySchema = z.object({
   replyBody: z.string().trim().min(1, 'Reply message is required'),
 });
 
-// POST /api/enquiries/:id/reply - admin: email a reply to the address the visitor provided.
-// The reply only ever goes out by email - the visitor may not have (or be signed into) an
-// account, so there's no reliable in-app place to show them a response.
+// POST /api/enquiries/:id/reply
 router.post('/:id/reply', async (req, res, next) => {
   const parsed = replySchema.safeParse(req.body);
   if (!parsed.success) {

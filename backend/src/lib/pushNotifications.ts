@@ -1,10 +1,6 @@
 import { pool } from '../db.js';
 
-// Expo's push API needs no API key for basic sends (Expo brokers delivery to APNs/FCM using the
-// project credentials baked into the app itself) - just POST the token(s) + payload here. Mirrors
-// brevo.ts's pattern: best-effort, never throws, so a failed/unconfigured push never breaks the
-// request that triggered it (an order status update, a chat reply, etc. must still succeed even
-// if notifying the customer's phone fails).
+// Expo's push API needs no API key for basic sends
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 interface ExpoPushTicket {
@@ -13,9 +9,7 @@ interface ExpoPushTicket {
   details?: { error?: string };
 }
 
-/** Sends a push notification to every device a user has registered (there can be more than one -
- * see push_tokens' own comment). Tokens Expo reports as no longer valid are deleted so they stop
- * being tried on every future send. */
+/** Sends a push notification to every device a user has registered */
 export async function sendPushToUser(userId: string, title: string, body: string, data?: Record<string, unknown>): Promise<void> {
   try {
     const { rows } = await pool.query<{ token: string }>(`SELECT token FROM push_tokens WHERE user_id = $1`, [userId]);
@@ -39,7 +33,7 @@ export async function sendPushToUser(userId: string, title: string, body: string
       await pool.query(`DELETE FROM push_tokens WHERE token = ANY($1)`, [staleTokens]);
     }
   } catch (err) {
-    // Push delivery is best-effort, same as email - never let it break the caller.
+    // Push delivery is best-effort, same as email
     console.error('Error sending push notification:', err);
   }
 }

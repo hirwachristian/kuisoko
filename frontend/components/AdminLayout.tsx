@@ -14,7 +14,7 @@ type NavItem = {
   to: string;
   label: string;
   icon: React.ElementType;
-  /** Path prefix that marks this item active (defaults to `to`). */
+  /** Path prefix that marks this item active */
   match?: string;
   exact?: boolean;
   badge?: number;
@@ -23,7 +23,7 @@ type NavItem = {
 const COLLAPSE_KEY = 'kuisoko.admin.sidebarCollapsed';
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
-/** True at the `lg` breakpoint and up, where the sidebar is a static column that can collapse. */
+/** True at the `lg` breakpoint and up, where the sidebar is a static column that can collapse */
 const useIsDesktop = () => {
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches);
   useEffect(() => {
@@ -47,8 +47,7 @@ const CountBadge: React.FC<{ count: number; active?: boolean }> = ({ count, acti
     </span>
   ) : null;
 
-/** Hover label for the collapsed rail. Rendered with position: fixed so the nav's scroll
- * container can't clip it. */
+/** Hover label for the collapsed rail */
 type Tip = { label: string; count?: number; top: number; left: number } | null;
 
 const AdminLayout: React.FC = () => {
@@ -67,7 +66,7 @@ const AdminLayout: React.FC = () => {
   const [tip, setTip] = useState<Tip>(null);
   const mainRef = useRef<HTMLElement>(null);
 
-  // The icon-only rail is a desktop thing; the phone drawer always shows full labels.
+  // The icon-only rail is a desktop thing; the phone drawer always shows full labels
   const rail = collapsed && isDesktop;
 
   const toggleCollapsed = useCallback(() => {
@@ -79,7 +78,7 @@ const AdminLayout: React.FC = () => {
     });
   }, []);
 
-  // "[" toggles the sidebar, unless the admin is typing somewhere.
+  // "[" toggles the sidebar, unless the admin is typing somewhere
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -93,7 +92,7 @@ const AdminLayout: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleCollapsed]);
 
-  // Close the mobile sidebar automatically whenever the admin navigates to a new page.
+  // Close the mobile sidebar automatically whenever the admin navigates to a new page
   useEffect(() => {
     setIsMobileMenuOpen(false);
     setTip(null);
@@ -106,7 +105,7 @@ const AdminLayout: React.FC = () => {
     mainRef.current?.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // Not logged in or not an admin - straight to sign-in, no unauthorized-message page to land on.
+  // Not logged in or not an admin
   if (!user || user.role !== 'admin') {
     return <Navigate to="/signin" replace />;
   }
@@ -154,7 +153,7 @@ const AdminLayout: React.FC = () => {
     .map((w) => w[0]!.toUpperCase())
     .join('');
 
-  /** Props that show the floating label next to an element while the sidebar is a rail. */
+  /** Props that show the floating label next to an element while the sidebar is a rail */
   const tipProps = (label: string, count?: number) =>
     rail
       ? {
@@ -174,7 +173,7 @@ const AdminLayout: React.FC = () => {
   const railButton = 'relative flex items-center justify-center w-10 h-9 rounded-lg text-slate-400 dark:text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40';
   const footerLink = 'group flex items-center gap-3 h-10 px-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white transition-colors';
 
-  /** The rounded tile each nav icon sits in - solid green when its page is open. */
+  /** The rounded tile each nav icon sits in */
   const IconTile: React.FC<{ icon: React.ElementType; active?: boolean; big?: boolean }> = ({ icon: Icon, active, big }) => (
     <span
       className={cx(
@@ -212,9 +211,7 @@ const AdminLayout: React.FC = () => {
   const collapseLabel = rail ? 'Expand sidebar' : 'Collapse sidebar';
 
   return (
-    // 100dvh tracks the phone's visible height as the browser's address bar shows/hides; plain
-    // 100vh (h-screen, kept as the fallback) is taller than the visible area on mobile, which makes
-    // the whole admin jump while scrolling. `admin-shell` hooks the no-zoom-on-focus rule in index.css.
+    // 100dvh tracks the phone's visible height as the browser's address bar shows/hides
     <div className="admin-shell flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100" style={{ height: '100dvh' }}>
       {/* Backdrop - mobile only, shown behind the sidebar drawer while it's open */}
       {isMobileMenuOpen && (
@@ -263,7 +260,7 @@ const AdminLayout: React.FC = () => {
               </div>
             </Link>
             <div className="flex items-center gap-0.5">
-              {/* Desktop bell - mobile gets its own copy in the top bar below. */}
+              {/* Desktop bell */}
               <BellButton className="hidden lg:flex" />
               <button
                 onClick={toggleCollapsed}
@@ -409,10 +406,9 @@ const AdminLayout: React.FC = () => {
         </div>
       </aside>
 
-      {/* Main content - min-w-0 lets this flex item shrink to the viewport on mobile; overflow-x-
-          hidden stops wide tables from making this scroll container rubber-band sideways. */}
+      {/* Main content */}
       <main ref={mainRef} className="flex-1 min-w-0 flex flex-col overflow-y-auto overflow-x-hidden overscroll-y-contain">
-        {/* Mobile-only top bar: the sidebar is off-screen below lg until the hamburger opens it. */}
+        {/* Mobile-only top bar: the sidebar is off-screen below lg until the hamburger opens it */}
         <div className="lg:hidden flex items-center justify-between px-3 h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-1">
             <button
@@ -445,8 +441,7 @@ const AdminLayout: React.FC = () => {
         </div>
       )}
 
-      {/* Rendered outside <aside> deliberately - the sidebar is translated off-screen on mobile,
-          and a CSS transform on an ancestor would drag this fixed-position panel with it. */}
+      {/* Rendered outside <aside> deliberately */}
       <AnimatePresence>
         {showNotifications && <NotificationPanel onClose={() => setShowNotifications(false)} />}
       </AnimatePresence>

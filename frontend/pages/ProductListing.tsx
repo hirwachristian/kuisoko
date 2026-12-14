@@ -10,7 +10,7 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { getPageNumbers, getProductThumbnail } from '../utils';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
-const ITEMS_PER_PAGE = 6; // 2 rows of 3 products (grid view, desktop width)
+const ITEMS_PER_PAGE = 6; // 2 rows of 3 products
 const MAX_PRICE_RWF = 1000000; // Upper bound for the price filter, in RWF
 
 const ProductListing: React.FC = () => {
@@ -18,8 +18,7 @@ const ProductListing: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  // Set by the navbar's "search by photo" feature - when present, the grid below shows exactly
-  // these (already similarity-ranked) products instead of the usual category/query filtering.
+  // Set by the navbar's "search by photo" feature
   const imageSearchProducts = (location.state as { imageSearchProducts?: Product[] } | null)?.imageSearchProducts;
   const categoryParam = searchParams.get('category');
   const subCategoryParam = searchParams.get('subCategory');
@@ -35,8 +34,7 @@ const ProductListing: React.FC = () => {
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(categoryParam);
   const [selectedSubCategory, setSelectedSubCategory] = useState<string | null>(subCategoryParam);
-  // Which sidebar categories currently have their sub-category dropdown open - starts with
-  // whichever category is already selected (if any) expanded, so its sub-categories are visible.
+  // Which sidebar categories currently have their sub-category dropdown open
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
     () => new Set(categoryParam ? [categoryParam] : [])
   );
@@ -54,9 +52,7 @@ const ProductListing: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  // The category tree + price range filters below only ever showed on desktop (the sidebar was
-  // `hidden md:block`) - phones had no way to browse by category at all. This drives a slide-in
-  // drawer, on top of the same sidebar, that surfaces the identical content on mobile.
+  // The category tree + price range filters below only ever showed on desktop
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   useBodyScrollLock(isMobileFiltersOpen);
 
@@ -65,10 +61,9 @@ const ProductListing: React.FC = () => {
     setSelectedSubCategory(subCategoryParam);
     setSearchQuery(queryParam || '');
     setCurrentPage(1);
-    // Hide suggestions when category or query changes from external sources (like navbar)
+    // Hide suggestions when category or query changes from external sources
     setShowSuggestions(false);
-    // Auto-expand the sidebar dropdown for whichever category the URL now points to, so arriving
-    // here from a category/sub-category link elsewhere shows its dropdown already open.
+    // Auto-expand the sidebar dropdown for whichever category the URL now points
     if (categoryParam) {
       setExpandedCategories(prev => (prev.has(categoryParam) ? prev : new Set(prev).add(categoryParam)));
     }
@@ -79,7 +74,6 @@ const ProductListing: React.FC = () => {
     const lowerQuery = query.toLowerCase();
     const uniqueSuggestions = new Set<string>();
     // Only recommend in-stock products whose name actually starts with what's typed so far
-    // (case-insensitive) - not any substring match anywhere in the name/description.
     products.forEach(product => {
       if (product.stock > 0 && product.name.toLowerCase().startsWith(lowerQuery)) {
         uniqueSuggestions.add(product.name);
@@ -94,8 +88,7 @@ const ProductListing: React.FC = () => {
   const handleBlur = () => setTimeout(() => setShowSuggestions(false), 100); // Delay to allow click on suggestion
 
   const filteredProducts = useMemo(() => {
-    // Photo search results are already ranked by visual similarity - show exactly those,
-    // bypassing the usual category/price/text filters entirely.
+    // Photo search results are already ranked by visual similarity
     if (imageSearchProducts) return imageSearchProducts;
     return products.filter(p => { // Use products from context
       const matchCat = selectedCategory ? p.category === selectedCategory : true;
@@ -120,8 +113,7 @@ const ProductListing: React.FC = () => {
     currentPage * ITEMS_PER_PAGE
   );
 
-  // No scroll-to-top - changing pages should just swap the grid's contents in place, the same
-  // way the admin list pages' pagination already works, not jump the viewport back to the top.
+  // No scroll-to-top
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
   };
@@ -151,8 +143,7 @@ const ProductListing: React.FC = () => {
 
   const maxPriceDisplay = getFormattedPrice(priceRange[1]);
 
-  // Shared between the desktop sidebar and the mobile drawer below, so both stay pixel-for-pixel
-  // identical (and both filter the exact same live state) instead of drifting into two versions.
+  // Shared between the desktop sidebar and the mobile drawer below, so both stay pixel-for-pixel identical
   const filterFieldsContent = (
     <div className="space-y-8">
       <div>
@@ -243,23 +234,16 @@ const ProductListing: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-10">
-      {/* Same structure as the admin sidebar: the sidebar lives outside the scrolling area, only
-          the content next to it scrolls internally within its own bounded height - so nothing
-          about the sidebar's position or size can ever depend on how much content (or how little)
-          is in the results pane. The row itself sticks below the navbar while in view; only the
-          product grid inside it scrolls, and pagination/footer are reached by scrolling past it. */}
+      {/* Same structure as the admin sidebar */}
       <div className="flex flex-col md:flex-row md:sticky md:top-[var(--header-offset,6rem)] md:h-[calc(100vh_-_var(--header-offset,6rem))] gap-8">
-        {/* md:h-full + overflow-y-auto: only kicks in if expanding several categories' dropdowns
-            at once makes the sidebar taller than the available space - otherwise inert. */}
+        {/* md:h-full + overflow-y-auto: only kicks in if expanding several categories' dropdowns at once makes the sidebar taller than the available space */}
         <aside className="w-full md:w-64 md:h-full md:overflow-y-auto flex-shrink-0 space-y-8">
           <div className="hidden md:block bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm p-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Filter size={18} /> {t('shop_filters')}
               </h2>
-              {/* Always rendered (never mounted/unmounted) so this row's height and the sidebar
-                  below it never shifts based on whether any filter happens to be active - just
-                  hidden visually and non-interactive when there's nothing to reset. */}
+              {/* Always rendered so this row's height and the sidebar below it never shifts based on whether any filter happens to be active */}
               <button
                 onClick={clearFilters}
                 className={`text-xs font-bold text-emerald-700 hover:text-orange-500 transition-opacity ${hasActiveFilters ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
@@ -274,9 +258,7 @@ const ProductListing: React.FC = () => {
           </div>
         </aside>
 
-        {/* Mobile Filters Drawer - the sidebar above is desktop-only (hidden md:block); this
-            surfaces the exact same category tree + price range on phones via a slide-in panel,
-            since there was previously no way to browse by category on mobile at all. */}
+        {/* Mobile Filters Drawer */}
         <div className={`fixed inset-0 z-50 md:hidden ${isMobileFiltersOpen ? '' : 'pointer-events-none'}`}>
           <div
             className={`absolute inset-0 bg-slate-900/50 transition-opacity duration-300 ${isMobileFiltersOpen ? 'opacity-100' : 'opacity-0'}`}
@@ -322,9 +304,7 @@ const ProductListing: React.FC = () => {
         </div>
 
         <div className="flex-1 md:h-full md:overflow-y-auto md:pr-1">
-          {/* Always rendered (not just when a category is selected) so the search bar/grid below it
-              always starts at the same vertical position, whether browsing "All Items" or any
-              category - with or without products - instead of the page shifting depending on state. */}
+          {/* Always rendered so the search bar/grid below it always starts at the same vertical position */}
           {imageSearchProducts ? (
             <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
               <h1 className="text-2xl font-black text-slate-900 dark:text-emerald-50 flex items-center gap-2">

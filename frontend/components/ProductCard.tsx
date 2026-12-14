@@ -9,17 +9,12 @@ import { getStockLevel, resizedImage } from '../utils';
 import RatingBreakdownPopover from './RatingBreakdownPopover';
 
 interface ProductCardProps {
-  // Temporarily define product with a single 'image' string for this component's needs.
-  // The parent component is responsible for providing the primary image.
+  // Temporarily define product with a single 'image' string for this component's needs
   product: Product & { image: string };
   isWishlist?: boolean;
-  /** 'grid' (default) is the usual vertical card; 'list' lays the same content out horizontally
-   * (thumbnail on the left, details filling the rest of the row) for list-view results. */
+  /** 'grid' is the usual vertical card; 'list' lays the same content out horizontally for list-view results */
   variant?: 'grid' | 'list';
-  /** True for the first handful of cards in a grid - the ones actually visible without scrolling.
-   * Those should load eagerly (and at high fetch priority) same as any other above-the-fold
-   * image, instead of lazily like a card further down the same grid that isn't on screen yet -
-   * lazy-loading everything delays the very image a visitor sees first. */
+  /** True for the first handful of cards in a grid */
   priority?: boolean;
 }
 
@@ -31,11 +26,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, 
   const stockLevel = getStockLevel(product.stock);
   const isList = variant === 'list';
   const location = useLocation();
-  // Carried on the link rather than relied on via navigate(-1) on the other end: this card
-  // renders in a lot of different contexts (Home's featured carousel, the Shop grid with its
-  // filters, wishlist, similar products on another product's own page...), and each needs the
-  // product page's "back" to return to *this* exact page - the browser history stack alone can't
-  // reliably tell those apart if anything else navigated in between.
+  // Carried on the link rather than relied on via navigate on the other end
   const returnTo = `${location.pathname}${location.search}`;
 
   const ratingRef = useRef<HTMLDivElement>(null);
@@ -129,10 +120,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, isWishlist = false, 
             <span className="text-sm sm:text-lg font-black text-slate-900 dark:text-emerald-100 tracking-tight truncate">
               {getFormattedPrice(product.price * (1 - (product.discount || 0) / 100))}
             </span>
-            {/* Always rendered (never mounted/unmounted) so the price block - and everything
-                below it, like the Buy button - lands at the same height whether or not this
-                particular card has a discount, instead of shorter cards looking uneven next to
-                taller discounted ones in the same grid row. */}
+            {/* Always rendered so the price block */}
             <span className={`text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 line-through ${hasDiscount ? '' : 'invisible'}`}>
               {getFormattedPrice(product.price)}
             </span>

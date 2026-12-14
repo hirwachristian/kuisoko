@@ -21,9 +21,7 @@ const createReturnSchema = z.object({
   reason: z.string().trim().min(1, 'A reason is required.').max(1000),
 });
 
-// POST /api/returns - authenticated: a customer requests a return on one of their own Delivered
-// orders. Only Delivered orders are eligible - matches the standard e-commerce assumption that a
-// return is about an item you actually received, not one still in transit or already cancelled.
+// POST /api/returns
 router.post('/', authenticate, async (req, res, next) => {
   const parsed = createReturnSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -52,9 +50,7 @@ router.post('/', authenticate, async (req, res, next) => {
   }
 });
 
-// PATCH /api/returns/:id/acknowledge - authenticated: the order's owner dismisses the "your return
-// was approved/rejected" flag once they've seen the resolution - not admin-gated, unlike everything
-// below, since this belongs to the customer who filed the request.
+// PATCH /api/returns/:id/acknowledge
 router.patch('/:id/acknowledge', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -71,7 +67,7 @@ router.patch('/:id/acknowledge', authenticate, async (req, res, next) => {
 
 router.use(authenticate, requireAdmin);
 
-// GET /api/returns - admin: every return request, newest first
+// GET /api/returns
 router.get('/', async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -83,7 +79,7 @@ router.get('/', async (_req, res, next) => {
   }
 });
 
-// GET /api/returns/unread-count - admin: badge count for the notification bell
+// GET /api/returns/unread-count
 router.get('/unread-count', async (_req, res, next) => {
   try {
     const result = await pool.query(`SELECT COUNT(*)::int AS count FROM return_requests WHERE is_unread = true`);
@@ -93,8 +89,7 @@ router.get('/unread-count', async (_req, res, next) => {
   }
 });
 
-// PATCH /api/returns/:id/read - admin: dismiss the "new return request" notification without
-// resolving it (matches the same pattern as orders' own /:id/read)
+// PATCH /api/returns/:id/read
 router.patch('/:id/read', async (req, res, next) => {
   try {
     const result = await pool.query(`UPDATE return_requests SET is_unread = false WHERE id = $1`, [req.params.id]);
@@ -110,11 +105,7 @@ async function fetchReturnRequest(id: string) {
   return result.rows[0] ?? null;
 }
 
-// POST /api/returns/:id/approve - admin: approve a pending request - marks the order Returned,
-// restores the stock it held (product + variant, same as a cancellation), and lets any pending
-// back-in-stock signups fire if this pushes a product back above zero. There's no live payment
-// gateway in this app to push real money back through, so this is the resolution itself, not a
-// trigger for a separate refund step.
+// POST /api/returns/:id/approve
 router.post('/:id/approve', async (req, res, next) => {
   try {
     const orderId = await withTransaction(async (client) => {
@@ -151,8 +142,7 @@ const rejectSchema = z.object({
   note: z.string().trim().min(1, 'A reason for the customer is required.').max(1000),
 });
 
-// POST /api/returns/:id/reject - admin: reject with a reason shown back to the customer - no
-// order or stock changes.
+// POST /api/returns/:id/reject
 router.post('/:id/reject', async (req, res, next) => {
   const parsed = rejectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });

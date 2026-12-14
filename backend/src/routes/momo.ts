@@ -13,8 +13,7 @@ const requestSchema = z.object({
   phoneNumber: z.string().trim().min(9, 'A valid phone number is required'),
 });
 
-// POST /api/momo/request-to-pay - guest checkout allowed, mirroring guest order creation.
-// Triggers the MTN MoMo approval prompt on the customer's phone for the order's total.
+// POST /api/momo/request-to-pay
 router.post('/request-to-pay', momoRequestLimiter, optionalAuthenticate, async (req, res, next) => {
   if (!isMomoConfigured()) {
     return res.status(503).json({ error: 'Mobile money payment is not configured on this server yet.' });
@@ -28,8 +27,7 @@ router.post('/request-to-pay', momoRequestLimiter, optionalAuthenticate, async (
     const order = orderResult.rows[0];
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order has already been paid.' });
-    // Its stock has already been released (e.g. expired unpaid - see lib/orderExpiry.ts), so taking
-    // payment now could charge for items that are no longer reserved.
+    // Its stock has already been released
     if (order.status === 'Cancelled') {
       return res.status(409).json({ error: 'This order was cancelled because payment was not received in time. Please place your order again.' });
     }
@@ -55,7 +53,7 @@ router.post('/request-to-pay', momoRequestLimiter, optionalAuthenticate, async (
   }
 });
 
-// GET /api/momo/status/:referenceId - poll for approval status; marks the order paid/failed once resolved.
+// GET /api/momo/status/:referenceId
 router.get('/status/:referenceId', optionalAuthenticate, async (req, res, next) => {
   try {
     const txResult = await pool.query(
@@ -72,7 +70,7 @@ router.get('/status/:referenceId', optionalAuthenticate, async (req, res, next) 
     const { status, reason } = await getTransactionStatus(req.params.referenceId);
     if (status !== 'PENDING') {
       await withTransaction(async (client) => {
-        // First settle wins: overlapping polls must not each mark the order (see settleTopup).
+        // First settle wins: overlapping polls must not each mark the order
         const claimed = await client.query(
           `UPDATE momo_transactions SET status = $1, reason = $2 WHERE id = $3 AND status = 'PENDING' RETURNING id`,
           [status, reason ?? null, tx.id]

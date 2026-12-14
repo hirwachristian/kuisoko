@@ -29,12 +29,7 @@ const Navbar = () => {
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
-  // Banner + nav are wrapped together as a single sticky unit (below) so the announcement
-  // marquee stays fixed too, not just the nav bar - but that makes the fixed header's total
-  // height variable (the banner is 0px whenever there are no live announcements). Measuring it
-  // live, rather than hardcoding it, is what lets the About/Contact scroll offset and the
-  // section-detection threshold below stay correct in both cases instead of drifting out of sync
-  // the moment an announcement is added or removed.
+  // Banner + nav are wrapped together as a single sticky unit so the announcement marquee stays fixed too, not just the nav bar
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(96);
 
@@ -52,16 +47,10 @@ const Navbar = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Without this, swiping inside the mobile menu's own scrollable list "chains" past its end -
-  // once you hit the bottom of the menu's content, the rest of the touch gesture's momentum
-  // scrolls the page underneath, dragging the whole site down to the footer while the menu (an
-  // absolutely-positioned overlay, not the page) appears to just vanish. Locking body scroll
-  // while the menu is open means there's nothing underneath left to scroll into.
+  // Without this, swiping inside the mobile menu's own scrollable list "chains" past its end
   useBodyScrollLock(isMenuOpen);
 
-  // Lets a shopper snap/pick a photo of a product and finds visually similar items in the
-  // catalog via the backend's perceptual-hash comparison, then hands the results to the Shop
-  // page the same way the cross-page About/Contact scroll does - via router state.
+  // Lets a shopper snap/pick a photo of a product and finds visually similar items in the catalog via the backend's perceptual-hash comparison, then hands the results to the Shop page the same way the cross-page About/Contact scroll does
   const handleImageSearch = async (file: File) => {
     setIsSearchingByImage(true);
     setIsMenuOpen(false);
@@ -90,10 +79,7 @@ const Navbar = () => {
     if (file) handleImageSearch(file);
   };
 
-  // Top-level nav links: categories now live only in the Shop page's sidebar (with their own
-  // dropdowns there), so the navbar itself just links out to the main sections of the site.
-  // About Us / Contact Us also live as sections on the Home page itself (id="about"/"contact") -
-  // when we're already on Home, clicking them smooth-scrolls down instead of reloading the page.
+  // Top-level nav links: categories now live only in the Shop page's sidebar
   const navLinks: { to: string; labelKey: string; exact: boolean; sectionId?: string }[] = [
     { to: '/', labelKey: 'nav_home', exact: true },
     { to: '/shop', labelKey: 'nav_products', exact: false },
@@ -101,30 +87,15 @@ const Navbar = () => {
     { to: '/contact', labelKey: 'nav_contact_us', exact: false, sectionId: 'contact' },
   ];
 
-  // On the Home page, About/Contact are in-page sections rather than separate routes, so the
-  // pathname alone can't tell us which nav link should be highlighted - it stays "/" the whole
-  // time. Track which section is actually scrolled into view instead, so the active indicator
-  // doesn't stay stuck on "Home" once the user has scrolled past it.
+  // On the Home page, About/Contact are in-page sections rather than separate routes, so the pathname alone can't tell us
   const [activeHomeSection, setActiveHomeSection] = useState<'home' | 'about' | 'contact'>('home');
-  // While a nav click is driving a smooth scroll, ignore intermediate scroll-position updates -
-  // otherwise the sections the animation passes through on its way to the target fight with the
-  // clicked target before it settles. Cleared once scrolling has genuinely gone quiet (no scroll
-  // events for a beat), rather than a guessed fixed delay - a long scroll can easily run past a
-  // fixed timeout, letting an in-flight position overwrite the correct, just-clicked target.
+  // While a nav click is driving a smooth scroll, ignore intermediate scroll-position updates
   const suppressScrollSyncRef = useRef(false);
   const scrollSettleTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (location.pathname !== '/') return;
-    // Checking each section's top edge against the sticky header's height is more reliable than
-    // an IntersectionObserver band here - a band narrow enough to distinguish "which section" can
-    // simply never overlap a section shorter than the viewport, leaving it permanently undetected.
-    // Both sections scroll-margin to var(--header-offset) (see below), so scrollIntoView settles
-    // with their top there, not at 0 - the threshold has to clear that or the just-scrolled-to
-    // section never registers as reached, silently falling through to whatever the previous
-    // section's (now off-screen, negative-top) check happens to match instead. The +28 cushion
-    // beyond the measured header height matches what was previously hardcoded (140 vs a 112px
-    // scroll-margin) - just measured live now instead of assumed.
+    // Checking each section's top edge against the sticky header's height is more reliable than an IntersectionObserver band here
     const NAVBAR_OFFSET = headerHeight + 28;
     const computeFromScrollPosition = () => {
       const aboutTop = document.getElementById('about')?.getBoundingClientRect().top;
@@ -134,38 +105,21 @@ const Navbar = () => {
       } else if (aboutTop !== undefined && aboutTop <= NAVBAR_OFFSET) {
         setActiveHomeSection('about');
       } else {
-        // Contact is the last section before the footer - on a page/viewport short enough that
-        // there isn't much room below it, its own check above can never succeed even once
-        // genuinely scrolled all the way down to it, so this is reached as a fallback. Must stay
-        // last, checked only once neither section's own position matched - checking it first (as
-        // this used to) meant a page short enough that About also sits close to the bottom (e.g.
-        // a shorter mobile viewport) would credit Contact just for being near the end, even while
-        // About's own top was still the one actually in view.
+        // Contact is the last section before the footer
         const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
         setActiveHomeSection(nearBottom && document.getElementById('contact') ? 'contact' : 'home');
       }
     };
     const handleScroll = () => {
       if (scrollSettleTimerRef.current) window.clearTimeout(scrollSettleTimerRef.current);
-      // Only clears the suppression flag here, deliberately not also forcing a recompute - a
-      // clicked link's own target (About) can be short enough that, once landed on, Contact's
-      // top *also* now clears the "near top" threshold right behind it. Contact is checked first
-      // below (correct for organic scrolling - the later section you've scrolled past should
-      // win), so an immediate recompute right as a click-driven scroll settles could flip the
-      // highlight to Contact despite About being what was actually clicked. Once genuinely-organic
-      // scrolling resumes, the unsuppressed call further down already keeps this in sync in
-      // real time - this timer only needs to stop blocking it, not jump ahead of it.
+      // Only clears the suppression flag here, deliberately not also forcing a recompute
       scrollSettleTimerRef.current = window.setTimeout(() => {
         suppressScrollSyncRef.current = false;
       }, 150);
       if (suppressScrollSyncRef.current) return;
       computeFromScrollPosition();
     };
-    // Also gated by suppression - reattaches whenever pathname changes, including the moment a
-    // pending cross-page About/Contact click's navigate('/') lands, and this unconditional first
-    // call would otherwise evaluate against whatever scroll position leaked over from the
-    // previous page (skipScrollReset leaves it wherever it was) before that click's own scroll
-    // has had a chance to run.
+    // Also gated by suppression
     if (!suppressScrollSyncRef.current) computeFromScrollPosition();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
@@ -174,17 +128,13 @@ const Navbar = () => {
     };
   }, [location.pathname, headerHeight]);
 
-  // Sets the highlight immediately on click; suppression above clears itself once the scroll
-  // animation this triggers has actually finished.
+  // Sets the highlight immediately on click
   const activateHomeSection = (section: 'home' | 'about' | 'contact') => {
     suppressScrollSyncRef.current = true;
     setActiveHomeSection(section);
   };
 
-  // Scrolls a section to just below the fixed header, computed directly from the header's
-  // current measured height rather than leaning on CSS scroll-margin-top + scrollIntoView to
-  // cooperate - one less thing (a CSS custom property landing in time, browser scroll-margin
-  // support) that has to line up correctly for a click to visibly do anything.
+  // Scrolls a section to just below the fixed header, computed directly from the header's current measured height
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -203,19 +153,13 @@ const Navbar = () => {
     return exact ? location.pathname === to : location.pathname.startsWith(to);
   };
 
-  // When About/Contact is clicked from some other page (Shop, Cart, etc.), we navigate to Home
-  // first and smooth-scroll to the section once it has actually mounted there - this element
-  // won't exist yet the instant we navigate, so we poll for it a few frames rather than guessing
-  // a fixed delay.
+  // When About/Contact is clicked from some other page
   const [pendingSection, setPendingSection] = useState<string | null>(null);
 
   useEffect(() => {
     if (!pendingSection || location.pathname !== '/') return;
 
-    // Once the target section exists in the DOM, its layout still isn't necessarily final the
-    // very same frame - it can be mounting inside the page-transition's enter animation, whose
-    // transform briefly affects getBoundingClientRect(). One more animation frame after it
-    // appears is enough for that to settle before we measure and scroll.
+    // Once the target section exists in the DOM, its layout still isn't necessarily final the very same frame
     const scrollOnceSettled = (el: HTMLElement) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -232,9 +176,7 @@ const Navbar = () => {
       return;
     }
 
-    // Not mounted yet (e.g. still mid page-transition exit animation) - watch for it rather than
-    // polling a fixed number of frames, so this can't silently give up before a slower transition
-    // or a loading state finishes.
+    // Not mounted yet
     const observer = new MutationObserver(() => {
       const el = document.getElementById(pendingSection);
       if (el) {
@@ -243,7 +185,7 @@ const Navbar = () => {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    // Still bounded, so a target id that will genuinely never exist doesn't watch forever.
+    // Still bounded, so a target id that will genuinely never exist doesn't watch forever
     const giveUpTimer = window.setTimeout(() => {
       observer.disconnect();
       setPendingSection(null);
@@ -259,19 +201,11 @@ const Navbar = () => {
     if (link.sectionId) {
       e.preventDefault();
       const wasMobileMenuOpen = isMenuOpen;
-      // Suppress the scroll-position sync for the *entire* click-to-settle window, not just from
-      // partway through it - closing the mobile menu releases useBodyScrollLock, whose cleanup
-      // jumps the page back to wherever it was when the menu opened (an instant, un-smooth
-      // window.scrollTo on the next commit). That restore's own scroll event was landing while
-      // still unsuppressed and resyncing the highlight to that stale position, which then got
-      // clobbered again by whatever the *next* real scroll happened to settle near - explaining
-      // a highlight that matched neither the old nor the new section. Nothing gets a chance to
-      // recompute now until this click's own target has actually been applied, below.
+      // Suppress the scroll-position sync for the *entire* click-to-settle window, not just from partway through it
       suppressScrollSyncRef.current = true;
       setIsMenuOpen(false);
       if (location.pathname === '/') {
-        // Waiting a frame after the menu-close lets its restorative scroll happen first, so this
-        // scroll is the one left standing rather than getting raced and overwritten by it.
+        // Waiting a frame after the menu-close lets its restorative scroll happen first, so this scroll is the one left standing
         const runScroll = () => {
           scrollToSection(link.sectionId!);
           activateHomeSection(link.sectionId as 'about' | 'contact');
@@ -283,24 +217,19 @@ const Navbar = () => {
         }
       } else {
         setPendingSection(link.sectionId);
-        // Tell MainLayout's route-change scroll reset to sit this one out - we're about to
-        // smooth-scroll to the section ourselves once it mounts, below.
+        // Tell MainLayout's route-change scroll reset to sit this one out
         navigate('/', { state: { skipScrollReset: true } });
       }
       return;
     }
     if (link.to === '/' && location.pathname === '/') {
-      // Already on Home - clicking it again should scroll back up to the top smoothly,
-      // same as About/Contact scroll down, instead of doing nothing.
+      // Already on Home
       e.preventDefault();
       const wasMobileMenuOpen = isMenuOpen;
-      // Same reasoning as the About/Contact case above - protect the whole click-to-settle
-      // window, not just from partway through it.
+      // Same reasoning as the About/Contact case above
       suppressScrollSyncRef.current = true;
       setIsMenuOpen(false);
-      // Closing the mobile menu releases the body scroll lock, whose cleanup jumps back to
-      // wherever the page was when the menu opened - running this scroll-to-top in the same tick
-      // loses that race and gets silently overridden.
+      // Closing the mobile menu releases the body scroll lock, whose cleanup jumps back to wherever the page was when the menu opened
       const runScrollToTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         activateHomeSection('home');
@@ -315,8 +244,7 @@ const Navbar = () => {
     setIsMenuOpen(false);
   };
 
-  // Close the "more" dropdown on an outside click, so it behaves like a normal menu rather than
-  // needing every item to individually close it.
+  // Close the "more" dropdown on an outside click, so it behaves like a normal menu
   useEffect(() => {
     if (!isMoreMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -335,7 +263,6 @@ const Navbar = () => {
     const lowerQuery = query.toLowerCase();
     const uniqueSuggestions = new Set<string>();
     // Only recommend in-stock products whose name actually starts with what's typed so far
-    // (case-insensitive) - not any substring match anywhere in the name/description.
     products.forEach(product => {
       if (product.stock > 0 && product.name.toLowerCase().startsWith(lowerQuery)) {
         uniqueSuggestions.add(product.name);
@@ -346,8 +273,7 @@ const Navbar = () => {
 
   const suggestions = getSuggestions(navbarSearchQuery);
 
-  // Shared by the Enter key, the search icon/button, and clicking a suggestion - so all three
-  // ways of submitting a search behave identically.
+  // Shared by the Enter key, the search icon/button, and clicking a suggestion
   const submitSearch = (query: string) => {
     if (!query.trim()) return;
     navigate(`/shop?query=${encodeURIComponent(query.trim())}`);
@@ -367,13 +293,10 @@ const Navbar = () => {
   };
 
   const handleFocus = () => setShowSuggestions(true);
-  // Delay long enough that a click on a suggestion (or the search button) registers before the
-  // dropdown unmounts - mousedown/blur fires first, then the click event shortly after.
+  // Delay long enough that a click on a suggestion registers before the dropdown unmounts
   const handleBlur = () => setTimeout(() => setShowSuggestions(false), 150);
 
-  // Tracks the query's previous value so the effect below can tell "just got cleared" (native
-  // type="search" cancel button, or backspacing to empty) apart from the initial empty mount -
-  // onChange alone can't distinguish those, since the cancel button fires a normal input event.
+  // Tracks the query's previous value so the effect below can tell "just got cleared" apart from the initial empty mount
   const prevSearchQueryRef = useRef('');
 
   useEffect(() => {
@@ -397,9 +320,7 @@ const Navbar = () => {
       <nav className="relative bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-1 sm:px-1.5 lg:px-1.5">
         <div className="flex justify-between items-center h-20 gap-1">
-          {/* A plain anchor (not <Link>) so clicking the logo always does a full browser
-              navigation back to "/" - including a real reload when already on the home page -
-              rather than a no-op client-side route change. */}
+          {/* A plain anchor so clicking the logo always does a full browser navigation back to "/" */}
           <a
             href="/"
             onClick={(e) => {
@@ -411,7 +332,7 @@ const Navbar = () => {
             <KuISOKOLogoSVG className="h-11 lg:h-14 w-auto" />
           </a>
 
-          {/* Desktop Search Input - only at lg+, where there's room; phones and tablets use the mobile menu's search instead */}
+          {/* Desktop Search Input */}
           <div className="hidden lg:flex w-72 xl:w-96 shrink-0 relative">
             <button
               type="button"
@@ -429,9 +350,7 @@ const Navbar = () => {
               onChange={(e) => {
                 const value = e.target.value;
                 setNavbarSearchQuery(value);
-                // Re-open (or keep open) the dropdown the instant there's something to match again -
-                // otherwise, once it's closed by clearing the field, it stays closed even after
-                // typing a brand new word, since focus never left the input to re-trigger it.
+                // Re-open the dropdown the instant there's something to match again
                 setShowSuggestions(!!value.trim());
               }}
               onKeyDown={handleSearch}
@@ -464,9 +383,7 @@ const Navbar = () => {
             )}
           </div>
 
-          {/* Hidden camera/photo input, shared by both the desktop and mobile search boxes -
-              `capture="environment"` opens the device's camera directly on mobile, and falls
-              back to a normal file picker (with an option to use a webcam) on desktop. */}
+          {/* Hidden camera/photo input, shared by both the desktop and mobile search boxes */}
           <input
             ref={cameraInputRef}
             type="file"
@@ -476,8 +393,7 @@ const Navbar = () => {
             className="hidden"
           />
 
-          {/* Desktop Nav Links - Home / Products / About Us / Contact Us, then the language switcher.
-              Categories now live only in the Shop page's sidebar (with their own expandable dropdowns there). */}
+          {/* Desktop Nav Links */}
           <div className="hidden lg:flex items-center h-full flex-1 min-w-0 justify-center gap-1">
             {navLinks.map((link) => {
               const isActive = isLinkActive(link.to, link.exact);
@@ -491,9 +407,7 @@ const Navbar = () => {
                   }`}
                 ></span>
               );
-              // About/Contact scroll to a section rather than truly navigate (when already on
-              // Home) - a plain button sidesteps Link's own click/navigation handling entirely,
-              // rather than depending on it noticing e.preventDefault() and backing off.
+              // About/Contact scroll to a section rather than truly navigate
               if (link.sectionId) {
                 return (
                   <button
@@ -623,14 +537,7 @@ const Navbar = () => {
 
 
       {isMenuOpen && (
-        // This panel is positioned relative to <nav> itself (its nearest positioned ancestor), so
-        // top-full - "right at nav's own bottom edge" - already lands in the right place whether
-        // or not the announcement banner above it (Banner.tsx, inside this same sticky header) is
-        // showing, with no measurement needed for that part. The height, though, has to come from
-        // the *combined* banner+nav height (the already-measured headerHeight, see the
-        // ResizeObserver above) - vh-based sizing doesn't know about that local positioning
-        // context, so without it the panel would overshoot the viewport's bottom edge by however
-        // tall the banner currently is.
+        // This panel is positioned relative to <nav> itself, so top-full
         <div
           className="lg:hidden bg-white border-t border-slate-200 fade-in absolute top-full left-0 w-full overflow-y-auto overscroll-contain z-40"
           style={{ height: `calc(100vh - ${headerHeight}px)` }}
@@ -653,9 +560,7 @@ const Navbar = () => {
               onChange={(e) => {
                 const value = e.target.value;
                 setNavbarSearchQuery(value);
-                // Re-open (or keep open) the dropdown the instant there's something to match again -
-                // otherwise, once it's closed by clearing the field, it stays closed even after
-                // typing a brand new word, since focus never left the input to re-trigger it.
+                // Re-open the dropdown the instant there's something to match again
                 setShowSuggestions(!!value.trim());
               }}
               onKeyDown={handleSearch}

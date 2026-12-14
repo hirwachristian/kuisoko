@@ -22,7 +22,7 @@ const fullDate = (iso: string) => {
   return d.toLocaleString('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-/** "5m ago", "3h ago", "2d ago", then a short date. */
+/** "5m ago", "3h ago", "2d ago", then a short date */
 const timeAgo = (iso: string) => {
   const ms = Date.now() - new Date(iso).getTime();
   if (isNaN(ms)) return '';
@@ -47,7 +47,7 @@ const AdminEnquiries: React.FC = () => {
   const [isSending, setIsSending] = useState(false);
   const [toDelete, setToDelete] = useState<Enquiry | null>(null);
 
-  // List, refreshed periodically so new submissions show up without a reload.
+  // List, refreshed periodically so new submissions show up without a reload
   useEffect(() => {
     let cancelled = false;
     const fetchEnquiries = async () => {
@@ -80,7 +80,7 @@ const AdminEnquiries: React.FC = () => {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [enquiries, tab, search]);
 
-  // Opening one marks it read on the backend - reflect that locally right away.
+  // Opening one marks it read on the backend
   const handleSelect = async (id: string) => {
     setSelectedId(id);
     setReplyBody('');

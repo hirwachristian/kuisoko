@@ -10,22 +10,16 @@ import MtnBadge from '../components/MtnBadge';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import { Order } from '../types';
 
-// A payment method is treated as MTN MoMo (triggering the real "Request to Pay" phone prompt)
-// when its admin-configured name mentions momo/mobile money/mtn - see AdminPaymentMethods.tsx.
+// A payment method is treated as MTN MoMo when its admin-configured name mentions momo/mobile money/mtn
 const isMomoMethodName = (name: string) => /momo|mobile money|mtn/i.test(name);
-// Likewise for Paypack - also matches "Airtel", since Airtel Money isn't reachable through MTN's
-// own API above; Paypack is the only integration here that can push a prompt to an Airtel number.
+// Likewise for Paypack
 const isPaypackMethodName = (name: string) => /paypack|airtel/i.test(name);
-// Wallet payment is settled synchronously inside order creation (see backend/src/lib/wallet.ts) -
-// no request/poll step, so it's handled by the same manual/pay-on-delivery path as Cash on
-// Delivery below, just with this name check used for the balance display/guard.
+// Wallet payment is settled synchronously inside order creation
 const isWalletMethodName = (name: string) => /wallet/i.test(name);
 
-// Not one of the admin-configurable payment_methods rows - a fixed virtual option that's always
-// offered when the store has a WhatsApp number configured (Admin > Store Configuration).
+// Not one of the admin-configurable payment_methods rows
 const WHATSAPP_METHOD_NAME = 'WhatsApp';
-// Hidden at checkout for now - flip back on once it's wanted again. The OTP verification flow
-// and backend gating stay in place either way, this only hides the option in the payment list.
+// Hidden at checkout for now
 const WHATSAPP_CHECKOUT_ENABLED = false;
 
 const CartCheckout: React.FC = () => {
@@ -41,13 +35,11 @@ const CartCheckout: React.FC = () => {
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [showConfirmOrderModal, setShowConfirmOrderModal] = useState(false);
 
-  // Payment state - selectedPayment holds the payment method's name (from admin-configured paymentMethods)
+  // Payment state
   const [selectedPayment, setSelectedPayment] = useState<string>('');
   const [addressData, setAddressData] = useState<any>(null); // State to store address data from AddressForm
 
-  // Mobile money payment prompt flow state - shared between MTN MoMo (direct MTN Developer API)
-  // and Paypack (aggregates MTN + Airtel Money); which one is used is picked by the payment
-  // method name (see isMomoMethodName/isPaypackMethodName) and stored per-attempt in pendingProvider.
+  // Mobile money payment prompt flow state
   const [mobileMoneyPhone, setMobileMoneyPhone] = useState('');
   const [mobileMoneyFlow, setMobileMoneyFlow] = useState<'idle' | 'requesting' | 'awaiting-approval' | 'failed' | 'error'>('idle');
   const [mobileMoneyError, setMobileMoneyError] = useState<string | null>(null);
@@ -57,7 +49,7 @@ const CartCheckout: React.FC = () => {
   const addressFormRef = useRef<AddressFormHandle>(null);
   useEffect(() => () => { cancelledRef.current = true; }, []);
 
-  // Shipping fee - based on the delivery district, calculated once the address step is complete
+  // Shipping fee
   const [shipping, setShipping] = useState<{ fee: number; zoneName: string; isFreeShipping: boolean } | null>(null);
 
   const [couponInput, setCouponInput] = useState('');
@@ -96,8 +88,7 @@ const CartCheckout: React.FC = () => {
     setCouponError(null);
   };
 
-  // Re-validate a currently-applied coupon whenever the subtotal changes (cart edits, etc.)
-  // so a coupon that's no longer eligible (e.g. dropped below its minimum) doesn't silently overcharge.
+  // Re-validate a currently-applied coupon whenever the subtotal changes
   useEffect(() => {
     if (!appliedCoupon) return;
     (async () => {
@@ -159,9 +150,7 @@ const CartCheckout: React.FC = () => {
   const isWalletSelected = isWalletMethodName(selectedPayment);
   const whatsappNumber = (footerSettings.whatsappNumber || footerSettings.phoneNumber || '').trim();
 
-  // Only fetched when there's actually a Wallet option to show a balance next to - guests never
-  // see it at all (signing in is required to have a wallet), matching the backend's own rejection
-  // of a wallet payment with no account.
+  // Only fetched when there's actually a Wallet option to show a balance next
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   useEffect(() => {
     if (!user || !token) return;
@@ -169,9 +158,7 @@ const CartCheckout: React.FC = () => {
   }, [user, token]);
   const insufficientWalletBalance = isWalletSelected && walletBalance !== null && walletBalance < total;
 
-  // Proves the customer controls the email on the order before it's placed at all - there's no
-  // live payment gateway yet to gate this on instead. Triggered from the confirm-order modal
-  // below, not tied to any particular payment method.
+  // Proves the customer controls the email on the order before it's placed at all
   const [otpStatus, setOtpStatus] = useState<'idle' | 'sending' | 'sent' | 'verifying' | 'verified' | 'error'>('idle');
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -193,7 +180,7 @@ const CartCheckout: React.FC = () => {
     }
   };
 
-  // Auto-send the code the moment the confirm modal opens, so the customer doesn't need an extra click.
+  // Auto-send the code the moment the confirm modal opens, so the customer doesn't need an extra click
   useEffect(() => {
     if (showConfirmOrderModal && otpStatus === 'idle' && addressData?.email) {
       handleSendOtp();
@@ -221,9 +208,7 @@ const CartCheckout: React.FC = () => {
     }
   };
 
-  // Each box holds one digit - typing advances focus forward, Backspace on an empty box moves
-  // back, and a 4th digit auto-submits (with a codeOverride, since the setOtpCode above hasn't
-  // necessarily flushed into `otpCode` yet by the time this runs).
+  // Each box holds one digit
   const handleOtpDigitChange = (index: number, value: string) => {
     const digit = value.replace(/\D/g, '').slice(-1);
     const chars = otpCode.padEnd(4, ' ').split('');
@@ -260,7 +245,7 @@ const CartCheckout: React.FC = () => {
     if (pasted.length === 4) handleVerifyOtp(pasted);
   };
 
-  // Autofocus the first box the moment the code has actually been sent, so the customer can start typing right away.
+  // Autofocus the first box the moment the code has actually been sent, so the customer can start typing right away
   useEffect(() => {
     if (otpStatus === 'sent') {
       otpInputRefs.current[0]?.focus();
@@ -310,9 +295,7 @@ const CartCheckout: React.FC = () => {
     setStep(4);
   };
 
-  // Both providers' request/status endpoints return the same shape (`{ referenceId }` /
-  // `{ status: 'PENDING' | 'SUCCESSFUL' | 'FAILED' }`), so one flow drives either of them off a
-  // provider-specific path prefix.
+  // Both providers' request/status endpoints return the same shape
   const pollMobileMoneyStatus = async (provider: 'momo' | 'paypack', referenceId: string, order: Order) => {
     const statusPath = provider === 'momo' ? `/momo/status/${referenceId}` : `/paypack/status/${referenceId}`;
     const maxAttempts = 40; // ~2 minutes at 3s intervals
@@ -392,8 +375,7 @@ const CartCheckout: React.FC = () => {
       setStep(step + 1);
       return;
     }
-    // Step 3 ("Place Order"): verify the customer's email first - there's no live payment gateway
-    // yet to gate placing an order on instead.
+    // Step 3: verify the customer's email first
     setShowConfirmOrderModal(true);
   };
 
@@ -407,7 +389,7 @@ const CartCheckout: React.FC = () => {
       await handleWhatsAppCheckout(verificationToken);
       return;
     }
-    // Manual/pay-on-delivery methods - payment is confirmed by the admin later
+    // Manual/pay-on-delivery methods
     setIsPlacingOrder(true);
     const order = await addOrder({
       customerName: addressData?.fullName || 'Guest User',

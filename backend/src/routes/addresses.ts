@@ -26,9 +26,6 @@ const addressSchema = z.object({
 });
 
 // Same 3-tier fallback getOrGeocodeDeliveryLocation uses for an order's address in routes/orders.ts
-// - a full street-level query often fails to match even when the broader area would, so each
-// fallback trades precision for a better chance of landing a pin at all. Never throws (geocodeAddress
-// itself always resolves), and a failed geocode just means no map preview, not a broken request.
 async function geocode(address: { streetAddress: string; cityTown: string; district: string; country: string }) {
   const fullQuery = `${address.streetAddress}, ${address.cityTown}, ${address.district}, ${address.country}`;
   return (
@@ -38,7 +35,7 @@ async function geocode(address: { streetAddress: string; cityTown: string; distr
   );
 }
 
-// GET /api/addresses - authenticated: the current user's own saved addresses, default first
+// GET /api/addresses
 router.get('/', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -51,7 +48,7 @@ router.get('/', authenticate, async (req, res, next) => {
   }
 });
 
-// POST /api/addresses - authenticated: save a new address, geocoding it best-effort
+// POST /api/addresses
 router.post('/', authenticate, async (req, res, next) => {
   const parsed = addressSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -84,7 +81,7 @@ router.post('/', authenticate, async (req, res, next) => {
   }
 });
 
-// PATCH /api/addresses/:id - authenticated: update one of the current user's own addresses
+// PATCH /api/addresses/:id
 router.patch('/:id', authenticate, async (req, res, next) => {
   const parsed = addressSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -119,7 +116,7 @@ router.patch('/:id', authenticate, async (req, res, next) => {
   }
 });
 
-// POST /api/addresses/:id/default - authenticated: make this the one default address
+// POST /api/addresses/:id/default
 router.post('/:id/default', authenticate, async (req, res, next) => {
   try {
     const address = await withTransaction(async (client) => {
@@ -137,7 +134,7 @@ router.post('/:id/default', authenticate, async (req, res, next) => {
   }
 });
 
-// DELETE /api/addresses/:id - authenticated: remove one of the current user's own addresses
+// DELETE /api/addresses/:id
 router.delete('/:id', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(`DELETE FROM user_addresses WHERE id = $1 AND user_id = $2`, [req.params.id, req.authUser!.id]);

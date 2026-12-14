@@ -27,8 +27,7 @@ const SignIn: React.FC = () => {
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
 
-  // Ticks the lockout countdown down once a second, and clears it (re-enabling the form) the
-  // moment it hits zero - so someone locked out doesn't have to refresh to try again.
+  // Ticks the lockout countdown down once a second, and clears it the moment it hits zero
   useEffect(() => {
     if (!lockoutSecondsLeft) return;
     const timer = setTimeout(() => {

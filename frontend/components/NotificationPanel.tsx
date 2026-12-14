@@ -12,8 +12,7 @@ interface NotificationPanelProps {
   onClose: () => void;
 }
 
-// Per-type color, mirroring the pattern already used for the dashboard's stat cards - the icon
-// badge color is the primary visual cue for what kind of notification this is, at a glance.
+// Per-type color, mirroring the pattern already used for the dashboard's stat cards
 const NOTIFICATION_STYLES = {
   order: { icon: ShoppingCart, bg: 'bg-emerald-100 dark:bg-emerald-950', text: 'text-emerald-700 dark:text-emerald-400' },
   user: { icon: User, bg: 'bg-purple-100 dark:bg-purple-950', text: 'text-purple-700 dark:text-purple-400' },
@@ -38,15 +37,10 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
   const [selectMode, setSelectMode] = useState(false);
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
 
-  // This panel is `position: fixed`, but it renders as a descendant of AdminLayout's <main>,
-  // which is itself a scrolling container (overflow-y-auto). iOS Safari has a long-standing bug
-  // where a fixed element nested inside a scrolling ancestor doesn't reliably stay pinned to the
-  // viewport - if the admin had scrolled the dashboard down before opening this, the panel (close
-  // button included) can render shifted or partly off-screen. Locking scroll while it's open is
-  // the same fix already used for the navbar menu and the shop's mobile filters drawer.
+  // This panel is `position: fixed`, but it renders as a descendant of AdminLayout's <main>
   useBodyScrollLock(true);
 
-  // Arrival time as epoch ms (0 when unknown), used for newest-first ordering and day grouping.
+  // Arrival time as epoch ms, used for newest-first ordering and day grouping
   const at = (dateString?: string | null) => {
     if (!dateString) return 0;
     const t = new Date(dateString).getTime();
@@ -126,10 +120,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
       unread: order.deliveryConfirmedUnread ?? false,
       onClick: () => markDeliveryConfirmedAsRead(order.id)
     })),
-    // Composed live from current stock, not a stored event - there's nothing to "mark read" here,
-    // it simply stops appearing once the admin restocks the product above the threshold (or
-    // reappears if it dips low again later, even after being dismissed once - an accepted
-    // limitation shared with how dismissal works for every other notification type here).
+    // Composed live from current stock, not a stored event
     ...products.filter(product => product.stock < LOW_STOCK_THRESHOLD).map(product => ({
       id: `low-stock-${product.id}`,
       type: 'low-stock' as const,
@@ -155,7 +146,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
       onClick: () => markReturnRequestAsRead(rr.id)
     }))
   ].filter(n => !hiddenNotificationIds.includes(n.id))
-   // Newest first, by when each event actually happened.
+   // Newest first, by when each event actually happened
    .sort((a, b) => b.time - a.time);
 
 
@@ -163,8 +154,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
-  // Time-stamped events form the timeline; low-stock alerts are live state with no arrival time,
-  // so they sit in their own section underneath instead of being mixed into the timeline.
+  // Time-stamped events form the timeline; low-stock alerts are live state with no arrival time
   const timed = notifications.filter(n => n.type !== 'low-stock' && (!showUnreadOnly || n.unread));
   const stockAlerts = notifications.filter(n => n.type === 'low-stock');
 
@@ -184,7 +174,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
     else groups.push({ label, items: [n] });
   });
 
-  /** "Just now", "5m ago", "3h ago", "Yesterday 14:05", "Mon 09:12", "12 Nov". */
+  /** "Just now", "5m ago", "3h ago", "Yesterday 14:05", "Mon 09:12", "12 Nov" */
   const timeLabel = (t: number) => {
     if (!t) return '';
     const d = new Date(t);
@@ -281,7 +271,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
         transition={{ duration: 0.2 }}
       />
 
-      {/* Sliding sidebar - enters from the right edge, exits back off-screen to the right */}
+      {/* Sliding sidebar */}
       <motion.div
         className="fixed inset-y-0 right-0 w-full sm:max-w-md bg-slate-50 dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 shadow-2xl z-50 flex flex-col"
         initial={{ x: '100%' }}
@@ -291,7 +281,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
         role="dialog"
         aria-label="Notifications"
       >
-        {/* Header: title + close on their own row, so the close button is never squeezed out. */}
+        {/* Header: title + close on their own row, so the close button is never squeezed out */}
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div className="flex justify-between items-start gap-3 px-4 sm:px-5 pt-4">
             <div className="min-w-0">
@@ -397,8 +387,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* A labeled close bar pinned to the bottom - the small corner X has been reported as hard
-            to find on some phones, so every viewer gets an unmissable, text-labeled way out. */}
+        {/* A labeled close bar pinned to the bottom */}
         <div className="shrink-0 p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:hidden">
           <button
             onClick={onClose}

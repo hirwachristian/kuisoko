@@ -29,8 +29,7 @@ const SignUp: React.FC = () => {
     if (success) navigate('/');
   };
 
-  // Live, debounced "is this username taken" check - mirrors the Instagram/X pattern of showing
-  // availability (and alternatives) as the person types, instead of only failing at submit time.
+  // Live, debounced "is this username taken" check
   useEffect(() => {
     const trimmed = username.trim().toLowerCase();
     if (trimmed.length < 3) {
@@ -71,8 +70,7 @@ const SignUp: React.FC = () => {
       alert(t('auth_agree_terms_alert'));
       return;
     }
-    // Already known to be taken/invalid client-side - don't round-trip to the server just to
-    // get the same "already exists" answer back.
+    // Already known to be taken/invalid client-side
     if (usernameStatus === 'taken' || usernameStatus === 'invalid') {
       return;
     }

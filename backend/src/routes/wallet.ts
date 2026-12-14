@@ -12,9 +12,7 @@ import { cashin, findTransaction, normalizeRwandaLocalPhone, isPaypackConfigured
 
 const router = Router();
 
-// GET /api/wallet - the balance card's numbers. balance is always the live users.balance value;
-// pendingDeposits/lifetimeTopups are derived from the ledger tables rather than cached anywhere,
-// so they can never drift out of sync with it.
+// GET /api/wallet
 router.get('/', authenticate, async (req, res, next) => {
   try {
     const userId = req.authUser!.id;
@@ -34,10 +32,7 @@ router.get('/', authenticate, async (req, res, next) => {
   }
 });
 
-// GET /api/wallet/transactions - full ledger for this user, newest first. Returned whole (not
-// server-paginated) - every other list in this app (admin product/order tables, etc.) is
-// paginated client-side over a fully-fetched array, and a single customer's wallet history is
-// never large enough for that to matter.
+// GET /api/wallet/transactions
 router.get('/transactions', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -51,8 +46,7 @@ router.get('/transactions', authenticate, async (req, res, next) => {
   }
 });
 
-// GET /api/wallet/transactions/export - the "Download Statement" button. Mirrors
-// GET /api/products/export/csv's shape/conventions exactly.
+// GET /api/wallet/transactions/export
 router.get('/transactions/export', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -81,9 +75,7 @@ const topupSchema = z.object({
   amount: z.number().positive().min(100, 'Minimum top-up is Rwf 100'),
 });
 
-// POST /api/wallet/topup/momo - triggers the real MTN MoMo approval prompt on the customer's own
-// phone. Response shape mirrors /api/momo/request-to-pay (`referenceId`) so the frontend can reuse
-// the exact same poll-for-approval flow already built for checkout.
+// POST /api/wallet/topup/momo
 router.post('/topup/momo', walletTopupLimiter, authenticate, async (req, res, next) => {
   if (!isMomoConfigured()) {
     return res.status(503).json({ error: 'Mobile money payment is not configured on this server yet.' });
@@ -114,7 +106,7 @@ router.post('/topup/momo', walletTopupLimiter, authenticate, async (req, res, ne
   }
 });
 
-// POST /api/wallet/topup/paypack - same shape, via Paypack (covers Airtel Money too).
+// POST /api/wallet/topup/paypack
 router.post('/topup/paypack', walletTopupLimiter, authenticate, async (req, res, next) => {
   if (!isPaypackConfigured()) {
     return res.status(503).json({ error: 'Mobile money payment is not configured on this server yet.' });
@@ -141,9 +133,7 @@ router.post('/topup/paypack', walletTopupLimiter, authenticate, async (req, res,
 
 async function settleTopup(topupId: string, userId: string, amount: number, status: 'SUCCESSFUL' | 'FAILED', reason?: string) {
   await withTransaction(async (client) => {
-    // Only the first caller to move the row out of PENDING gets to act on it. A status poll and the
-    // provider's webhook (or two overlapping polls) can arrive together; without this check both
-    // would read PENDING and both would credit the wallet.
+    // Only the first caller to move the row out of PENDING gets to act on it
     const claimed = await client.query(
       `UPDATE wallet_topups SET status = $1, reason = $2 WHERE id = $3 AND status = 'PENDING' RETURNING id`,
       [status, reason ?? null, topupId]
@@ -155,10 +145,7 @@ async function settleTopup(topupId: string, userId: string, amount: number, stat
   });
 }
 
-// GET /api/wallet/topup/status/:reference - poll for approval status, credits the balance once
-// resolved. Handles both providers - the reference format doesn't overlap between them (MTN's is
-// a UUID it generates itself, Paypack's own `ref` format is different), and the row already
-// records which provider issued it.
+// GET /api/wallet/topup/status/:reference
 router.get('/topup/status/:reference', authenticate, async (req, res, next) => {
   try {
     const txResult = await pool.query(

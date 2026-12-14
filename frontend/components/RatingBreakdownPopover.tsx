@@ -11,8 +11,7 @@ interface RatingBreakdownPopoverProps {
   reviewCount: number;
   breakdown: Record<1 | 2 | 3 | 4 | 5, number>;
   onClose: () => void;
-  /** Keeps the popover open while the cursor moves from the trigger onto the popover itself
-   * (they aren't DOM siblings once portaled, so the trigger's own onMouseLeave can't do this). */
+  /** Keeps the popover open while the cursor moves from the trigger onto the popover itself */
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }
@@ -37,7 +36,7 @@ const RatingBreakdownPopover: React.FC<RatingBreakdownPopoverProps> = ({
       });
     };
     updatePosition();
-    // A hover popover shouldn't linger in the wrong spot if the page scrolls under it.
+    // A hover popover shouldn't linger in the wrong spot if the page scrolls under it
     window.addEventListener('scroll', onClose, { passive: true });
     window.addEventListener('resize', onClose);
     return () => {

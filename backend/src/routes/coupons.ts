@@ -56,9 +56,7 @@ router.post('/', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// Not couponSchema.partial(): would still apply .default(0) on minOrderAmount for any
-// omitted field (zod resolves defaults before the optional-wrapping applies), silently
-// resetting it on updates that don't mention it.
+// Not couponSchema.partial: would still apply .default on minOrderAmount for any omitted field
 const couponUpdateSchema = z.object({
   discountType: z.enum(['percentage', 'fixed']).optional(),
   discountValue: z.number().positive('Discount value must be greater than 0').optional(),
@@ -114,8 +112,7 @@ const validateSchema = z.object({
   subtotal: z.number().nonnegative(),
 });
 
-// POST /api/coupons/validate - public: preview a coupon's discount for the checkout page.
-// Does not consume a usage slot - that only happens when the order is actually placed.
+// POST /api/coupons/validate
 router.post('/validate', couponValidateLimiter, async (req, res, next) => {
   const parsed = validateSchema.safeParse(req.body);
   if (!parsed.success) {

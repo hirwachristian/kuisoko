@@ -30,7 +30,7 @@ const fullDate = (iso: string) => {
   return d.toLocaleString('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-/** "5m ago", "3h ago", "2d ago", then a short date. */
+/** "5m ago", "3h ago", "2d ago", then a short date */
 const timeAgo = (iso: string) => {
   const ms = Date.now() - new Date(iso).getTime();
   if (isNaN(ms)) return '';

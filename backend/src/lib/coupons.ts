@@ -10,13 +10,7 @@ export interface CouponValidation {
   discountAmount: number;
 }
 
-/** Validates a coupon against the current subtotal and computes the resulting discount.
- * Single source of truth, used both by the public /coupons/validate preview endpoint and
- * by order creation - never trust a client-computed discount amount.
- *
- * Pass `client` (and it must be inside a transaction) when actually placing an order, so the
- * coupon row is locked (FOR UPDATE) - otherwise two concurrent orders could both slip past a
- * usage_limit check before either's usage_count increment lands. */
+/** Validates a coupon against the current subtotal and computes the resulting discount */
 export async function validateCoupon(code: string, subtotal: number, client?: PoolClient): Promise<CouponValidation> {
   const runner = client ?? pool;
   const result = await runner.query(

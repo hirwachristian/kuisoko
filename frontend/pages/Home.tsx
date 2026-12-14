@@ -12,8 +12,7 @@ import { getProductThumbnail, resizedImage } from '../utils';
 import type { Product } from '../types';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
-// Used whenever the admin hasn't configured any hero images yet (GET /site-images/public comes
-// back empty) - the homepage should never render a blank hero just because nothing's been set up.
+// Used whenever the admin hasn't configured any hero images yet
 const DEFAULT_HERO_SLIDES = [
   {
     image: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80', // Modern electronics/shopping
@@ -32,11 +31,7 @@ const DEFAULT_HERO_SLIDES = [
   }
 ];
 
-// Shared scroll-reveal: each section fades upward as it enters the viewport. `once: true` so it
-// plays the first time a section is scrolled to and never re-triggers on scrolling back past it -
-// a repeating reveal reads as distracting rather than polished on a page this long. `amount: 0.15`
-// starts the animation once a section is only barely on screen, so it's finishing (not starting)
-// by the time it's actually centered in view.
+// Shared scroll-reveal: each section fades upward as it enters the viewport
 const REVEAL_PROPS = {
   initial: { opacity: 0, y: 40 },
   whileInView: { opacity: 1, y: 0 },
@@ -47,9 +42,7 @@ const REVEAL_PROPS = {
 const Home: React.FC = () => {
   const { categories, products, productsLoaded, t, tCategory } = useAppContext();
 
-  // Resets the tab title/description back to the generic site-wide ones - without this, clicking
-  // home straight from a product page (client-side nav, no reload) would keep showing that
-  // product's title, since React Router navigation never touches document.title on its own.
+  // Resets the tab title/description back to the generic site-wide ones
   useDocumentMeta({
     title: 'KuISOKO - Modern Marketplace',
     description: 'KuISOKO - your marketplace, your way. Shop quality products across Rwanda with confidence, pay your way, and enjoy fast delivery.',
@@ -58,10 +51,7 @@ const Home: React.FC = () => {
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [heroImages, setHeroImages] = useState<string[]>([]);
-  // Every slide's <img> used to always render its real src, even the 4 the visitor never sees on
-  // this page view - the browser fetched all of them immediately regardless, wasting several
-  // hundred KB of bandwidth that competes with the actual LCP image for the connection. Only a
-  // slide that's actually been shown gets its src rendered; the rest stay empty until their turn.
+  // Every slide's <img> used to always render its real src, even the 4 the visitor never sees on this page view
   const [visitedSlides, setVisitedSlides] = useState<Set<number>>(() => new Set([0]));
   useEffect(() => {
     setVisitedSlides((prev) => (prev.has(currentSlide) ? prev : new Set(prev).add(currentSlide)));
@@ -87,9 +77,7 @@ const Home: React.FC = () => {
     return products.filter(p => p.featured);
   }, [products]);
 
-  // 5 per page on web (a single row), 4 per page on mobile (2x2) - matches.matches is read
-  // eagerly on init so the very first render already has the right grouping, not a flash of the
-  // wrong one before the effect below runs.
+  // 5 per page on web, 4 per page on mobile
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   useEffect(() => {
     const mql = window.matchMedia('(max-width: 767px)');
@@ -108,8 +96,7 @@ const Home: React.FC = () => {
   }, [featuredProducts, featuredItemsPerPage]);
 
   const [featuredPage, setFeaturedPage] = useState(0);
-  // Resizing across the mobile/web breakpoint changes the page size, so the previous page index
-  // may no longer point at a real page - simplest to just snap back to the first one.
+  // Resizing across the mobile/web breakpoint changes the page size
   useEffect(() => {
     setFeaturedPage(0);
   }, [featuredItemsPerPage]);
@@ -127,8 +114,7 @@ const Home: React.FC = () => {
   return (
     <div className="space-y-20 pb-24">
       <section className="relative h-[calc(100vh-var(--header-offset,96px))] min-h-[560px] max-h-[900px] overflow-hidden bg-emerald-950">
-        {/* One-time entrance on page load, separate from the ongoing slide-rotation cross-fade
-            nested inside it - this only ever plays once, when the hero first mounts. */}
+        {/* One-time entrance on page load, separate from the ongoing slide-rotation cross-fade nested inside it */}
         <motion.div
           className="absolute inset-0"
           initial={{ opacity: 0, scale: 1.08 }}
@@ -151,8 +137,7 @@ const Home: React.FC = () => {
           </div>
         ))}
         </motion.div>
-        {/* Fixed hero content - fades/slides in slightly after the image above (delay), so the
-            two read as one deliberate sequence rather than everything landing at once. */}
+        {/* Fixed hero content */}
         <motion.div
           className="absolute inset-0 z-20 flex items-center"
           initial={{ opacity: 0, y: 28 }}
@@ -215,9 +200,7 @@ const Home: React.FC = () => {
             {t('nav_view_all')} <ChevronRight size={14} />
           </Link>
         </div>
-        {/* min-h matches a row of circle+label items (h-28 circle + gap + label line) - this
-            track is empty until categories/products both load, and without a reserved height it
-            collapses to 0px until then, shifting every section below it down once it fills in. */}
+        {/* min-h matches a row of circle+label items */}
         <div className="overflow-hidden min-h-[164px] [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
           <div className="flex w-max gap-10 category-marquee-track">
             {[...categoryShowcase, ...categoryShowcase].map((item, idx) => (
@@ -244,11 +227,7 @@ const Home: React.FC = () => {
         </div>
       </motion.section>
 
-      {/* Reserves roughly the same height this section ends up with once featuredProducts loads
-          (the heading plus one row of cards), instead of this section simply not existing yet -
-          going from zero height to its full real height the moment data arrives would otherwise
-          shove every section below it (About, Contact, the footer) down in one jump, a layout
-          shift Lighthouse measured as a significant, real CLS hit on the live site. */}
+      {/* Reserves roughly the same height this section ends up with once featuredProducts loads */}
       {!productsLoaded ? (
         <section className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex flex-col mb-10">
@@ -270,11 +249,7 @@ const Home: React.FC = () => {
           <div className="relative">
             <div className="overflow-hidden">
               <div
-                // items-start: flex rows stretch children to match the tallest sibling by
-                // default, and each "page" here is a flex item - without this, a shorter last
-                // page (e.g. 2 products instead of a full 4) would inherit a fuller page's height
-                // and its own single grid row (and the h-full product cards in it) would stretch
-                // to fill that borrowed extra space instead of sizing to its own content.
+                // items-start: flex rows stretch children to match the tallest sibling by default, and each "page" here is a flex item
                 className="flex items-start transition-transform duration-500 ease-out"
                 style={{ transform: `translateX(-${featuredPage * 100}%)` }}
               >
@@ -282,9 +257,7 @@ const Home: React.FC = () => {
                   <div key={pageIndex} className="w-full shrink-0 grid grid-cols-2 md:grid-cols-5 gap-4 sm:gap-6">
                     {pageProducts.map((product, productIndex) => (
                       <div key={product.id} className="fade-in">
-                        {/* Only the first page's row is actually on screen at load (the rest sit
-                            translated off to the side) - and within it, only ~5 cards fit without
-                            scrolling even on desktop, so later ones stay lazy regardless of page. */}
+                        {/* Only the first page's row is actually on screen at load */}
                         <ProductCard product={{...product, image: getProductThumbnail(product) ?? product.images[0]}} priority={pageIndex === 0 && productIndex < 5} />
                       </div>
                     ))}

@@ -18,8 +18,7 @@ const router = Router();
 
 const USER_COLUMNS = `id, name, username, email, phone_number AS "phoneNumber", address, role, profile_image AS "profileImage", is_active AS "isActive", is_unread AS "unread", two_factor_enabled AS "twoFactorEnabled", created_at AS "registrationDate"`;
 
-// Public-facing handle - shown on reviews instead of the account's real name. Doesn't affect
-// login/2FA/password-reset, which all stay keyed on email.
+// Public-facing handle
 const usernameSchema = z.string().trim().toLowerCase()
   .min(3, 'Username must be at least 3 characters')
   .max(20, 'Username must be at most 20 characters')
@@ -36,8 +35,7 @@ router.get('/', authenticate, requireAdmin, async (_req, res, next) => {
 
 const createUserSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
-  // Optional here (unlike self-signup) - the admin "Add User" form doesn't collect one, so a
-  // reasonable handle is generated from the name if omitted rather than blocking account creation.
+  // Optional here
   username: usernameSchema.optional(),
   email: z.string().trim().toLowerCase().email('Invalid email address'),
   phoneNumber: z.string().trim().optional(),
@@ -97,9 +95,7 @@ const updateSelfSchema = z.object({
   currentPassword: z.string().optional(),
 });
 
-// PATCH /api/users/me - any authenticated user: update own profile. Changing the password
-// requires re-entering the current one - an already-authenticated session (e.g. a stolen token)
-// shouldn't by itself be enough to lock the real owner out of their own account.
+// PATCH /api/users/me
 router.patch('/me', authenticate, async (req, res, next) => {
   const parsed = updateSelfSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -116,8 +112,7 @@ router.patch('/me', authenticate, async (req, res, next) => {
       const userResult = await pool.query(`SELECT password_hash FROM users WHERE id = $1`, [req.authUser!.id]);
       if (userResult.rowCount === 0) return res.status(404).json({ error: 'User not found.' });
       const existingHash = userResult.rows[0].password_hash;
-      // A Google-only account (see auth.ts's POST /google) has no password yet - setting one for
-      // the first time can't require re-entering a password that was never set.
+      // A Google-only account has no password yet
       if (existingHash && (!currentPassword || !(await bcrypt.compare(currentPassword, existingHash)))) {
         return res.status(403).json({ error: 'Current password is incorrect.' });
       }
@@ -135,8 +130,7 @@ router.patch('/me', authenticate, async (req, res, next) => {
        RETURNING ${USER_COLUMNS}`,
       [name ?? null, username ?? null, phoneNumber ?? null, address ?? null, profileImageProvided, profileImage ?? null, passwordHash, req.authUser!.id]
     );
-    // A new password signs out every other session (their password fingerprint no longer
-    // matches); hand this device a fresh token so the person who made the change stays signed in.
+    // A new password signs out every other session; hand this device a fresh token
     if (password) {
       return res.json({ user: result.rows[0], token: await issueSessionToken(req.authUser!.id) });
     }
@@ -154,10 +148,7 @@ const pushTokenSchema = z.object({
   platform: z.enum(['ios', 'android']).optional(),
 });
 
-// POST /api/users/me/push-token - the mobile app only (website has no equivalent) - registers this
-// device's Expo push token against the signed-in account. Upserts on the token itself, not
-// (userId, token), since a token can only ever belong to one install - re-registering the same
-// token (app reopened, or a different account signed in on the same device) just re-points it.
+// POST /api/users/me/push-token
 router.post('/me/push-token', authenticate, async (req, res, next) => {
   const parsed = pushTokenSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -175,8 +166,7 @@ router.post('/me/push-token', authenticate, async (req, res, next) => {
   }
 });
 
-// DELETE /api/users/me/push-token - called on logout, so a signed-out device stops receiving
-// pushes meant for the account that just left it.
+// DELETE /api/users/me/push-token
 router.delete('/me/push-token', authenticate, async (req, res, next) => {
   const parsed = z.object({ token: z.string().trim().min(1) }).safeParse(req.body);
   if (!parsed.success) {
@@ -194,9 +184,7 @@ const requestEmailChangeSchema = z.object({
   newEmail: z.string().trim().toLowerCase().email('Invalid email address'),
 });
 
-// POST /api/users/me/email-change - any authenticated user: request to change their own email.
-// Doesn't change anything yet - emails a confirmation link to the *new* address, so the change
-// only takes effect once that inbox is proven to be under the user's control.
+// POST /api/users/me/email-change
 router.post('/me/email-change', authenticate, emailChangeLimiter, async (req, res, next) => {
   const parsed = requestEmailChangeSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -238,16 +226,13 @@ const confirmEmailChangeSchema = z.object({
   token: z.string().min(1, 'Verification token is required'),
 });
 
-// POST /api/users/me/guest-orders/link-request - emails the account's own address a link that
-// attaches past guest checkouts made with it. Linking never happens on the strength of a matching
-// email alone: signup doesn't verify addresses, so that would let anyone read someone else's orders.
+// POST /api/users/me/guest-orders/link-request
 router.post('/me/guest-orders/link-request', authenticate, guestOrderLinkLimiter, async (req, res, next) => {
   try {
     const result = await pool.query(`SELECT id, email, name FROM users WHERE id = $1`, [req.authUser!.id]);
     const user = result.rows[0];
     if (!user?.email) return res.status(404).json({ error: 'User not found.' });
-    // Same response whether or not anything was found, so this can't be used to probe which
-    // addresses have checked out as guests.
+    // Same response whether or not anything was found, so this can't be used to probe which addresses have checked out as guests
     await offerGuestOrderLink(user);
     return res.json({ message: `If there are guest orders for ${user.email}, we've sent a link there to add them to your account.` });
   } catch (err) {
@@ -257,9 +242,7 @@ router.post('/me/guest-orders/link-request', authenticate, guestOrderLinkLimiter
 
 const linkGuestOrdersSchema = z.object({ token: z.string().min(1) });
 
-// POST /api/users/guest-orders/link - public, like email-change/confirm: the emailed link may be
-// opened on another device. The token names the account and the address it was sent to; it only
-// works while that is still the account's email.
+// POST /api/users/guest-orders/link
 router.post('/guest-orders/link', async (req, res, next) => {
   const parsed = linkGuestOrdersSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -282,10 +265,7 @@ router.post('/guest-orders/link', async (req, res, next) => {
   }
 });
 
-// POST /api/users/email-change/confirm - public: consumes a single-use token to apply a
-// previously-requested email change. Not authenticated on purpose (mirrors /auth/reset-password)
-// - the confirmation link may well be opened from a different device/session than the one that
-// requested the change (e.g. checking the new inbox on a phone).
+// POST /api/users/email-change/confirm
 router.post('/email-change/confirm', async (req, res, next) => {
   const parsed = confirmEmailChangeSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -309,9 +289,9 @@ router.post('/email-change/confirm', async (req, res, next) => {
       await assertEmailAccountCapacity(client, tokenRow.newEmail);
       await client.query(`UPDATE users SET email = $1 WHERE id = $2`, [tokenRow.newEmail, tokenRow.userId]);
       await client.query(`UPDATE email_change_tokens SET used_at = now() WHERE id = $1`, [tokenRow.id]);
-      // Clicking this link proved the new inbox belongs to the account holder.
+      // Clicking this link proved the new inbox belongs to the account holder
       await linkGuestOrders(tokenRow.userId, tokenRow.newEmail, client);
-      // Invalidate any other outstanding email-change links for this account.
+      // Invalidate any other outstanding email-change links for this account
       await client.query(
         `UPDATE email_change_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,
         [tokenRow.userId]
@@ -326,7 +306,7 @@ router.post('/email-change/confirm', async (req, res, next) => {
   }
 });
 
-// DELETE /api/users/me - any authenticated user: delete own account
+// DELETE /api/users/me
 router.delete('/me', authenticate, async (req, res, next) => {
   try {
     await pool.query(`DELETE FROM users WHERE id = $1`, [req.authUser!.id]);
@@ -411,7 +391,7 @@ router.delete('/:id', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// PATCH /api/users/:id/read - admin: mark a user's registration as read
+// PATCH /api/users/:id/read
 router.patch('/:id/read', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(

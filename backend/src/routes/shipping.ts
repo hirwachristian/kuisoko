@@ -8,7 +8,7 @@ const router = Router();
 
 const ZONE_COLUMNS = `id, name, districts, fee, is_default AS "isDefault"`;
 
-// GET /api/shipping/zones - public: list all zones (checkout needs this to show fee previews per zone if desired)
+// GET /api/shipping/zones
 router.get('/zones', async (_req, res, next) => {
   try {
     const result = await pool.query(`SELECT ${ZONE_COLUMNS} FROM shipping_zones ORDER BY is_default, name`);
@@ -44,9 +44,7 @@ router.post('/zones', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// Not zoneSchema.partial(): that would still apply .default([]) / .default(false) to any
-// omitted field (zod resolves defaults before the optional-wrapping applies), silently
-// wiping districts/isDefault on updates that don't mention them.
+// Not zoneSchema.partial: that would still apply .default / .default to any omitted field
 const zoneUpdateSchema = z.object({
   name: z.string().trim().min(1, 'Zone name is required').optional(),
   districts: z.array(z.string().trim().min(1)).optional(),
@@ -62,8 +60,7 @@ router.patch('/zones/:id', authenticate, requireAdmin, async (req, res, next) =>
   const data = parsed.data;
   try {
     const zone = await withTransaction(async (client) => {
-      // Making this the default zone must atomically unset any previous default,
-      // otherwise the "only one default" unique index would reject the update.
+      // Making this the default zone must atomically unset any previous default
       if (data.isDefault === true) {
         await client.query(`UPDATE shipping_zones SET is_default = false WHERE is_default = true AND id != $1`, [req.params.id]);
       }
@@ -128,7 +125,7 @@ const calculateSchema = z.object({
   subtotal: z.number().nonnegative(),
 });
 
-// POST /api/shipping/calculate - public: preview the shipping fee for a district + subtotal
+// POST /api/shipping/calculate
 router.post('/calculate', async (req, res, next) => {
   const parsed = calculateSchema.safeParse(req.body);
   if (!parsed.success) {

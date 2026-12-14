@@ -18,8 +18,7 @@ import { captureError } from './monitoring.js';
 
 const execFileAsync = promisify(execFile);
 
-// Stays completely inert until the BACKUP_S3_* variables are set - no bucket, no schedule,
-// no behavior change. Set these on the backend service to start nightly backups.
+// Stays completely inert until the BACKUP_S3_* variables are set
 export const backupEnabled = Boolean(
   process.env.BACKUP_S3_ENDPOINT &&
     process.env.BACKUP_S3_BUCKET &&

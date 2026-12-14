@@ -59,9 +59,7 @@ const Footer = () => {
             <button
               onClick={handleSubscriptionToggle}
               disabled={isProcessingSubscription}
-              // orange-700 here (darker than this app's usual orange-500 CTA) - white text on
-              // orange-500 only reaches a 2.8:1 contrast ratio, short of the 4.5:1 small bold text
-              // needs; orange-700 clears that at ~5.4:1 without needing a bigger font.
+              // orange-700 here
               className="shrink-0 bg-orange-700 hover:bg-orange-800 text-white font-black px-4 py-3 rounded-xl transition-all active:scale-95 disabled:opacity-60 text-xs whitespace-nowrap"
             >
               {isProcessingSubscription
@@ -111,10 +109,7 @@ const Footer = () => {
           <h3 className="text-white dark:text-emerald-50 font-semibold mb-4">{t('footer_quick_links')}</h3>
           <ul className="space-y-2 text-sm">
             {quickLinks.map((link, index) => {
-              // The "Account" entry is admin-configured to point at /dashboard, which assumes
-              // someone's already signed in - matches the Navbar's own account link exactly
-              // (its "more" menu and mobile menu), which never sends a logged-out visitor there
-              // directly either.
+              // The "Account" entry is admin-configured to point at /dashboard, which assumes someone's already signed in
               const to = link.to === '/dashboard'
                 ? (!user ? '/signin' : user.role === 'user' ? '/dashboard' : '/admin')
                 : link.to;
@@ -168,9 +163,7 @@ const Footer = () => {
                 {locationLines.map((line, index) => (
                   <p key={index} className="text-emerald-100/60 dark:text-slate-400">{line}</p>
                 ))}
-                {/* sr-only rather than aria-label - an aria-label here would override the
-                    accessible name entirely, and axe flags that as a mismatch against the
-                    visible address text; appending to the actual content keeps both. */}
+                {/* sr-only rather than aria-label */}
                 <span className="sr-only"> - {t('footer_view_location_aria')}</span>
               </a>
             </li>

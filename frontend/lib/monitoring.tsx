@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-// Stays completely inert (and costs 0 bytes of the shipped bundle - @sentry/react itself is only
-// ever dynamically imported below) until VITE_SENTRY_DSN is set. Get a free DSN at
-// https://sentry.io (free tier easily covers an app this size) and set VITE_SENTRY_DSN in
-// Railway's frontend service build variables to start capturing real production errors from
-// actual visitors' browsers.
+// Stays completely inert
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 export const monitoringEnabled = Boolean(dsn);
 

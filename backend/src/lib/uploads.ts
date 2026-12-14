@@ -7,7 +7,7 @@ export async function ensureUploadsDir() {
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
 }
 
-/** Deletes a previously uploaded file given its public URL (e.g. http://host/uploads/xyz.jpg). Ignores URLs we didn't serve, and missing files. */
+/** Deletes a previously uploaded file given its public URL */
 export async function deleteUploadedFile(url: string | null | undefined) {
   if (!url) return;
   let pathname: string;
@@ -30,9 +30,7 @@ export async function deleteUploadedFile(url: string | null | undefined) {
   }
 }
 
-/** True for a URL this server handed out from POST /api/uploads: http(s) and pointing at one file
- * directly under /uploads/. Used where customers attach a link that other people will open
- * (chat attachments, profile photos), so those fields can't carry phishing links or scripts. */
+/** True for a URL this server handed out from POST /api/uploads: http and pointing at one file directly under /uploads/ */
 export function isOwnUploadUrl(value: string, expectedHost?: string): boolean {
   let url: URL;
   try {
@@ -42,12 +40,12 @@ export function isOwnUploadUrl(value: string, expectedHost?: string): boolean {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
   if (url.username || url.password) return false;
-  // POST /api/uploads builds the URL from the request's Host, so a genuine one names this server.
+  // POST /api/uploads builds the URL from the request's Host, so a genuine one names this server
   if (expectedHost && url.host !== expectedHost) return false;
   return /^\/uploads\/[A-Za-z0-9._-]+$/.test(url.pathname);
 }
 
-/** True for a plain http(s) URL (no javascript:, data:, etc.). */
+/** True for a plain http URL */
 export function isHttpUrl(value: string): boolean {
   try {
     const { protocol } = new URL(value);

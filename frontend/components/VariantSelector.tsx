@@ -5,10 +5,9 @@ import { compareSizes } from '../utils';
 interface VariantSelectorProps {
   variants: ProductVariant[];
   onVariantSelect: (variant: ProductVariant | null) => void;
-  /** Fires the moment a color is picked, before a size is - lets the product page jump its
-   * gallery to that color's photo right away rather than waiting on a full variant match. */
+  /** Fires the moment a color is picked, before a size */
   onColorChange?: (color: string | null) => void;
-  /** Same idea, fired the moment a size is picked. */
+  /** Same idea, fired the moment a size is picked */
   onSizeChange?: (size: string | null) => void;
 }
 
@@ -16,24 +15,17 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
 
-  // A product's variants can vary by color only, size only, or both - only the dimensions that
-  // actually appear among this product's variants are shown/required below. Matches the mobile
-  // app's ProductDetailScreen, which already handled this correctly.
+  // A product's variants can vary by color only, size only, or both
   const hasColors = variants.some(v => v.color);
   const hasSizes = variants.some(v => v.size);
 
   const colors = Array.from(new Set(variants.map(v => v.color).filter((c): c is string => !!c)));
   const sizes = Array.from(new Set(variants.map(v => v.size).filter((s): s is string => !!s))).sort(compareSizes);
 
-  // A color is only pickable if it has any stock left in *some* size - still shown (with its
-  // swatch/photo) so the option stays visible, just disabled, rather than quietly disappearing.
+  // A color is only pickable if it has any stock left in *some* size
   const colorStock = (color: string) => variants.filter(v => v.color === color).reduce((sum, v) => sum + v.stock, 0);
 
-  // Once a color is chosen, a size is only pickable if that specific color+size combination
-  // exists and actually has stock - a size with no stock in this color (even if it exists for a
-  // *different* color) is shown but disabled, not hidden, so the size grid doesn't reshuffle
-  // every time the color changes. For a size-only product (no color dimension at all), a size is
-  // matched against its own stock directly instead of waiting on a color that will never come.
+  // Once a color is chosen, a size is only pickable if that specific color+size combination exists and actually has stock
   const sizeVariant = (size: string) => {
     if (hasColors && !selectedColor) return undefined;
     return variants.find(v => (hasColors ? v.color === selectedColor : true) && v.size === size);
@@ -44,9 +36,7 @@ const VariantSelector: React.FC<VariantSelectorProps> = ({ variants, onVariantSe
     return !variant || variant.stock <= 0;
   };
 
-  // If the color changes out from under an already-picked size that's no longer valid for it
-  // (different color, no stock, or doesn't come in that size), drop the now-invalid size instead
-  // of silently leaving an impossible color+size pair selected.
+  // If the color changes out from under an already-picked size that's no longer valid for it, drop the now-invalid size
   useEffect(() => {
     if (hasSizes && selectedSize && isSizeDisabled(selectedSize)) {
       setSelectedSize(null);

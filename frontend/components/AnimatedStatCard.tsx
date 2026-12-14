@@ -45,18 +45,15 @@ interface AnimatedStatCardProps {
   icon: React.ElementType;
   caption: string;
   color: StatCardColor;
-  /** Formats the counted-up integer for display (e.g. currency) - defaults to a plain locale-formatted number. */
+  /** Formats the counted-up integer for display */
   formatValue?: (n: number) => string;
-  /** Real daily values, oldest to newest (e.g. last 14 days) - omit to render the card without a sparkline. */
+  /** Real daily values, oldest to newest */
   sparkline?: number[];
-  /** Real percent change vs. the prior period, already computed by the caller from actual data - never fabricated here. */
+  /** Real percent change vs. the prior period, already computed by the caller from actual data */
   trendPercent?: number | null;
 }
 
-/** A stat card whose number counts up from 0 the first time it scrolls into view, with an optional
- * small sparkline that draws itself in (stroke animated via Motion's pathLength) alongside a real
- * trend percentage - both driven entirely by data the caller computed from actual records, never
- * placeholder or randomized figures. */
+/** A stat card whose number counts up from 0 the first time it scrolls into view */
 const AnimatedStatCard: React.FC<AnimatedStatCardProps> = ({ label, value, icon: Icon, caption, color, formatValue, sparkline, trendPercent }) => {
   const ref = useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { once: true, amount: 0.4 });

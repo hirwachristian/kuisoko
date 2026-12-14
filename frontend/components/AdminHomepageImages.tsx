@@ -9,12 +9,7 @@ interface SiteImage {
   createdAt: string;
 }
 
-// Admin-manageable replacement for the hardcoded HERO_SLIDES/ABOUT_IMAGES arrays previously baked
-// into Home.tsx/AboutSection.tsx: upload into one shared pool, then independently choose which
-// pool images show in each section and in what order. Mirrors AdminManageProducts.tsx's
-// handleImageFileChange for the upload step (POST /uploads per file), but each uploaded URL is
-// then also registered as its own site_images row via POST /site-images - uploading and pooling
-// are two separate steps, same as every other admin image flow in this app.
+// Admin-manageable replacement for the hardcoded HERO_SLIDES/ABOUT_IMAGES arrays previously baked into Home.tsx/AboutSection.tsx: upload into one shared pool, then independently choose which pool images show in each section and in what order
 const AdminHomepageImages: React.FC = () => {
   const { token, showToast } = useAppContext();
   const [images, setImages] = useState<SiteImage[]>([]);
@@ -48,9 +43,7 @@ const AdminHomepageImages: React.FC = () => {
       for (const file of files) {
         const formData = new FormData();
         formData.append('file', file);
-        // 'background' skips the generic upload's usual white-padded square canvas (meant for
-        // product/avatar photos) - these are shown full-bleed via object-cover, so padding them
-        // would bake white bars into the file that cover then crops unpredictably around.
+        // 'background' skips the generic upload's usual white-padded square canvas
         formData.append('variant', 'background');
         const { url } = await apiFetch<{ url: string }>('/uploads', { method: 'POST', body: formData }, token);
         await apiFetch('/site-images', { method: 'POST', body: JSON.stringify({ url }) }, token);

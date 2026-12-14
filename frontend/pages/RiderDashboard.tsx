@@ -36,9 +36,7 @@ interface RiderHistoryOrder {
   deliveredAt: string | null;
 }
 
-// Throttles how often a moving rider's phone actually POSTs a new position - watchPosition can
-// fire far more often than that (every meter of movement), and there's no benefit to sending it
-// faster than the customer's map polls for it.
+// Throttles how often a moving rider's phone actually POSTs a new position
 const LOCATION_POST_THROTTLE_MS = 5000;
 
 const RiderDashboard: React.FC = () => {
@@ -73,15 +71,13 @@ const RiderDashboard: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token]);
 
-  // Keeps the assigned-deliveries list fresh on its own, so an order the admin reassigns away
-  // from this rider disappears (and the toast below fires) without needing a manual reload.
+  // Keeps the assigned-deliveries list fresh on its own
   usePolling(() => {
     if (!user || user.role !== 'rider') return;
     fetchOrders();
   }, 15000);
 
-  // A short-lived, server-side "this was just taken from you" feed - deduped locally (per tab
-  // session) so the same transfer doesn't toast again on every poll within its 10-minute window.
+  // A short-lived, server-side "this was just taken from you" feed
   usePolling(() => {
     if (!user || user.role !== 'rider') return;
     apiFetch<{ notices: ReassignedNotice[] }>('/riders/me/reassigned-notices', {}, token)
@@ -98,8 +94,7 @@ const RiderDashboard: React.FC = () => {
       .catch((e) => console.error('Could not check reassignment notices:', e));
   }, 15000);
 
-  // History is only ever fetched once, the first time the rider actually opens that tab - no
-  // point loading a rider's past deliveries for the common case where they never check it.
+  // History is only ever fetched once, the first time the rider actually opens that tab
   useEffect(() => {
     if (activeTab !== 'history' || history !== null || !user || user.role !== 'rider') return;
     setIsHistoryLoading(true);
@@ -116,10 +111,7 @@ const RiderDashboard: React.FC = () => {
     }, token).catch((e) => console.error('Could not send location:', e));
   };
 
-  // Tells the backend sharing has paused - keeps the rider's last known position on file but
-  // flags it as not live, and alerts the admin on any of this rider's still-in-progress
-  // deliveries. `keepalive` lets this survive a `pagehide` fetch fired as the tab is actually
-  // closing (unlike a plain fetch, which the browser can cut off mid-flight during unload).
+  // Tells the backend sharing has paused
   const notifyStoppedSharing = () => {
     apiFetch('/riders/me/stop-sharing', { method: 'POST', keepalive: true }, token)
       .catch((e) => console.error('Could not notify stop-sharing:', e));
@@ -142,8 +134,7 @@ const RiderDashboard: React.FC = () => {
     setGeoError(null);
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
-        // Updating the on-screen map isn't throttled (it's purely local) - only the POST to the
-        // backend is, since that's what the customer/admin actually poll for.
+        // Updating the on-screen map isn't throttled
         setRiderPosition({ lat: position.coords.latitude, lng: position.coords.longitude });
         const now = Date.now();
         if (now - lastSentAtRef.current < LOCATION_POST_THROTTLE_MS) return;
@@ -170,17 +161,14 @@ const RiderDashboard: React.FC = () => {
     else startSharing();
   };
 
-  // Stop the browser's GPS watch if the rider navigates away within the app while sharing.
+  // Stop the browser's GPS watch if the rider navigates away within the app while sharing
   useEffect(() => {
     return () => {
       if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
     };
   }, []);
 
-  // A component-unmount cleanup isn't reliably run when the tab/app is actually closed (the JS
-  // context can be torn down before React gets to it) - `pagehide` fires in that case too, so
-  // this is the backstop that makes sure the admin/customer aren't left thinking a rider who just
-  // closed their browser mid-delivery is still live.
+  // A component-unmount cleanup isn't reliably run when the tab/app is actually closed
   useEffect(() => {
     const handlePageHide = () => {
       if (watchIdRef.current !== null) notifyStoppedSharing();

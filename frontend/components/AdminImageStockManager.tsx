@@ -4,13 +4,10 @@ import { ProductVariant } from '../types';
 
 interface AdminImageStockManagerProps {
   images: string[];
-  /** The product's full variant list - filtered internally to just this product's image-stock
-   * rows (imageUrl set); color/size rows are passed straight through untouched on every change,
-   * so this and AdminVariantManager can safely share one flat array. */
+  /** The product's full variant list */
   variants: ProductVariant[];
   onChange: (variants: ProductVariant[]) => void;
-  /** The product's own overall stock count - image stock is a breakdown of it, same rule as
-   * color/size variants. */
+  /** The product's own overall stock count */
   productStock: number;
 }
 
@@ -18,32 +15,23 @@ const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 const rowInputClass = 'w-full min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white';
 
-// An alternative to color/size variants for a product that isn't meant to vary by either, but
-// still has several photos worth stocking separately (e.g. a few distinct styles shown as plain
-// photos). Picking a photo on the product page is the "selection" - there's no separate chip UI,
-// UNLESS a given photo also has sizes checked under it (below), in which case that one photo also
-// comes in more than one size, each with its own stock.
+// An alternative to color/size variants for a product that isn't meant to vary by either
 const AdminImageStockManager: React.FC<AdminImageStockManagerProps> = ({ images, variants, onChange, productStock }) => {
   const [newSizeName, setNewSizeName] = useState('');
   const [newSizeStock, setNewSizeStock] = useState('');
   const [newSizeError, setNewSizeError] = useState('');
-  // A size not yet checked on ANY photo has no variant row to live on yet - held here purely so
-  // it shows up as a checkbox (with its intended starting stock) before its first photo is picked.
+  // A size not yet checked on ANY photo has no variant row to live on yet
   const [pendingSizes, setPendingSizes] = useState<{ name: string; stock: number }[]>([]);
 
   if (images.length === 0) return null;
 
-  // A row only belongs to this per-image-stock system when it's PURELY that - imageUrl set with
-  // no color and no size at all (a photo's own base stock/price). A row that also has a size (a
-  // size checked for this specific photo, below) stays alongside it, keyed by the same imageUrl.
+  // A row only belongs to this per-image-stock system when it's PURELY
   const otherVariants = variants.filter((v) => !v.imageUrl || v.color?.trim());
   const imageVariants = variants.filter((v) => v.imageUrl && !v.color?.trim());
   const baseVariants = imageVariants.filter((v) => !v.size?.trim());
   const baseVariantForImage = (url: string) => baseVariants.find((v) => v.imageUrl === url);
 
-  // Every distinct size checked on any photo, in first-appearance order - shared across all
-  // photos, so a size only needs to be created once and can then be checked on several photos,
-  // each getting its own independent stock (see togglePhotoSize below).
+  // Every distinct size checked on any photo, in first-appearance order
   const uniqueSizes: string[] = [];
   imageVariants.forEach((v) => {
     const size = v.size?.trim();
@@ -60,8 +48,7 @@ const AdminImageStockManager: React.FC<AdminImageStockManagerProps> = ({ images,
     onChange([...otherVariants, ...updated]);
   };
 
-  // A photo left at price 0 means "no override - use the product's own price", same convention as
-  // AdminVariantManager's color/size price - not that the photo is free.
+  // A photo left at price 0 means
   const setImagePrice = (url: string, price: number) => {
     const existing = baseVariantForImage(url);
     const updated = existing
@@ -74,9 +61,7 @@ const AdminImageStockManager: React.FC<AdminImageStockManagerProps> = ({ images,
     onChange(variants.map((v) => (v.id === id ? { ...v, stock } : v)));
   };
 
-  // Creates a brand-new size, not yet checked on any photo - the counterpart to
-  // AdminVariantManager's addSizeWithStock, for a product using per-image stock instead of
-  // colors/sizes. It only becomes real stock once checked on a photo below.
+  // Creates a brand-new size, not yet checked on any photo
   const addNewSize = () => {
     const size = newSizeName.trim();
     if (!size) return;
@@ -87,17 +72,13 @@ const AdminImageStockManager: React.FC<AdminImageStockManagerProps> = ({ images,
     setNewSizeError('');
     setNewSizeName('');
     setNewSizeStock('');
-    // Stashed as a pending size until the admin checks it on a photo (togglePhotoSize creates the
-    // real row then) - nothing to add to `variants` yet since a size with no photo isn't a variant.
+    // Stashed as a pending size until the admin checks it on a photo
     setPendingSizes((prev) => [...prev, { name: size, stock: newSizeStock.trim() === '' ? 0 : parseInt(newSizeStock, 10) || 0 }]);
   };
 
   const allSizeNames = [...uniqueSizes, ...pendingSizes.map((p) => p.name).filter((n) => !uniqueSizes.includes(n))];
 
-  // Checking a size for a photo creates its own independently-stocked row for that (photo, size)
-  // pair; unchecking removes just that row. Once a photo has one or more sizes checked, its own
-  // "Stock for this photo" becomes a cap those sizes' stock can't exceed, rather than being itself
-  // directly sellable - a shopper must then pick one of its sizes to buy it.
+  // Checking a size for a photo creates its own independently-stocked row for that pair; unchecking removes just that row
   const togglePhotoSize = (size: string, url: string) => {
     const existing = imageVariants.find((v) => v.imageUrl === url && v.size?.trim() === size);
     if (existing) {

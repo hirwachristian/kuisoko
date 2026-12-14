@@ -12,16 +12,10 @@ const AdminDashboard: React.FC = () => {
     if (!user || user.role !== 'admin') {
       navigate('/signin');
     }
-    // If logged in and is admin, this component is part of a nested route
-    // where AdminLayout is the parent and renders the Outlet.
-    // No direct rendering needed here for the content as it's handled by AdminDashboardContent
-    // which is the default child of /admin route under AdminLayout.
+    // If logged in and is admin, this component is part of a nested route where AdminLayout is the parent and renders the Outlet
   }, [user, navigate]);
 
-  // This component acts as a guard. If the user is not an admin, they are redirected.
-  // If they are an admin, the MainLayout renders AdminLayout, which in turn renders
-  // the appropriate child component (AdminDashboardContent for '/', AdminManageProducts for '/products')
-  // via its <Outlet />.
+  // This component acts as a guard
   return null; 
 };
 

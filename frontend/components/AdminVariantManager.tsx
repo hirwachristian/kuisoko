@@ -6,16 +6,15 @@ import { AVAILABLE_COLORS } from '../constants';
 interface AdminVariantManagerProps {
   variants: ProductVariant[];
   onChange: (variants: ProductVariant[]) => void;
-  /** Already-uploaded product image URLs, offered as the pool to assign a photo from. */
+  /** Already-uploaded product image URLs, offered as the pool to assign a photo from */
   images: string[];
-  /** Maps a variant color to one of `images` - see Product.colorImages. */
+  /** Maps a variant color to one of `images` */
   colorImages: Record<string, string>;
   onColorImagesChange: (colorImages: Record<string, string>) => void;
-  /** Same idea, keyed by size instead of color - see Product.sizeImages. */
+  /** Same idea, keyed by size instead of color */
   sizeImages: Record<string, string[]>;
   onSizeImagesChange: (sizeImages: Record<string, string[]>) => void;
-  /** The product's own overall stock count - variant stock is a breakdown of it, so it can never
-   * add up to more than this. */
+  /** The product's own overall stock count */
   productStock: number;
 }
 
@@ -26,12 +25,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
 
-  // Generates whichever combination the admin actually filled in: both colors and sizes (the
-  // full color x size cross product, as before), colors only (one variant per color, no size
-  // dimension), or sizes only (one variant per size, no color dimension - falls into the "Sizes
-  // without a color" bucket below, same as a manually-added size-only row). Previously this only
-  // ever produced anything when BOTH were filled in - selecting colors with no sizes (or vice
-  // versa) silently generated nothing, since the inner forEach over an empty list never runs.
+  // Generates whichever combination the admin actually filled in
   const generateVariants = () => {
     const sizes = bulkSizes.split(',').map(s => s.trim()).filter(s => s !== '');
     const newVariants: ProductVariant[] = [];
@@ -57,8 +51,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     setBulkSizes('');
   };
 
-  // Keyed by variant id (not array index) so removing one row elsewhere, or a grouped-by-color
-  // re-render, can never shift which row an edit lands on.
+  // Keyed by variant id so removing one row elsewhere, or a grouped-by-color re-render, can never shift
   const updateVariant = (id: string, field: keyof ProductVariant, value: string | number) => {
     onChange(variants.map(v => (v.id === id ? { ...v, [field]: value } : v)));
   };
@@ -71,8 +64,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     onChange([...variants, { id: newId(), sku: '', color, size: '', price: 0, stock: 0 }]);
   };
 
-  // A size-only variant (no color at all) - the counterpart to "Add color" below, for a product
-  // that varies by size but not color. Lands in the "Sizes without a color" list underneath.
+  // A size-only variant
   const addSizeOnlyVariant = () => {
     onChange([...variants, { id: newId(), sku: '', color: '', size: '', price: 0, stock: 0 }]);
   };
@@ -97,9 +89,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     onColorImagesChange({ ...colorImages, [color]: url });
   };
 
-  // A size's checkbox toggles independently on every photo - checking it here never affects
-  // whether it's also checked on some other photo, and one photo can likewise have any number of
-  // its size boxes checked at once. Both directions are genuinely many-to-many.
+  // A size's checkbox toggles independently on every photo
   const toggleSizeForImage = (size: string, url: string) => {
     const current = sizeImages[size] ?? [];
     const next = current.includes(url) ? current.filter((u) => u !== url) : [...current, url];
@@ -112,29 +102,20 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     }
   };
 
-  // Pure per-image-stock rows, and a solo size's own photo+stock breakdown (both imageUrl-tagged -
-  // see AdminImageStockManager, which owns both), share this same flat array but don't belong here
-  // at all - a size only lives here while it's still colored, or hasn't been checked on any photo
-  // yet (a bare, no-color row from Bulk Generate, shown in "Sizes without a color" below).
+  // Pure per-image-stock rows, and a solo size's own photo+stock breakdown
   const colorSizeVariants = variants.filter((v) => (v.color?.trim() || v.size?.trim()) && !v.imageUrl);
 
-  // Every distinct size that has at least one real color - a solo size (no color at all) is
-  // managed entirely in "Per-image stock & price" below instead, since that's where a solo size's
-  // own photo+stock breakdown lives once it's checked on a photo.
+  // Every distinct size that has at least one real color
   const coloredSizes: string[] = [];
   colorSizeVariants.forEach((v) => {
     const size = v.size?.trim();
     if (size && v.color?.trim() && !coloredSizes.includes(size)) coloredSizes.push(size);
   });
 
-  // Total stock for a size across every color it appears under - shown next to its checkbox below
-  // purely for reference while assigning photos, not something edited from here (stock is still
-  // only ever edited in the "Sizes, price & stock" rows above, per color).
+  // Total stock for a size across every color it appears under
   const stockForSize = (size: string) => colorSizeVariants.filter((v) => v.size === size).reduce((sum, v) => sum + (v.stock || 0), 0);
 
-  // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
-  // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
-  // fall into their own bucket below rather than being lost.
+  // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as their rows are edited
   const colorOrder: string[] = [];
   const grouped = new Map<string, ProductVariant[]>();
   const uncategorized: ProductVariant[] = [];
@@ -192,7 +173,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
         </button>
       </div>
 
-      {/* Grouped by color - each card owns its sizes, stock, and representative photo together */}
+      {/* Grouped by color */}
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <h4 className="text-sm font-semibold text-slate-700 dark:text-emerald-300">Product Variants</h4>
@@ -281,15 +262,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
           );
         })}
 
-        {/* One photo per distinct colored size, independent of which color(s) it appears under -
-            mirrors the per-color photo picker above, but keyed by size instead. Picking that size
-            on the product page jumps the gallery to it, same as a color's own assigned photo does.
-            Laid out photo-first (each photo on the left, every size as a checkbox on its right) so
-            one photo can be checked for several sizes at once - e.g. a single size-chart photo
-            covering S, M and L - and, independently, one size can also be checked on more than one
-            photo (checking it here never unchecks it elsewhere) - both directions are genuinely
-            many-to-many. A size with no color at all isn't shown here - its own photo+stock
-            breakdown lives in "Per-image stock & price" below instead. */}
+        {/* One photo per distinct colored size, independent of which color it appears under */}
         {coloredSizes.length > 0 && (
           <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
             <div>
@@ -338,9 +311,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
           </div>
         )}
 
-        {/* Variants with no color set - a plain size-only product, or a row still being filled in.
-            "Add size" is the counterpart to "Add color" below, for a product that varies by size
-            but not color - each row's own Color field stays blank on purpose. */}
+        {/* Variants with no color set */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h5 className="text-xs font-semibold text-slate-500 dark:text-slate-400">Sizes without a color</h5>

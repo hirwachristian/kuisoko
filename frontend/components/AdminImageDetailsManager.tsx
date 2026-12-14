@@ -6,14 +6,12 @@ interface AdminImageDetailsManagerProps {
   images: string[];
   imageDetails: Record<string, ImageDetail>;
   onChange: (details: Record<string, ImageDetail>) => void;
-  /** Shown as each field's placeholder, so it's obvious what an unset image falls back to. */
+  /** Shown as each field's placeholder, so it's obvious what an unset image falls back to */
   defaultName: string;
   defaultDescription: string;
 }
 
-// Optional per-image name/description override - an admin who never touches this gets exactly
-// today's behavior (every image effectively uses the product's own name/description), since an
-// image only gets an entry in `imageDetails` once at least one field on it is actually filled in.
+// Optional per-image name/description override
 const AdminImageDetailsManager: React.FC<AdminImageDetailsManagerProps> = ({ images, imageDetails, onChange, defaultName, defaultDescription }) => {
   if (images.length === 0) return null;
 

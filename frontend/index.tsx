@@ -25,18 +25,11 @@ const isTrustedTab = sessionStorage.getItem(TAB_ACTIVE_MARKER) === '1';
 const shouldRedirectHome = !isTrustedTab && PROTECTED_PATH_PREFIXES.some((prefix) => window.location.pathname.startsWith(prefix));
 
 if (shouldRedirectHome) {
-  // Landing back on Home while still signed in would only stop the pasted link itself from
-  // working - anyone on this tab could still just click their way back into the account through
-  // the normal UI. Clearing the session here means arriving fresh at Home genuinely means fresh:
-  // signed out, same as a first-time visitor, not just parked one click away from where they were.
+  // Landing back on Home while still signed in would only stop the pasted link itself from working
   localStorage.removeItem('kuisoko-token');
-  // The cached user object (still showing role: 'admin', etc.) has to go too - AppContext reads
-  // it back on the very next load regardless of whether a token came with it, so leaving it
-  // behind meant the app still *looked* signed in as that user (right down to route guards
-  // treating them as an admin) even with no token to actually authenticate any of it.
+  // The cached user object has to go too
   localStorage.removeItem('kuisoko-user');
-  // A hard redirect, before the app ever mounts - simplest way to guarantee zero flash of the
-  // protected page's content, and doesn't need React Router to be ready yet.
+  // A hard redirect, before the app ever mounts
   window.location.replace('/');
 } else {
   sessionStorage.setItem(TAB_ACTIVE_MARKER, '1');

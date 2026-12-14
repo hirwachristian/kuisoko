@@ -6,13 +6,10 @@ import { useAppContext } from '../context/AppContext';
 import { useCountUp } from '../hooks/useCountUp';
 import { apiFetch } from '../api';
 
-// Used whenever the admin hasn't configured any About Us images yet (GET /site-images/public
-// comes back empty) - this section should never render blank just because nothing's configured.
+// Used whenever the admin hasn't configured any About Us images yet
 const DEFAULT_ABOUT_IMAGES = ['/about/about-1.jpg?v=2', '/about/about-2.jpg?v=2', '/about/about-3.jpg?v=2'];
 
-/** One stat in the About page's counter row - a plain string (e.g. "24/7") renders as-is, while a
- * number counts up from 0 the first time the row scrolls into view, matching the same effect used
- * on the admin dashboard's overview cards. */
+/** One stat in the About page's counter row */
 const StatValue: React.FC<{ value: number | string; isInView: boolean; suffix?: string }> = ({ value, isInView, suffix }) => {
   const counted = useCountUp(typeof value === 'number' ? value : 0, isInView && typeof value === 'number');
   if (typeof value !== 'number') return <>{value}</>;
@@ -23,19 +20,13 @@ const AboutSection: React.FC = () => {
   const { t, products, categories } = useAppContext();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [aboutImages, setAboutImages] = useState<string[]>([]);
-  // loading="lazy" alone didn't stop every slide from being fetched immediately - this section
-  // sits close enough to the fold that the browser's lazy-load distance threshold still counted
-  // all of them as "near enough" to load upfront (measured: all 3 slides downloading on first
-  // load, ~330KB, same bug as the hero carousel above it). Only render a slide's src once it's
-  // actually been shown.
+  // loading="lazy" alone didn't stop every slide from being fetched immediately
   const [visitedSlides, setVisitedSlides] = useState<Set<number>>(() => new Set([0]));
   useEffect(() => {
     setVisitedSlides((prev) => (prev.has(currentSlide) ? prev : new Set(prev).add(currentSlide)));
   }, [currentSlide]);
   const statsRef = useRef<HTMLDivElement>(null);
-  // Not `once: true` - deliberately re-counts from 0 every time this row scrolls into view again
-  // (leaving the section and scrolling back, or navigating away and back), not just the first time
-  // it's ever seen in a page load.
+  // Not `once: true`
   const statsInView = useInView(statsRef, { once: false, amount: 0.5 });
 
   useEffect(() => {

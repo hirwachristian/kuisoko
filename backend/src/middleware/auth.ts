@@ -15,13 +15,10 @@ function extractToken(authorizationHeader: string | undefined): string | null {
   return authorizationHeader.slice(7);
 }
 
-// Throttle window for the presence update below - avoids a write on every single authenticated
-// admin request while still keeping "online" accurate to within a couple of minutes.
+// Throttle window for the presence update below
 const PRESENCE_UPDATE_THROTTLE_INTERVAL = '60 seconds';
 
-/** Fire-and-forget: marks an admin as recently active, skipping the write entirely if it was
- * already refreshed within the throttle window. Never awaited by callers - a slow/failed update
- * here must not add latency or errors to the request that triggered it. */
+/** Fire-and-forget: marks an admin as recently active */
 function markAdminActive(userId: string): void {
   pool.query(
     `UPDATE users SET last_active_at = now()
@@ -30,10 +27,7 @@ function markAdminActive(userId: string): void {
   ).catch((err) => console.error('Could not update admin presence:', err));
 }
 
-/** Checks a token against the account as it is right now: the account must still exist and be
- * active, and the password must not have changed since the token was issued. The role always
- * comes from the database, never the token, so a demoted admin loses admin access immediately.
- * Returns null when the session should no longer be accepted. */
+/** Checks a token against the account as it is right now */
 async function resolveSession(token: string): Promise<Express.Request['authUser'] | null> {
   let payload;
   try {
@@ -41,8 +35,7 @@ async function resolveSession(token: string): Promise<Express.Request['authUser'
   } catch {
     return null;
   }
-  // Tokens from before fingerprints existed carry no `pv` - they can't be revoked, so they're
-  // not accepted any more (a one-time sign-in again for everyone).
+  // Tokens from before fingerprints existed carry no `pv`
   if (!payload.pv) return null;
   const result = await pool.query(`SELECT role, is_active AS "isActive", password_hash FROM users WHERE id = $1`, [payload.sub]);
   const row = result.rows[0];
@@ -51,7 +44,7 @@ async function resolveSession(token: string): Promise<Express.Request['authUser'
   return { id: payload.sub, role: row.role };
 }
 
-/** Requires a valid, still-current session; rejects the request otherwise. */
+/** Requires a valid, still-current session; rejects the request otherwise */
 export const authenticate: RequestHandler = async (req, res, next) => {
   const token = extractToken(req.headers.authorization);
   if (!token) return res.status(401).json({ error: 'Authentication required.' });
@@ -66,7 +59,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
   }
 };
 
-/** Attaches the user if a valid session is present, but never rejects (for guest-allowed routes). */
+/** Attaches the user if a valid session is present, but never rejects */
 export const optionalAuthenticate: RequestHandler = async (req, _res, next) => {
   const token = extractToken(req.headers.authorization);
   if (token) {
@@ -94,9 +87,7 @@ export const requireRider: RequestHandler = (req, res, next) => {
   next();
 };
 
-/** Blocks admin/rider accounts from customer-only actions (cart, wishlist, placing orders).
- * A guest - no req.authUser at all - passes through untouched, so this composes with
- * optionalAuthenticate on routes that allow guest checkout, not just authenticate. */
+/** Blocks admin/rider accounts from customer-only actions */
 export const requireCustomer: RequestHandler = (req, res, next) => {
   if (req.authUser && req.authUser.role !== 'user') {
     return res.status(403).json({ error: 'This action is only available to customer accounts.' });

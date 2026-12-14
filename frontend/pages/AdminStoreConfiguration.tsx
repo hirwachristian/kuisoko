@@ -82,9 +82,7 @@ const AdminStoreConfiguration: React.FC = () => {
     showToast('Store configuration saved!', 'success');
   };
 
-  // Unlike the fields above (buffered locally, saved together via "Save configuration"), links are
-  // a list - each add/edit/delete is its own discrete action, so it saves immediately, the same
-  // way the Shipping Zones list below already works.
+  // Unlike the fields above, links are a list
   const [linkModal, setLinkModal] = useState<{ type: 'quick' | 'support'; index: number | null } | null>(null);
 
   const handleSaveLink = (link: FooterLink) => {
@@ -301,8 +299,7 @@ const AdminStoreConfiguration: React.FC = () => {
         </p>
         <input type="text" value={copyrightInput} onChange={(e) => setCopyrightInput(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" placeholder="Copyright" />
 
-        {/* Footer Links - the Quick Links and Support Links columns shown in the site footer,
-            editable here as two lists (same immediate-save-per-action pattern as Shipping Zones). */}
+        {/* Footer Links */}
         <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-6">
           {([['quick', 'Quick Links', footerSettings.quickLinks], ['support', 'Support Links', footerSettings.supportLinks]] as const).map(([type, title, links]) => (
             <div key={type}>
@@ -360,7 +357,7 @@ const AdminStoreConfiguration: React.FC = () => {
         />
       )}
 
-      {/* Pinned to the bottom of the viewport so the save action is reachable on this long page. */}
+      {/* Pinned to the bottom of the viewport so the save action is reachable on this long page */}
       <div className="sticky bottom-0 -mx-4 sm:mx-0 px-4 sm:px-5 py-3 sm:rounded-xl border-t sm:border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur flex items-center justify-between gap-3 shadow-[0_-4px_12px_rgba(15,23,42,0.04)]">
         <p className="text-xs text-slate-500 dark:text-slate-400">Saves contact details, store location and copyright text.</p>
         <button onClick={handleSaveAll} className="shrink-0 h-10 px-5 rounded-lg text-sm font-medium bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 transition-colors">Save configuration</button>

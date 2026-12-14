@@ -10,9 +10,7 @@ import { deliveryAddressSchema, insertOrder, fetchOrderById } from './orders.js'
 
 const router = Router();
 
-// Fixed for now rather than admin-configurable - keeps the first version shippable. Snapshotted
-// onto each group_orders row at creation time, so a later change here never rewrites the terms of
-// a group that's already collecting participants.
+// Fixed for now rather than admin-configurable
 const GROUP_BUY_CONFIG = {
   maxParticipants: 4,
   tiers: [
@@ -26,11 +24,7 @@ function bestDiscountForCount(tiers: { minParticipants: number; discountPercent:
   return tiers.reduce((max, t) => (t.minParticipants <= count && t.discountPercent > max ? t.discountPercent : max), 0);
 }
 
-// Recomputes every participant's order to match the discount their final headcount unlocked, and
-// closes the group - called the moment a join hits the cap, or lazily the next time anyone reads a
-// group past its expiry (there's no job scheduler in this app to do it proactively). No payment to
-// reverse either way: checkout here is Cash on Delivery/manually-confirmed Mobile Money, so this is
-// just a total recalculated before dispatch, never a refund.
+// Recomputes every participant's order to match the discount their final headcount unlocked, and closes the group
 async function finalizeIfDue(
   client: PoolClient,
   group: { id: string; max_participants: number; tiers: { minParticipants: number; discountPercent: number }[]; expires_at: string | Date; status: string },
@@ -67,8 +61,7 @@ const groupOrderCreateSchema = z.object({
   paymentMethod: paymentMethodSchema,
 });
 
-// POST /api/group-orders - starts a new group for a product and immediately places the starter's
-// own order as its first participant (at whatever tier 1 participant unlocks - none, by default).
+// POST /api/group-orders
 router.post('/', groupOrderLimiter, optionalAuthenticate, async (req, res, next) => {
   const parsed = groupOrderCreateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -126,7 +119,7 @@ router.post('/', groupOrderLimiter, optionalAuthenticate, async (req, res, next)
   }
 });
 
-// GET /api/group-orders/:code - public, no auth: the landing page anyone with the link opens.
+// GET /api/group-orders/:code
 router.get('/:code', async (req, res, next) => {
   try {
     const groupResult = await pool.query(
@@ -177,7 +170,7 @@ const groupOrderJoinSchema = z.object({
   paymentMethod: paymentMethodSchema,
 });
 
-// POST /api/group-orders/:code/join - adds a new participant's own order to an open group.
+// POST /api/group-orders/:code/join
 router.post('/:code/join', groupOrderLimiter, optionalAuthenticate, async (req, res, next) => {
   const parsed = groupOrderJoinSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -187,7 +180,7 @@ router.post('/:code/join', groupOrderLimiter, optionalAuthenticate, async (req, 
 
   try {
     const orderId = await withTransaction(async (client) => {
-      // Lock the group row so two people joining at the same instant can't both slip past the cap.
+      // Lock the group row so two people joining at the same instant can't both slip past the cap
       const groupResult = await client.query(
         `SELECT id, product_id AS "productId", max_participants AS "maxParticipants", tiers, status, expires_at AS "expiresAt"
          FROM group_orders WHERE code = $1 FOR UPDATE`,
@@ -228,8 +221,7 @@ router.post('/:code/join', groupOrderLimiter, optionalAuthenticate, async (req, 
         { groupOrderId: group.id, groupDiscountPercent: discountPercent }
       );
 
-      // Hitting the cap right now closes the group immediately and locks this tier in for everyone
-      // who joined earlier at a lower one, instead of leaving them to wait out the timer.
+      // Hitting the cap right now closes the group immediately and locks this tier in for everyone who joined earlier at a lower one
       if (newCount >= group.maxParticipants) {
         await finalizeIfDue(client, { id: group.id, max_participants: group.maxParticipants, tiers: group.tiers, expires_at: group.expiresAt, status: group.status }, newCount);
       }

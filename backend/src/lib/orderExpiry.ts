@@ -6,28 +6,16 @@ import { sendOrderExpiredEmail } from './brevo.js';
 import { sendPushToUser } from './pushNotifications.js';
 import { getAppUrl } from './appUrl.js';
 
-// Stock is reserved the moment an order is placed (see insertOrder), not when it's paid. For a
-// mobile-money order that the customer abandons - closes the tab, ignores or declines the phone
-// prompt - that reservation would otherwise hold the units forever, showing real stock as sold out.
-// This job cancels such orders after a grace period and releases their stock.
-//
-// Only mobile-money orders are expired: their payment is a prompt the customer either approves in
-// minutes or never. Manual methods (bank transfer, cash on delivery, ...) are legitimately unpaid
-// for days until an admin confirms them, so they're never touched. Wallet orders are paid inside
-// the checkout transaction itself, so they're never unpaid.
+// Stock is reserved the moment an order is placed, not when it's paid
 
 const TIMEOUT_MINUTES = Number(process.env.ORDER_PAYMENT_TIMEOUT_MINUTES) || 30;
-// A payment prompt that was sent recently may still be approved - don't cancel an order out from
-// under a customer who is looking at the prompt on their phone right now.
+// A payment prompt that was sent recently may still be approved
 const RECENT_PROMPT_MINUTES = 15;
 const RUN_EVERY_MS = 5 * 60 * 1000;
-// Only tell the customer about an expiry if the order is recent. The first run after deploy clears
-// the whole backlog of long-abandoned orders - emailing someone about an order from months ago
-// would only confuse them, so those are cancelled silently.
+// Only tell the customer about an expiry if the order is recent
 const NOTIFY_IF_YOUNGER_THAN_HOURS = 24;
 
 // Same name match the checkout page uses to decide it should send a MoMo/Paypack prompt
-// (frontend/pages/CartCheckout.tsx isMomoMethodName / isPaypackMethodName).
 const MOBILE_MONEY_METHOD_REGEX = 'momo|mobile money|mtn|paypack|airtel';
 
 const ELIGIBLE = `
@@ -54,8 +42,7 @@ export async function expireUnpaidOrders(): Promise<number> {
   for (const { id } of candidates.rows) {
     try {
       const result = await withTransaction(async (client) => {
-        // Re-check under a row lock: a payment may have landed, or an admin may have moved the
-        // order on, between the scan above and now.
+        // Re-check under a row lock: a payment may have landed, or an admin may have moved the order on
         const locked = await client.query<{
           orderNumber: string;
           userId: string | null;
@@ -96,7 +83,7 @@ export async function expireUnpaidOrders(): Promise<number> {
   return expired;
 }
 
-// Best-effort, after commit - a failed email or push must never undo the cancellation.
+// Best-effort, after commit
 function notifyCustomer(
   orderId: string,
   order: { orderNumber: string; userId: string | null; email: string | null; name: string; recent: boolean }
@@ -129,9 +116,7 @@ export function scheduleOrderExpiry() {
   console.log(`[order-expiry] Unpaid mobile-money orders expire after ${TIMEOUT_MINUTES} min (checked every 5 min)`);
 }
 
-// A payment prompt approved just after its order expired: the money is real, so the payment is
-// still recorded, but the order's stock was already released. Surface it so an admin can either
-// refund the customer or restore the order by hand.
+// A payment prompt approved just after its order expired: the money is real, so the payment is still recorded
 export function warnPaidAfterCancel(orderId: string, provider: string) {
   const msg = `[order-expiry] ${provider} payment succeeded for order ${orderId}, which was already Cancelled - refund or restore it manually`;
   console.warn(msg);

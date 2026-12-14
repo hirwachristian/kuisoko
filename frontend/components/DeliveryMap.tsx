@@ -2,9 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// The live rider marker is a bike emoji (matches the mobile app's tracking map) rather than
-// Leaflet's default pin icon - a delivery rider reads more clearly on the map than a generic
-// location pin, and it's what actually moves, unlike the static store/destination markers below.
+// The live rider marker is a bike emoji rather than Leaflet's default pin icon
 const bikeIcon = L.divIcon({
   html: '<div style="font-size:28px;line-height:28px;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.45))">\u{1F3CD}\u{FE0F}</div>',
   className: '',
@@ -13,8 +11,6 @@ const bikeIcon = L.divIcon({
 });
 
 // Tweens the marker from its current position to the new fix instead of teleporting there
-// (matches the mobile app's identical requestAnimationFrame easing), so the bike actually reads
-// as "moving" across the map the way a live-navigation app does, rather than popping every poll.
 const MOVE_DURATION_MS = 1200;
 function animateMarkerTo(marker: L.Marker | null, to: L.LatLngExpression) {
   if (!marker) return;
@@ -40,13 +36,11 @@ export interface MapPoint {
 }
 
 interface DeliveryMapProps {
-  /** The moving marker - a rider's own position, on either the customer's or the rider's map. */
+  /** The moving marker */
   livePosition: MapPoint;
-  /** Fades the live marker when the position is stale/not currently being shared. */
+  /** Fades the live marker when the position is stale/not currently being shared */
   isLive: boolean;
-  /** Optional static reference points - shown once on mount, with a dashed line between them if
-   * both are present ("the way he's going to pass on"). Neither is geocoded here; callers pass
-   * already-resolved coordinates or omit them. */
+  /** Optional static reference points */
   store?: MapPoint | null;
   destination?: MapPoint | null;
   className?: string;
@@ -57,9 +51,7 @@ const DeliveryMap: React.FC<DeliveryMapProps> = ({ livePosition, isLive, store, 
   const mapRef = useRef<L.Map | null>(null);
   const liveMarkerRef = useRef<L.Marker | null>(null);
 
-  // The map itself, and the store/destination markers + route line, are created once on mount -
-  // recreating a Leaflet map (or re-adding static markers) on every live-position update would
-  // both flicker and leak the previous instances. Only the live marker moves after that.
+  // The map itself, and the store/destination markers + route line, are created once on mount
   useEffect(() => {
     if (!containerRef.current) return;
     const livePos: L.LatLngExpression = [livePosition.lat, livePosition.lng];
@@ -101,7 +93,7 @@ const DeliveryMap: React.FC<DeliveryMapProps> = ({ livePosition, isLive, store, 
       animateMarkerTo(liveMarkerRef.current, livePos);
       mapRef.current.panTo(livePos, { animate: true, duration: 1 });
     }
-    // Faded marker = last known spot, not a live position.
+    // Faded marker = last known spot, not a live position
     liveMarkerRef.current?.setOpacity(isLive ? 1 : 0.55);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [livePosition.lat, livePosition.lng, isLive]);

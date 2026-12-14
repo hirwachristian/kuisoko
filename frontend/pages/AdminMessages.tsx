@@ -59,7 +59,7 @@ const AdminMessages: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Conversation list, refreshed periodically so new customer threads show up without a reload.
+  // Conversation list, refreshed periodically so new customer threads show up without a reload
   useEffect(() => {
     let cancelled = false;
     const fetchConversations = async () => {
@@ -77,7 +77,7 @@ const AdminMessages: React.FC = () => {
     return () => { cancelled = true; clearInterval(interval); };
   }, [token]);
 
-  // Selected thread, refreshed while open - the GET marks the customer's messages as read by admin.
+  // Selected thread, refreshed while open
   useEffect(() => {
     if (!selectedUserId) return;
     let cancelled = false;
@@ -166,7 +166,7 @@ const AdminMessages: React.FC = () => {
     .filter(c => !q || c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q))
     .filter(c => !unreadOnly || c.unreadCount > 0);
 
-  // Messages grouped under a day divider ("Today", "Yesterday", "9 Dec 2026").
+  // Messages grouped under a day divider
   const groupedMessages: { day: string; items: ChatMessage[] }[] = [];
   messages.forEach(m => {
     const day = dayLabel(m.createdAt);
@@ -186,7 +186,7 @@ const AdminMessages: React.FC = () => {
 
       <PageBody>
         <Card className="overflow-hidden flex h-[calc(100dvh_-_190px)] min-h-[520px]">
-          {/* Conversation list - on narrow screens the list and the thread take turns (master-detail). */}
+          {/* Conversation list */}
           <div className={cx(selectedUserId ? 'hidden md:flex' : 'flex', 'w-full md:w-80 flex-col border-r border-slate-100 dark:border-slate-800 shrink-0')}>
             <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex flex-col gap-2">
               <div className="relative">

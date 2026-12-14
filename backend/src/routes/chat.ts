@@ -15,7 +15,7 @@ const MESSAGE_COLUMNS = `
   created_at AS "createdAt", read_by_user AS "readByUser", read_by_admin AS "readByAdmin"
 `;
 
-// A message needs text, an attachment, or both - never neither.
+// A message needs text, an attachment, or both
 const sendSchema = z.object({
   body: z.string().trim().max(2000, 'Message is too long').optional(),
   attachmentUrl: z.string().trim().min(1).refine(isOwnUploadUrl, 'Attachments must be uploaded through KuISOKO.').optional(),
@@ -25,8 +25,7 @@ const sendSchema = z.object({
   message: 'Message cannot be empty',
 });
 
-// GET /api/chat/admin-status - is any admin currently active? Backs the customer-facing
-// "admin is online" indicator. Any authenticated user (not just admins) can check this.
+// GET /api/chat/admin-status
 router.get('/admin-status', async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -38,8 +37,7 @@ router.get('/admin-status', async (_req, res, next) => {
   }
 });
 
-// GET /api/chat/messages - the logged-in customer's own conversation with admin.
-// Marks any admin messages in it as read, since the customer is viewing them now.
+// GET /api/chat/messages
 router.get('/messages', async (req, res, next) => {
   try {
     const userId = req.authUser!.id;
@@ -57,7 +55,7 @@ router.get('/messages', async (req, res, next) => {
   }
 });
 
-// GET /api/chat/unread-count - how many admin replies the customer hasn't seen yet (widget badge).
+// GET /api/chat/unread-count
 router.get('/unread-count', async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -70,7 +68,7 @@ router.get('/unread-count', async (req, res, next) => {
   }
 });
 
-// POST /api/chat/messages - the logged-in customer sends a message into their own conversation.
+// POST /api/chat/messages
 router.post('/messages', async (req, res, next) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -92,8 +90,7 @@ router.post('/messages', async (req, res, next) => {
   }
 });
 
-// Admin-only: every customer shares one inbox any admin can view and reply to.
-// GET /api/chat/conversations - every customer who has messaged, with a preview + unread count.
+// Admin-only: every customer shares one inbox any admin can view and reply
 router.get('/conversations', requireAdmin, async (_req, res, next) => {
   try {
     const result = await pool.query(`
@@ -120,7 +117,7 @@ router.get('/conversations', requireAdmin, async (_req, res, next) => {
   }
 });
 
-// GET /api/chat/admin-unread-count - admin: total unseen customer messages across every conversation.
+// GET /api/chat/admin-unread-count
 router.get('/admin-unread-count', requireAdmin, async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -132,8 +129,7 @@ router.get('/admin-unread-count', requireAdmin, async (_req, res, next) => {
   }
 });
 
-// GET /api/chat/messages/:userId - admin: a specific customer's full conversation.
-// Marks that customer's messages as read by admin, since an admin is viewing them now.
+// GET /api/chat/messages/:userId
 router.get('/messages/:userId', requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -150,7 +146,7 @@ router.get('/messages/:userId', requireAdmin, async (req, res, next) => {
   }
 });
 
-// POST /api/chat/messages/:userId - admin: reply into a specific customer's conversation.
+// POST /api/chat/messages/:userId
 router.post('/messages/:userId', requireAdmin, async (req, res, next) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) {

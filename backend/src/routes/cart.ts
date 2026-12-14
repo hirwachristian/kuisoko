@@ -5,9 +5,7 @@ import { authenticate, requireCustomer } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/cart - authenticated: the current user's saved cart lines. Returns just product ids +
-// line-specific fields (quantity/variant/price override) - the frontend already has the full
-// product catalog loaded and joins these against it, the same way it does for /wishlist.
+// GET /api/cart
 router.get('/', authenticate, requireCustomer, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -26,15 +24,12 @@ const upsertSchema = z.object({
   quantity: z.number().int().positive(),
   selectedColor: z.string().nullish(),
   selectedSize: z.string().nullish(),
-  // The specific product photo shown when this line was added (e.g. the second of several cap
-  // photos on a product with no color variants to hang the choice on) - lets the cart, checkout,
-  // and the resulting order all show the exact photo the customer was looking at instead of
-  // always falling back to the product's first image.
+  // The specific product photo shown when this line was added
   selectedImage: z.string().nullish(),
   unitPrice: z.number().nonnegative().nullish(),
 });
 
-// PUT /api/cart/:productId - authenticated: set (add or update) one cart line
+// PUT /api/cart/:productId
 router.put('/:productId', authenticate, requireCustomer, async (req, res, next) => {
   try {
     const body = upsertSchema.parse(req.body);
@@ -69,7 +64,7 @@ router.delete('/:productId', authenticate, requireCustomer, async (req, res, nex
   }
 });
 
-// DELETE /api/cart - authenticated: clear the whole cart (e.g. after checkout completes)
+// DELETE /api/cart
 router.delete('/', authenticate, requireCustomer, async (req, res, next) => {
   try {
     await pool.query(`DELETE FROM cart_items WHERE user_id = $1`, [req.authUser!.id]);

@@ -24,8 +24,6 @@ const TRACKING_ICONS: Record<string, React.ElementType> = {
 };
 
 // A distinct color per status, tuned for at-a-glance scanning in a customer's own order list
-// (unlike the admin's ORDER_STATUS_COLORS, which flattens Processing/Shipped/Delivered to the
-// same emerald since admins mainly care about Pending/Cancelled there).
 const CUSTOMER_STATUS_STYLES: Record<Order['status'], string> = {
   'Pending': 'bg-amber-100 text-amber-700',
   'Processing': 'bg-orange-100 text-orange-700',
@@ -34,11 +32,7 @@ const CUSTOMER_STATUS_STYLES: Record<Order['status'], string> = {
   'Cancelled': 'bg-rose-100 text-rose-700',
   'Returned': 'bg-fuchsia-100 text-fuchsia-700',
 };
-// The small solid dot inside each status badge, and the icon-square background/text a step
-// lighter than the badge - both keyed the same way so a status is recognizable at a glance
-// whether it's showing as a badge or as an order card's leading icon. Processing/Shipped use the
-// site's own orange accent and a warm lime rather than purple/indigo, which don't appear anywhere
-// else in the app's palette.
+// The small solid dot inside each status badge, and the icon-square background/text a step lighter than the badge
 const ORDER_STATUS_DOT: Record<Order['status'], string> = {
   'Pending': 'bg-amber-500',
   'Processing': 'bg-orange-500',
@@ -55,8 +49,7 @@ const ORDER_ICON_STYLES: Record<Order['status'], string> = {
   'Cancelled': 'bg-rose-50 text-rose-600 border-rose-100',
   'Returned': 'bg-fuchsia-50 text-fuchsia-600 border-fuchsia-100',
 };
-// A short "Sep 21, 2026" form for order cards - formatDate() in utils.ts includes a time, which
-// is more than a compact card row needs.
+// A short "Sep 21, 2026" form for order cards
 const formatOrderCardDate = (dateString: string) =>
   new Date(dateString).toLocaleDateString('en-RW', { timeZone: 'Africa/Kigali', month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -64,7 +57,7 @@ const SIDEBAR_COLLAPSE_KEY = 'kuisoko.account.sidebarCollapsed';
 const DESKTOP_QUERY = '(min-width: 1024px)';
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-/** True at the `lg` breakpoint and up, where the sidebar is a static column that can collapse. */
+/** True at the `lg` breakpoint and up, where the sidebar is a static column that can collapse */
 const useIsDesktop = () => {
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches);
   useEffect(() => {
@@ -76,7 +69,7 @@ const useIsDesktop = () => {
   return isDesktop;
 };
 
-/** The rounded tile each sidebar icon sits in - solid green for the open tab. */
+/** The rounded tile each sidebar icon sits in */
 const IconTile: React.FC<{ icon: React.ElementType; active?: boolean; big?: boolean }> = ({ icon: Icon, active, big }) => (
   <span
     className={cx(
@@ -91,7 +84,7 @@ const IconTile: React.FC<{ icon: React.ElementType; active?: boolean; big?: bool
   </span>
 );
 
-/** Hover label for the collapsed rail; position: fixed so the nav's scroll area can't clip it. */
+/** Hover label for the collapsed rail; position: fixed so the nav's scroll area can't clip it */
 type SidebarTip = { label: string; count?: number; top: number; left: number } | null;
 
 const UserDashboard: React.FC = () => {
@@ -116,7 +109,7 @@ const UserDashboard: React.FC = () => {
     try { return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1'; } catch { return false; }
   });
   const [sidebarTip, setSidebarTip] = useState<SidebarTip>(null);
-  // The icon-only rail is a desktop thing; the phone drawer always shows full labels.
+  // The icon-only rail is a desktop thing; the phone drawer always shows full labels
   const rail = sidebarCollapsed && isDesktop;
   const toggleSidebar = useCallback(() => {
     setSidebarTip(null);
@@ -126,7 +119,7 @@ const UserDashboard: React.FC = () => {
       return next;
     });
   }, []);
-  // "[" toggles the sidebar on desktop, unless the customer is typing somewhere.
+  // "[" toggles the sidebar on desktop, unless the customer is typing somewhere
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -140,9 +133,7 @@ const UserDashboard: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleSidebar]);
 
-  // Once the customer opens an order carrying an unseen return resolution (approved/rejected),
-  // clear that flag server-side - the banner itself is the notification, this just stops it from
-  // being flagged as new the next time they look.
+  // Once the customer opens an order carrying an unseen return resolution, clear that flag server-side
   useEffect(() => {
     setShowReturnForm(false);
     setReturnReason('');
@@ -184,9 +175,7 @@ const UserDashboard: React.FC = () => {
 
   useEffect(() => { setWishlistPage(1); }, [wishlistSearch, wishlistCategory, wishlistSort]);
 
-  // "Move to cart" is add-then-remove client-side - the backend only has independent
-  // cart-add/wishlist-remove endpoints, there's no combined one, and that's fine since both are
-  // real, already-used mutations (same as ProductCard's plain addToCart call).
+  // "Move to cart" is add-then-remove client-side
   const handleMoveToCart = (product: Product) => {
     addToCart(product);
     toggleWishlist(product.id);
@@ -210,10 +199,7 @@ const UserDashboard: React.FC = () => {
     setPhoneNumber(user?.phoneNumber || '');
   }, [user?.name, user?.username, user?.phoneNumber]);
 
-  // Ports SignUp.tsx's live debounced availability check, with one addition: re-submitting the
-  // account's own current username unchanged must never be flagged "taken" - GET
-  // /auth/check-username is public/context-free (it has no idea who's asking or what their
-  // current username already is), so that guard has to live here on the client.
+  // Ports SignUp.tsx's live debounced availability check, with one addition
   type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
   const [usernameSuggestions, setUsernameSuggestions] = useState<string[]>([]);
@@ -277,8 +263,7 @@ const UserDashboard: React.FC = () => {
     }
   };
 
-  // PATCH /users/me only checks currentPassword against the stored hash when a new `password`
-  // is present in the body, so this reuses that same endpoint rather than needing a dedicated route
+  // PATCH /users/me only checks currentPassword against the stored hash when a new `password` is present in the body
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -308,8 +293,7 @@ const UserDashboard: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({ currentPassword, password: newPassword }),
       }, token);
-      // Changing the password ends every session, this one included - keep this browser signed
-      // in with the fresh token the server issued for it.
+      // Changing the password ends every session, this one included
       if (result?.token) adoptSessionToken(result.token);
       setCurrentPassword('');
       setNewPassword('');
@@ -322,8 +306,7 @@ const UserDashboard: React.FC = () => {
     }
   };
 
-  // Guest checkouts made with this account's email are only attached after the person proves they
-  // own the inbox: the server emails them a link (see /link-guest-orders).
+  // Guest checkouts made with this account's email are only attached after the person proves they own the inbox
   const [guestLinkState, setGuestLinkState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const handleRequestGuestOrderLink = async () => {
     setGuestLinkState('sending');
@@ -337,10 +320,7 @@ const UserDashboard: React.FC = () => {
     }
   };
 
-  // Profile photo upload - mirrors AdminAccountAndSecurity.tsx's pattern exactly: POST /uploads
-  // (generic authenticated upload, already used for product/category images) for the new file,
-  // PATCH /users/me via updateCurrentUser for the profileImage URL, then best-effort delete the
-  // old file so orphaned uploads don't pile up.
+  // Profile photo upload
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [profileImagePreview, setProfileImagePreview] = useState<string | null>(user?.profileImage || null);
@@ -384,9 +364,7 @@ const UserDashboard: React.FC = () => {
     }
   };
 
-  // Real email-based 2FA (backend /auth/2fa/*, see AppContext) - unlike the admin account page,
-  // customers opted in rather than being required, so this also supports disabling (which needs
-  // the current password re-entered, per the backend route's contract).
+  // Real email-based 2FA
   const [twoFAStep, setTwoFAStep] = useState<'idle' | 'awaiting-code' | 'awaiting-disable-password'>('idle');
   const [twoFACodeInput, setTwoFACodeInput] = useState('');
   const [disablePasswordInput, setDisablePasswordInput] = useState('');
@@ -487,8 +465,7 @@ const UserDashboard: React.FC = () => {
     }
   };
 
-  // A small, honest touch - pick an icon by what the admin-free-text label actually says, rather
-  // than a generic pin for every card. Falls back to the generic pin for anything else.
+  // A small, honest touch
   const addressIconFor = (label: string) => {
     const lower = label.toLowerCase();
     if (lower.includes('home')) return Home;
@@ -497,11 +474,7 @@ const UserDashboard: React.FC = () => {
     return MapPin;
   };
 
-  // Re-adds a past order's items to the cart using each product's *current* data (price, stock,
-  // images) rather than the order's own snapshot - a "buy again" should reflect what the item
-  // actually costs and looks like today, not what it cost when this order was placed. Items whose
-  // product was deleted since, or whose exact color/size no longer exists, are skipped with a
-  // toast rather than silently failing or adding something the shopper didn't ask for.
+  // Re-adds a past order's items to the cart using each product's *current* data rather than the order's own snapshot
   const handleReorder = (order: Order) => {
     let addedCount = 0;
     let skippedCount = 0;
@@ -551,7 +524,7 @@ const UserDashboard: React.FC = () => {
     { titleKey: 'dashboard_section_shopping', keys: ['orders', 'wallet', 'wishlist'] },
     { titleKey: 'dashboard_section_account', keys: ['profile', 'address'] },
   ];
-  // Orders still on their way - shown as a quiet count next to "My Orders".
+  // Orders still on their way
   const activeOrderCount = userOrders.filter((o) => o.status === 'Pending' || o.status === 'Processing' || o.status === 'Shipped').length;
   const navBadge = (key: string) => (key === 'wishlist' ? wishlist.length : key === 'orders' ? activeOrderCount : 0);
 
@@ -567,7 +540,7 @@ const UserDashboard: React.FC = () => {
   const collapseLabel = rail ? t('dashboard_expand_sidebar') : t('dashboard_collapse_sidebar');
   const firstName = (user?.name || '').split(/\s+/)[0] || '';
 
-  /** Props that show the floating label next to an element while the sidebar is a rail. */
+  /** Props that show the floating label next to an element while the sidebar is a rail */
   const tipProps = (label: string, count?: number) =>
     rail
       ? {
@@ -642,7 +615,7 @@ const UserDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Greeting + wallet balance - one tap opens the wallet. */}
+      {/* Greeting + wallet balance */}
       {!rail && (
         <div className="relative px-3 pt-4 shrink-0">
           <button
@@ -1427,9 +1400,7 @@ const UserDashboard: React.FC = () => {
                                 </Link>
                                 <div className="px-3 sm:px-4 pt-3 pb-3 flex-1">
                                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{tCategory(product.category)}</span>
-                                  {/* `line-clamp-1` sets its own `display: -webkit-box` - pairing it with `block` let
-                                      Tailwind's later-in-the-stylesheet `.block{display:block}` win on equal
-                                      specificity, silently cancelling the clamp and letting long names wrap freely. */}
+                                  {/* `line-clamp-1` sets its own `display: -webkit-box` */}
                                   <Link to={`/product/${product.id}`} state={{ from: returnTo }} className="text-sm sm:text-[15px] font-bold leading-snug text-slate-900 dark:text-emerald-50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors line-clamp-2 min-h-[2.5rem] mt-0.5">
                                     {product.name}
                                   </Link>
@@ -1472,7 +1443,7 @@ const UserDashboard: React.FC = () => {
             const inputCls = 'w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 text-sm text-slate-900 dark:text-emerald-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition';
             const labelCls = 'block text-[13px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5';
             const eyeCls = 'absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200';
-            // Rough strength guide while typing a new password - length plus character variety.
+            // Rough strength guide while typing a new password
             const pwScore = newPassword
               ? [newPassword.length >= 8, newPassword.length >= 12, /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword), /\d/.test(newPassword), /[^A-Za-z0-9]/.test(newPassword)].filter(Boolean).length
               : 0;
@@ -1527,7 +1498,7 @@ const UserDashboard: React.FC = () => {
                             </span>
                           )}
                         </button>
-                        {/* Always visible (not hover-only) so phones can find it too */}
+                        {/* Always visible so phones can find it too */}
                         <button
                           type="button"
                           onClick={handleAvatarClick}

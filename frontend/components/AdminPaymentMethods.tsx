@@ -6,7 +6,7 @@ import MtnBadge from './MtnBadge';
 
 const phoneSchema = z.string().regex(/^07\d{8}$/, "Phone number must be 10 digits starting with 07");
 const codeSchema = z.string().regex(/^\d{6}$/, "Merchant code must be 6 digits");
-// Cash on Delivery has no phone/merchant code - just a short customer-facing note.
+// Cash on Delivery has no phone/merchant code
 const noteSchema = z.string().trim().min(1, "Enter a short note (e.g. Pay when it arrives)");
 
 const AdminPaymentMethods: React.FC = () => {

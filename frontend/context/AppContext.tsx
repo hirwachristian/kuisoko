@@ -11,10 +11,7 @@ import { playNotificationSound } from '../utils';
 import { translate, translateCategory, Language } from '../translations';
 import { usePolling } from '../hooks/usePolling';
 
-// Shoppers' already-open Home/Shop pages stay in sync with catalog changes an admin makes
-// elsewhere (a new product, a price/stock change, a new category) without needing a manual
-// refresh - not instant, just re-checked periodically, matching the polling this app already
-// uses for chat/notifications rather than adding a whole new real-time/WebSocket layer for it.
+// Shoppers' already-open Home/Shop pages stay in sync with catalog changes an admin makes elsewhere without needing a manual refresh
 const CATALOG_POLL_MS = 45000;
 
 interface CategoryWithId {
@@ -44,11 +41,9 @@ interface AppContextType {
   signup: (fullName: string, username: string, email: string, phoneNumber: string, password: string) => Promise<boolean>;
   loginWithGoogle: (credential: string) => Promise<boolean>;
   logout: () => void;
-  /** Swaps in a fresh session token (e.g. the one returned after changing your password). */
+  /** Swaps in a fresh session token */
   adoptSessionToken: (token: string) => void;
-  // Set by login() when the account has 2FA enabled - a correct password alone doesn't sign
-  // anyone in at that point, this is what the sign-in page uses to show the "enter your code"
-  // step instead. Cleared once verifyTwoFactorCode succeeds or cancelTwoFactorLogin is called.
+  // Set by login when the account has 2FA enabled
   twoFactorPending: { pendingToken: string; email: string } | null;
   verifyTwoFactorCode: (code: string) => Promise<boolean>;
   resendTwoFactorCode: () => Promise<boolean>;
@@ -58,8 +53,7 @@ interface AppContextType {
   disable2FA: (password: string) => Promise<boolean>;
   categories: Category[]; // Dynamic categories
   categoryHierarchy: Record<Category, CategorySection[]>; // Dynamic category hierarchy
-  // English name/title/item -> its stored Kinyarwanda translation, for admin edit forms to
-  // pre-fill with whatever's already saved (same map tCategory uses to actually translate).
+  // English name/title/item -> its stored Kinyarwanda translation
   categoryTranslations: Record<string, string>;
   addCategory: (name: string, nameKin?: string) => Promise<boolean>;
   updateCategoryName: (oldName: string, newName: string, newNameKin?: string) => Promise<boolean>;
@@ -68,10 +62,7 @@ interface AppContextType {
   updateCategorySection: (categoryName: string, oldSectionTitle: string, newSection: CategorySection) => Promise<boolean>;
   deleteCategorySection: (categoryName: string, sectionTitle: string) => Promise<boolean>;
   products: Product[];
-  /** False until the initial GET /products resolves - lets a page distinguish "still loading, so
-   * don't claim there's genuinely nothing to show yet" from a real empty result, e.g. to reserve
-   * layout space for a section instead of popping it in once data arrives (which otherwise shifts
-   * everything below it - a real, measured CLS contributor on the homepage). */
+  /** False until the initial GET /products resolves */
   productsLoaded: boolean;
   popularProductIds: Set<string>; // Most-reviewed product id within each category, for the "Popular" badge
   refreshProduct: (productId: string) => Promise<void>;
@@ -80,7 +71,7 @@ interface AppContextType {
   updateProduct: (updatedProduct: Product) => Promise<boolean>;
   deleteProduct: (productId: string) => Promise<boolean>;
   orders: Order[];
-  // Subtotal/shipping/tax/total are computed server-side from items + delivery district; only pass the inputs.
+  // Subtotal/shipping/tax/total are computed server-side from items + delivery district; only pass the inputs
   addOrder: (orderInput: { customerName: string; deliveryAddress: Order['deliveryAddress']; items: CartItem[]; currency?: string; paymentMethod?: string; couponCode?: string; verificationToken?: string }) => Promise<Order | null>;
   updateOrder: (updatedOrder: Order) => Promise<boolean>;
   deleteOrder: (orderId: string) => Promise<boolean>;
@@ -90,9 +81,9 @@ interface AppContextType {
   unreadUserCount: number; // count of unread users
   unreadReviewCount: number; // count of unread review notifications
   unreadSubscriberCount: number; // count of unread new-subscriber notifications
-  unreadReturnRequestCount: number; // count of unread (pending) return requests
+  unreadReturnRequestCount: number; // count of unread return requests
   chatAdminUnreadCount: number; // count of unread customer chat messages, across every conversation
-  enquiryUnreadCount: number; // count of unread Contact Us submissions (admin sidebar badge)
+  enquiryUnreadCount: number; // count of unread Contact Us submissions
   unreadNotificationCount: number; // count of pending orders + unread users + unread reviews + unread subscribers + unread chat messages
   reviewNotifications: ReviewNotification[]; // recent reviews across all products, for the notification bell
   subscriberNotifications: SubscriberNotification[]; // recent newsletter signups, for the notification bell
@@ -142,7 +133,7 @@ interface AppContextType {
   updateFooterSupportLinks: (links: FooterLink[]) => void;
   updateFooterCopyrightText: (text: string) => void;
   updateStoreCoordinates: (lat: number, lng: number) => void;
-  // Admin Profile Management (for the currently logged-in admin)
+  // Admin Profile Management
   updateCurrentUser: (updatedUser: Partial<UserType>) => Promise<void>;
   deleteCurrentUser: () => void;
   isMaintenanceMode: boolean;
@@ -178,9 +169,7 @@ export const useAppContext = () => {
 
 // Explicitly define children prop for React 19 to fix the type error
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Guest cart lives fully client-side (a real snapshot of each product, since there's no account
-  // to key server rows off of); an authenticated cart is reconstructed from server-persisted lines
-  // once the catalog loads - see the effect below, once `products`/`productsLoaded` exist.
+  // Guest cart lives fully client-side; an authenticated cart is reconstructed from server-persisted lines once the catalog loads
   const [cart, setCart] = useState<CartItem[]>(() => {
     const saved = localStorage.getItem('kuisoko-cart-guest');
     try { return saved ? JSON.parse(saved) : []; } catch { return []; }
@@ -198,17 +187,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('kuisoko-token'));
   const [twoFactorPending, setTwoFactorPending] = useState<{ pendingToken: string; email: string } | null>(null);
 
-  // Periodically re-fetches admin notification sources (orders/users/reviews) below, so the bell
-  // badge + sound reflect new activity without needing a page reload. usePolling (rather than a
-  // plain interval) also pauses this while the admin's tab is in the background and immediately
-  // catches up the moment they switch back to it, instead of waiting out the rest of the interval.
+  // Periodically re-fetches admin notification sources below
   const [notificationPollTick, setNotificationPollTick] = useState(0);
   usePolling(() => {
     if (!token || user?.role !== 'admin') return;
     setNotificationPollTick(t => t + 1);
   }, 10000);
 
-  // All users - fetched from the database (admin only)
+  // All users
   const [allUsers, setAllUsers] = useState<UserType[]>([]);
 
   useEffect(() => {
@@ -228,7 +214,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [token, user?.role, notificationPollTick]);
 
-  // Dynamic category state - fetched from the database
+  // Dynamic category state
   const [categoriesData, setCategoriesData] = useState<CategoryWithId[]>([]);
 
   useEffect(() => {
@@ -259,13 +245,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return map;
   }, [categoriesData]);
 
-  // Categories/sections/items an admin adds only ever have one canonical identifier - the English
-  // string, used everywhere as the actual value (product.category, URL query params, etc). The
-  // static categoryTranslations dictionary in translations.ts only knows about the categories that
-  // existed when that file was written, so anything added afterward had no way to be translated at
-  // all. This builds a live lookup from whatever Kinyarwanda names are stored in the database,
-  // which tCategory below checks first - falling back to the static dictionary, then the English
-  // name itself, so existing categories keep working exactly as before.
+  // Categories/sections/items an admin adds only ever have one canonical identifier
   const dbCategoryTranslations = useMemo(() => {
     const map: Record<string, string> = {};
     for (const c of categoriesData) {
@@ -283,10 +263,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const findCategoryId = (name: string) => categoriesData.find(c => c.name === name)?.id;
 
-  // Product Management State - fetched from the database
+  // Product Management State
   const [products, setProducts] = useState<Product[]>([]);
 
-  // The most-reviewed product within each category is marked "Popular" - but only if it actually has reviews
+  // The most-reviewed product within each category is marked "Popular"
   const popularProductIds = useMemo(() => {
     const topByCategory = new Map<string, Product>();
     for (const p of products) {
@@ -299,8 +279,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return new Set(Array.from(topByCategory.values()).map(p => p.id));
   }, [products]);
 
-  // Flips once regardless of outcome - the cart-reconstruction effect below waits on this (rather
-  // than on `products.length > 0`) so a store with a genuinely empty catalog doesn't block forever.
+  // Flips once regardless of outcome
   const [productsLoaded, setProductsLoaded] = useState(false);
 
   useEffect(() => {
@@ -318,9 +297,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, []);
 
-  // Deliberately not a dependency of the cart-reconstruction effect above (only
-  // token/productsLoaded are), so this refreshing in the background never resets/re-fetches the
-  // cart - it only keeps the catalog itself (prices, stock, new products, edits) current.
+  // Deliberately not a dependency of the cart-reconstruction effect above
   usePolling(() => {
     apiFetch<{ products: Product[] }>('/products')
       .then(({ products: fetched }) => setProducts(fetched))
@@ -336,12 +313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unitPrice: number | null;
   }
 
-  // Cart State - server-persisted per account (same reasoning as the wishlist above): each
-  // account only ever sees its own cart, and it now survives logout/login and a page refresh,
-  // neither of which it did before (it was previously in-memory-only React state with no
-  // persistence of any kind). Reconstructs full CartItem objects by joining each server line's
-  // productId/quantity/variant against the already-loaded catalog, the same way wishlist joins
-  // its ids - waits on `productsLoaded` so it doesn't run before there's anything to join against.
+  // Cart State
   useEffect(() => {
     if (!token) {
       const saved = localStorage.getItem('kuisoko-cart-guest');
@@ -349,16 +321,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     if (!productsLoaded) return;
-    setCart([]); // clear immediately so the previous account's (or guest's) items never flash on screen
+    setCart([]); // clear immediately so the previous account's items never flash on screen
     let cancelled = false;
     (async () => {
       try {
-        // Whatever was added to the cart before signing in/up on this browser gets merged into
-        // the account, rather than silently discarded the instant the (empty, for a brand new
-        // account) server cart becomes the source of truth - matching quantities into any line
-        // the account already has for the same product rather than overwriting it, capped at
-        // current stock. Guest storage is only ever cleared once this has actually gone through,
-        // so a failed merge just leaves it to retry on the next sign-in instead of losing it.
+        // Whatever was added to the cart before signing in/up on this browser gets merged into the account
         const guestRaw = localStorage.getItem('kuisoko-cart-guest');
         let guestItems: CartItem[] = [];
         try { guestItems = guestRaw ? JSON.parse(guestRaw) : []; } catch { guestItems = []; }
@@ -411,9 +378,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('kuisoko-cart-guest', JSON.stringify(cart));
   }, [cart, token]);
 
-  // Fire-and-forget sync to the server cart for a signed-in user - the UI already updated
-  // optimistically via setCart, this just persists it. Errors are logged, not surfaced, since the
-  // add/remove/quantity toasts already gave the user their feedback for the action itself.
+  // Fire-and-forget sync to the server cart for a signed-in user
   const syncCartLine = (productId: string, quantity: number, selectedColor?: string, selectedSize?: string, unitPrice?: number, selectedImage?: string) => {
     if (!token) return;
     apiFetch(`/cart/${productId}`, {
@@ -427,7 +392,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     apiFetch(`/cart/${productId}`, { method: 'DELETE' }, token).catch((e) => console.error('Error syncing cart:', e));
   };
 
-  // Order Management State - fetched from the database (admin sees all, a user sees their own)
+  // Order Management State
   const [orders, setOrders] = useState<Order[]>([]);
 
   useEffect(() => {
@@ -447,7 +412,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [token, notificationPollTick]);
 
-  // Total unread customer chat messages, across every conversation (admin inbox badge).
+  // Total unread customer chat messages, across every conversation
   const [chatAdminUnreadCount, setChatAdminUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -467,7 +432,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [token, user?.role, notificationPollTick]);
 
-  // Total unread Contact Us submissions (admin sidebar badge).
+  // Total unread Contact Us submissions
   const [enquiryUnreadCount, setEnquiryUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -526,12 +491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Footer Settings State
-  // Footer/contact info ("Contact & Storefront" in admin settings) is site-wide, server-persisted
-  // config - every visitor should see the same thing. It used to live only in whichever admin
-  // browser last edited it (a localStorage key, never sent to the backend), so a change never
-  // reached the database and no one else ever saw it. INITIAL_FOOTER_SETTINGS is just the paint
-  // shown before the real fetch below resolves.
+  // Footer Settings State Footer/contact info is site-wide, server-persisted config
   const [footerSettings, setFooterSettings] = useState<AppContextType['footerSettings']>(INITIAL_FOOTER_SETTINGS);
 
   useEffect(() => {
@@ -558,7 +518,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
 
-  // Payment Methods State - fetched from the database
+  // Payment Methods State
   const [paymentMethods, setPaymentMethods] = useState<{ name: string, enabled: boolean, detail: string }[]>([]);
 
   useEffect(() => {
@@ -589,10 +549,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Wishlist State - server-persisted per account, so switching who's logged in on this device
-  // never shows one account's wishlist to another, and it survives logout/login. Signed-out
-  // browsing still works via a separate guest-only localStorage bucket that's never touched
-  // while a token is present, so a real account's data can never leak into (or out of) it.
+  // Wishlist State
   const [wishlist, setWishlist] = useState<string[]>(() => {
     const saved = localStorage.getItem('kuisoko-wishlist-guest');
     try { return saved ? JSON.parse(saved) : []; } catch { return []; }
@@ -604,15 +561,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try { setWishlist(saved ? JSON.parse(saved) : []); } catch { setWishlist([]); }
       return;
     }
-    setWishlist([]); // clear immediately so the previous account's (or guest's) items never flash on screen
+    setWishlist([]); // clear immediately so the previous account's items never flash on screen
     let cancelled = false;
     (async () => {
       try {
-        // Whatever was favorited before signing in/up on this browser gets merged into the
-        // account's wishlist, rather than silently discarded the instant the (empty, for a brand
-        // new account) server wishlist becomes the source of truth. Guest storage is only ever
-        // cleared once this has actually gone through, so a failed merge just leaves it to retry
-        // on the next sign-in instead of losing it.
+        // Whatever was favorited before signing in/up on this browser gets merged into the account's wishlist
         const guestRaw = localStorage.getItem('kuisoko-wishlist-guest');
         let guestIds: string[] = [];
         try { guestIds = guestRaw ? JSON.parse(guestRaw) : []; } catch { guestIds = []; }
@@ -639,7 +592,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [wishlist, token]);
 
   const toggleWishlist = async (productId: string) => {
-    // Rider/admin accounts aren't customers - same reasoning as the guard in addToCart above.
+    // Rider/admin accounts aren't customers
     if (user && user.role !== 'user') {
       showToast('Sign in with a customer account to shop.', 'error');
       return;
@@ -651,7 +604,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       await apiFetch(`/wishlist/${productId}`, { method: isRemoving ? 'DELETE' : 'POST' }, token);
     } catch (e) {
-      // Roll back the optimistic update so local state doesn't drift from what's actually saved.
+      // Roll back the optimistic update so local state doesn't drift from what's actually saved
       setWishlist(prev => (isRemoving ? [...prev, productId] : prev.filter(id => id !== productId)));
       showToast('Could not update wishlist - please try again.', 'error');
     }
@@ -727,7 +680,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 
 
-  // Review notifications (admin only) - shared by the bell badge count and the notification panel
+  // Review notifications
   const [reviewNotifications, setReviewNotifications] = useState<ReviewNotification[]>([]);
 
   useEffect(() => {
@@ -756,7 +709,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Newsletter subscriber notifications (admin only) - shared by the bell badge count and the notification panel
+  // Newsletter subscriber notifications
   const [subscriberNotifications, setSubscriberNotifications] = useState<SubscriberNotification[]>([]);
 
   useEffect(() => {
@@ -785,7 +738,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Return/refund requests (admin only) - shared by the bell badge count and the notification panel
+  // Return/refund requests
   const [returnRequestNotifications, setReturnRequestNotifications] = useState<ReturnRequestNotification[]>([]);
 
   useEffect(() => {
@@ -814,9 +767,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Customer-facing: request a return on one of their own Delivered orders. `orders` refreshes
-  // itself via its own poll, so the new request's status shows up there shortly rather than
-  // needing to be threaded back through this call.
+  // Customer-facing: request a return on one of their own Delivered orders
   const requestReturn = async (orderId: string, reason: string): Promise<boolean> => {
     try {
       await apiFetch('/returns', { method: 'POST', body: JSON.stringify({ orderId, reason }) }, token);
@@ -828,7 +779,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Customer-facing: dismiss the "your return was approved/rejected" flag once they've seen it.
+  // Customer-facing: dismiss the "your return was approved/rejected" flag once they've seen it
   const acknowledgeReturnResult = async (returnRequestId: string) => {
     try {
       await apiFetch(`/returns/${returnRequestId}/acknowledge`, { method: 'PATCH' }, token);
@@ -889,7 +840,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Site-wide announcement banners (public - shown above the navbar); at least 3 can be live at once
+  // Site-wide announcement banners
   const [siteAnnouncements, setSiteAnnouncements] = useState<SiteAnnouncement[]>([]);
 
   useEffect(() => {
@@ -914,7 +865,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const unreadReturnRequestCount = useMemo(() => returnRequestNotifications.filter(r => r.unread).length, [returnRequestNotifications]);
   const unreadNotificationCount = unreadOrderCount + unreadUserCount + unreadReviewCount + unreadSubscriberCount + unreadRiderStopCount + unreadDeliveryConfirmedCount + unreadReturnRequestCount + chatAdminUnreadCount;
 
-  // Plays a chime whenever the unread count goes up (new order/user/review) - not on initial load or on decreases.
+  // Plays a chime whenever the unread count goes up
   const prevUnreadNotificationCountRef = useRef<number | null>(null);
   useEffect(() => {
     if (prevUnreadNotificationCountRef.current !== null && unreadNotificationCount > prevUnreadNotificationCountRef.current) {
@@ -923,7 +874,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     prevUnreadNotificationCountRef.current = unreadNotificationCount;
   }, [unreadNotificationCount]);
 
-  // Save user to localStorage whenever it changes (currently logged-in user)
+  // Save user to localStorage whenever it changes
   useEffect(() => {
     if (user) {
       localStorage.setItem('kuisoko-user', JSON.stringify(user));
@@ -1065,9 +1016,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Shared by the Google button on both SignIn and SignUp - the backend itself decides whether
-  // this Google account is signing in for the first time (creates an account) or returning
-  // (logs into the one it made last time), so there's nothing different to do here either way.
+  // Shared by the Google button on both SignIn and SignUp
   const loginWithGoogle = async (credential: string): Promise<boolean> => {
     try {
       const { user: googleUser, token: authToken } = await apiFetch<{ user: UserType; token: string }>(
@@ -1088,23 +1037,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const loggedOutEmail = user?.email;
     setUser(null);
     setToken(null);
-    // Without this, Google Identity Services keeps "remembering" whichever Google account was
-    // last used on this browser for this site and silently signs back into it the next time the
-    // button is clicked - skipping the account chooser entirely, so logging out here wouldn't
-    // actually let someone pick a different Google account (or notice they'd been signed out at
-    // all). This is Google's own documented fix: it clears that remembered state so the next
-    // "Continue with Google" click shows the real account picker again. Optional-chained since the
-    // script is only ever loaded by GoogleSignInButton on the sign-in/sign-up pages - there's
-    // nothing to disable if it was never loaded this session.
+    // Without this, Google Identity Services keeps "remembering" whichever Google account was last used on this browser for this site and silently signs back into it the next time the button is clicked
     window.google?.accounts?.id?.disableAutoSelect();
-    // Goes further than disableAutoSelect: fully severs the Google<->KuISOKO connection for this
-    // account via the browser's FedCM Disconnect API, so the personalized "Continue as [name]"
-    // button shortcut stops appearing entirely on this browser, not just becomes switchable via
-    // its dropdown. Google (not us) runs the actual disconnect endpoint - the browser talks to it
-    // directly once we make this call, no backend work needed on our side. Best-effort: browsers
-    // without FedCM support don't have IdentityCredential at all, and an account that never
-    // actually signed in with Google has no real connection to sever either way - both cases just
-    // silently no-op here.
+    // Goes further than disableAutoSelect
     const identityCredential = (window as any).IdentityCredential;
     const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
     if (loggedOutEmail && googleClientId && typeof identityCredential?.disconnect === 'function') {
@@ -1121,9 +1056,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const adoptSessionToken = (newToken: string) => setToken(newToken);
 
-  // The server ended this session (see SESSION_EXPIRED_EVENT in api.ts): clear it locally so the
-  // UI stops acting signed in. Unlike logout() this leaves Google's remembered account alone - the
-  // person didn't choose to sign out.
+  // The server ended this session: clear it locally so the UI stops acting signed in
   useEffect(() => {
     if (!token) return;
     const onExpired = () => {
@@ -1137,8 +1070,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [token]);
 
   const addToCart = (product: Product & { selectedColor?: string; selectedSize?: string; selectedImage?: string }, quantity: number = 1) => {
-    // Rider/admin accounts aren't customers - block here (not just server-side) so the UI never
-    // shows a false "added to cart" toast for an action the backend will silently reject.
+    // Rider/admin accounts aren't customers
     if (user && user.role !== 'user') {
       showToast('Sign in with a customer account to shop.', 'error');
       return;
@@ -1162,9 +1094,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(`${quantity} x ${product.name} added to cart.`, 'success');
       }
 
-      // Re-adding the same line just bumps its quantity and updates the remembered photo to
-      // whichever one was on screen this time, the same way its price can be refreshed by a
-      // later add - mirrors the mobile app's addToCart.
+      // Re-adding the same line just bumps its quantity and updates the remembered photo to whichever one was on screen this time
       syncCartLine(product.id, newQty, product.selectedColor, product.selectedSize, product.price, product.selectedImage ?? existing?.selectedImage);
 
       if (existing) {
@@ -1329,8 +1259,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Re-fetches the whole catalog on demand - used right after a bulk CSV import so newly
-  // created/updated products show up immediately instead of waiting on the next catalog poll.
+  // Re-fetches the whole catalog on demand
   const refreshProducts = async () => {
     try {
       const { products: fetched } = await apiFetch<{ products: Product[] }>('/products');
@@ -1564,9 +1493,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Footer Settings Functions - each patches the server (this is site-wide config every visitor
-  // sees, not per-user state) and rolls back the optimistic local update if the save fails, so the
-  // UI never shows a value that isn't actually persisted.
+  // Footer Settings Functions
   const patchFooterSettings = async (patch: Partial<AppContextType['footerSettings']>, successMessage: string) => {
     const previous = footerSettings;
     setFooterSettings(prev => ({ ...prev, ...patch }));
@@ -1611,7 +1538,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     patchFooterSettings({ copyrightText: text }, 'Footer copyright text updated.');
   };
 
-  // Admin Profile Management Functions (for the currently logged-in admin)
+  // Admin Profile Management Functions
   const updateCurrentUser = async (updatedUser: Partial<UserType>) => {
     if (!user) {
       showToast('No user logged in to update.', 'error');
@@ -1633,7 +1560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCurrentUser = () => {
     if (user && user.role === 'admin') {
       deleteUser(user.id); // Use the general deleteUser function
-      // logout() is called inside deleteUser if the current user deletes themselves
+      // logout is called inside deleteUser if the current user deletes themselves
       showToast('Admin account deleted.', 'info');
     } else {
       showToast('Cannot delete non-admin user.', 'error');
@@ -1648,7 +1575,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  // The store deals exclusively in RWF - prices are stored and displayed in RWF, no conversion.
+  // The store deals exclusively in RWF
   const getFormattedPrice = (price: number): string => {
     return `Rwf ${Math.round(price).toLocaleString()}`;
   };

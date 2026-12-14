@@ -9,8 +9,7 @@ import { sendDeliveryArrivingEmail } from '../lib/brevo.js';
 import { getOrGeocodeDeliveryLocation, fetchOrderById } from './orders.js';
 
 const MAX_VERIFY_ATTEMPTS = 5;
-// Close enough to count as "at the address" - forgiving relative to typical urban GPS accuracy
-// (5-20m) and to how precisely the free geocoding step above can pin an informal street address.
+// Close enough to count as "at the address"
 const ARRIVAL_THRESHOLD_METERS = 200;
 
 const router = Router();
@@ -20,10 +19,7 @@ const locationSchema = z.object({
   lng: z.number().gte(-180).lte(180),
 });
 
-// POST /api/riders/me/location - rider: upsert their current position, called repeatedly while
-// "sharing" is on. Only one row is kept per rider (see rider_locations) - this is a live position,
-// not a trail. Also marks sharing as active again and clears any stop-sharing alert this rider
-// left on their in-progress deliveries - resuming resolves the thing the admin was alerted about.
+// POST /api/riders/me/location
 router.post('/me/location', authenticate, requireRider, riderLocationLimiter, async (req, res, next) => {
   const parsed = locationSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -41,10 +37,7 @@ router.post('/me/location', authenticate, requireRider, riderLocationLimiter, as
       [req.authUser!.id]
     );
 
-    // Real proximity check against the rider's actual live position and the delivery address's
-    // real (geocoded) coordinates - not a timer, not a guess. Scoped to the rider's currently
-    // *accepted* delivery only, and only fires once per order (excluded once arrival_notified_at
-    // is set), so this stays cheap even though it runs on every location ping.
+    // Real proximity check against the rider's actual live position and the delivery address's real coordinates
     const activeOrder = await pool.query(
       `SELECT id, delivery_lat AS "deliveryLat", delivery_lng AS "deliveryLng",
               customer_email AS "customerEmail", customer_name AS "customerName", 'KS-' || order_number AS "orderNumber"
@@ -73,10 +66,7 @@ router.post('/me/location', authenticate, requireRider, riderLocationLimiter, as
   }
 });
 
-// POST /api/riders/me/stop-sharing - rider: explicitly pause sharing (button tap, or the browser's
-// geolocation giving up) - keeps their last known position on file but flags it as no longer live,
-// and alerts the admin on every one of this rider's still-in-progress (Shipped) deliveries, since a
-// stop mid-delivery is exactly the kind of thing that shouldn't go unnoticed.
+// POST /api/riders/me/stop-sharing
 router.post('/me/stop-sharing', authenticate, requireRider, async (req, res, next) => {
   try {
     await pool.query(`UPDATE rider_locations SET sharing_active = false WHERE rider_id = $1`, [req.authUser!.id]);
@@ -91,10 +81,7 @@ router.post('/me/stop-sharing', authenticate, requireRider, async (req, res, nex
   }
 });
 
-// GET /api/riders/me/orders - rider: their active (Shipped) deliveries. Deliberately a narrow
-// projection, not the full order record `GET /api/orders/:id` returns to the owner/admin - a
-// rider doesn't need pricing/payment details, just enough to find and hand off the package. Never
-// includes the delivery verification code - the rider must be told it by the customer.
+// GET /api/riders/me/orders
 router.get('/me/orders', authenticate, requireRider, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -118,9 +105,7 @@ router.get('/me/orders', authenticate, requireRider, async (req, res, next) => {
   }
 });
 
-// POST /api/riders/me/orders/:id/accept - rider: start working this specific delivery. Only one
-// Shipped order per rider may be accepted at a time - a rider juggling several assigned deliveries
-// has to finish (or the admin has to reassign) the current one before taking the next.
+// POST /api/riders/me/orders/:id/accept
 router.post('/me/orders/:id/accept', authenticate, requireRider, async (req, res, next) => {
   try {
     const orderCheck = await pool.query(
@@ -130,8 +115,7 @@ router.post('/me/orders/:id/accept', authenticate, requireRider, async (req, res
     if (orderCheck.rowCount === 0) return res.status(404).json({ error: 'Order not found.' });
     const order = orderCheck.rows[0];
     if (order.riderId !== req.authUser!.id || order.status !== 'Shipped') {
-      // A clearer message for the specific case of "you used to have this, it's someone else's
-      // now" rather than a generic not-found, which otherwise looks identical to a typo'd id.
+      // A clearer message for the specific case of "you used to have this, it's someone else's now" rather than a generic not-found
       if (order.previousRiderId === req.authUser!.id) {
         return res.status(409).json({ error: 'This delivery has been transferred to another rider.' });
       }
@@ -153,10 +137,7 @@ router.post('/me/orders/:id/accept', authenticate, requireRider, async (req, res
 
 const verifyDeliverySchema = z.object({ code: z.string().trim().min(1) });
 
-// POST /api/riders/me/orders/:id/verify-delivery - rider: complete their currently-accepted
-// delivery by entering the code the customer sees on their tracking page. This is deliberately
-// the only way a delivery gets marked Delivered from the rider's side - no self-serve button, and
-// it doesn't wait on the admin either.
+// POST /api/riders/me/orders/:id/verify-delivery
 router.post('/me/orders/:id/verify-delivery', authenticate, requireRider, async (req, res, next) => {
   const parsed = verifyDeliverySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -200,9 +181,7 @@ router.post('/me/orders/:id/verify-delivery', authenticate, requireRider, async 
   }
 });
 
-// GET /api/riders/me/history - rider: their past completed deliveries, most recent first. Same
-// narrow projection as /me/orders (no pricing/payment), capped at 50 - this is a personal log for
-// the rider to look back on, not a full order archive.
+// GET /api/riders/me/history
 router.get('/me/history', authenticate, requireRider, async (req, res, next) => {
   try {
     const result = await pool.query(
@@ -219,10 +198,7 @@ router.get('/me/history', authenticate, requireRider, async (req, res, next) => 
   }
 });
 
-// GET /api/riders/me/reassigned-notices - rider: deliveries recently transferred away from them
-// (last 10 minutes), so the app can proactively tell them "this one isn't yours anymore" instead
-// of them only finding out by trying to accept it. Short window on purpose - this is a "just
-// happened" notice, not a permanent record.
+// GET /api/riders/me/reassigned-notices
 router.get('/me/reassigned-notices', authenticate, requireRider, async (req, res, next) => {
   try {
     const result = await pool.query(

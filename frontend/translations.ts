@@ -1,5 +1,4 @@
-// Storefront translations (English / Kinyarwanda). Admin pages are intentionally left
-// untranslated - internal back-office tool, not customer-facing.
+// Storefront translations
 export type Language = 'en' | 'kin';
 
 export const translations: Record<Language, Record<string, string>> = {
@@ -1385,9 +1384,7 @@ export function translate(language: Language, key: string, vars?: Record<string,
   return text;
 }
 
-// Categories, mega-menu section titles, and sub-category items are admin-entered database
-// content, not static UI strings - they need their own English -> Kinyarwanda lookup. Any
-// name not listed here (e.g. a category an admin adds later) falls back to showing as-is.
+// Categories, mega-menu section titles, and sub-category items are admin-entered database content, not static UI strings
 export const categoryTranslations: Record<string, string> = {
   // Categories
   'Automotive': "Ibikoresho by'Imodoka",

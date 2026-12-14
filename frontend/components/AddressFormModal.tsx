@@ -4,7 +4,7 @@ import { SavedAddress } from '../types';
 import { useAppContext } from '../context/AppContext';
 
 interface AddressFormModalProps {
-  /** Present when editing an existing entry - pre-fills every field; absent for a fresh Add. */
+  /** Present when editing an existing entry */
   initialValues: SavedAddress | null;
   onSubmit: (data: Omit<SavedAddress, 'id' | 'lat' | 'lng'>) => void;
   onClose: () => void;
@@ -16,11 +16,7 @@ const EMPTY_FORM = {
   streetAddress: '', houseBuildingNumber: '', additionalInfo: '', isDefault: false,
 };
 
-// A real Add/Edit modal for one address-book entry - same field shape as the checkout delivery
-// address (AddressForm.tsx), plus a label and a "set as default" toggle. Kept as its own component
-// rather than reusing AddressForm.tsx, which is a checkout-specific imperative-ref form with no
-// pre-fill support and no label/default concept - refactoring it to serve both would risk the
-// (already working, real-money-adjacent) checkout flow for no benefit here.
+// A real Add/Edit modal for one address-book entry
 const AddressFormModal: React.FC<AddressFormModalProps> = ({ initialValues, onSubmit, onClose, isSaving }) => {
   const { t } = useAppContext();
   const [formData, setFormData] = useState(initialValues ? { ...initialValues } : EMPTY_FORM);

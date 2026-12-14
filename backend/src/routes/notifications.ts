@@ -7,7 +7,7 @@ const router = Router();
 
 router.use(authenticate, requireAdmin);
 
-// GET /api/notifications/dismissed - ids hidden from the admin NotificationPanel
+// GET /api/notifications/dismissed
 router.get('/dismissed', async (_req, res, next) => {
   try {
     const result = await pool.query(`SELECT notification_id AS id FROM dismissed_notifications`);
@@ -21,7 +21,7 @@ const dismissSchema = z.object({
   ids: z.array(z.string().min(1)).min(1, 'At least one notification id is required'),
 });
 
-// POST /api/notifications/dismissed - hide one or more notifications (single delete or bulk delete)
+// POST /api/notifications/dismissed
 router.post('/dismissed', async (req, res, next) => {
   const parsed = dismissSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -39,7 +39,7 @@ router.post('/dismissed', async (req, res, next) => {
   }
 });
 
-// POST /api/notifications/mark-all-read - clears unread flags on all orders, users, reviews, and subscribers
+// POST /api/notifications/mark-all-read
 router.post('/mark-all-read', async (_req, res, next) => {
   try {
     await withTransaction(async (client) => {

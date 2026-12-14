@@ -1,10 +1,6 @@
 const GEOCODE_TIMEOUT_MS = 8000;
 
-/** Best-effort address -> coordinates lookup via Nominatim (OpenStreetMap's free geocoding API -
- * no key/billing needed, matching the rest of this app's map stack). Always resolves rather than
- * throwing: a timeout, network error, or an address that just doesn't match anything all come back
- * as `null`, since a delivery address that can't be pinned shouldn't ever break the order/tracking
- * flow it's attached to. */
+/** Best-effort address -> coordinates lookup via Nominatim */
 export async function geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
@@ -12,7 +8,7 @@ export async function geocodeAddress(query: string): Promise<{ lat: number; lng:
     const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
     const res = await fetch(url, {
       signal: controller.signal,
-      // Required by Nominatim's usage policy - identifies the app making the request.
+      // Required by Nominatim's usage policy
       headers: { 'User-Agent': 'KuISOKO-Ecommerce/1.0 (delivery tracking)' },
     });
     if (!res.ok) return null;

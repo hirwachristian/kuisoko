@@ -25,9 +25,7 @@ const AdminAccountAndSecurity: React.FC = () => {
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState<{ current?: string; new?: string; confirm?: string }>({});
 
-  // Security States - real email-based 2FA (see backend /auth/2fa/*), not a local-only toggle.
-  // Mandatory for admin accounts and can't be disabled, so there's no 'awaiting-password'
-  // (disable) step here - only 'idle' (showing status) and 'awaiting-code' (confirming setup).
+  // Security States
   const [twoFAStep, setTwoFAStep] = useState<'idle' | 'awaiting-code'>('idle');
   const [twoFACodeInput, setTwoFACodeInput] = useState('');
   const [is2FABusy, setIs2FABusy] = useState(false);
@@ -40,7 +38,7 @@ const AdminAccountAndSecurity: React.FC = () => {
   const [showLogoutSessionConfirm, setShowLogoutSessionConfirm] = useState(false);
   const [sessionToLogout, setSessionToLogout] = useState<string | null>(null);
 
-  // Initialize/handlers (simplified/merged from previous files)
+  // Initialize/handlers
   useEffect(() => {
     setAdminNameInput(user?.name || '');
     setAdminEmailInput(user?.email || '');

@@ -30,7 +30,7 @@ const ChatWidget: React.FC = () => {
 
   const isEligible = !!user && user.role === 'user';
 
-  // Poll whether an admin is currently active, so the header can show a live "online" indicator.
+  // Poll whether an admin is currently active, so the header can show a live "online" indicator
   useEffect(() => {
     if (!isEligible) return;
     let cancelled = false;
@@ -47,7 +47,7 @@ const ChatWidget: React.FC = () => {
     return () => { cancelled = true; clearInterval(interval); };
   }, [isEligible, token]);
 
-  // Poll the unread count while the widget is closed, so the badge stays current without opening it.
+  // Poll the unread count while the widget is closed, so the badge stays current without opening it
   useEffect(() => {
     if (!isEligible || isOpen) return;
     let cancelled = false;
@@ -64,7 +64,7 @@ const ChatWidget: React.FC = () => {
     return () => { cancelled = true; clearInterval(interval); };
   }, [isEligible, isOpen, token]);
 
-  // While open, fetch (and poll) the full conversation - the GET marks admin replies as read server-side.
+  // While open, fetch the full conversation
   useEffect(() => {
     if (!isEligible || !isOpen) return;
     let cancelled = false;

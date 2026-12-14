@@ -1,9 +1,6 @@
 import pg, { Pool, type PoolClient } from 'pg';
 
-// pg returns NUMERIC/DECIMAL columns as strings by default (to avoid silent precision loss
-// for values too large for a JS number). Our numeric columns (prices, totals, ratings,
-// exchange rates) are all well within safe float range, so parse them as real numbers -
-// otherwise every price calculation in the frontend would be silently working with strings.
+// pg returns NUMERIC/DECIMAL columns as strings by default
 pg.types.setTypeParser(1700, (value: string) => parseFloat(value)); // 1700 = numeric/decimal OID
 
 export const pool = new Pool({

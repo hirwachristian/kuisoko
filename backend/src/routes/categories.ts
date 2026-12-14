@@ -11,11 +11,7 @@ const translateSchema = z.object({
   texts: z.array(z.string()).min(1).max(50),
 });
 
-// POST /api/categories/translate - admin: suggests Kinyarwanda translations for a batch of
-// strings (category name, section title, item labels), via the free MyMemory API. Suggestions
-// only - the admin reviews/edits the result in the form before anything is actually saved, since
-// that API is unreliable enough for Kinyarwanda that some results are outright nonsense and
-// shouldn't ever be auto-published without a human looking at them first.
+// POST /api/categories/translate
 router.post('/translate', authenticate, requireAdmin, translateSuggestLimiter, async (req, res, next) => {
   const parsed = translateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -29,7 +25,7 @@ router.post('/translate', authenticate, requireAdmin, translateSuggestLimiter, a
   }
 });
 
-// GET /api/categories - public: categories with their nested mega-menu sections
+// GET /api/categories
 router.get('/', async (_req, res, next) => {
   try {
     const categoriesResult = await pool.query(
@@ -93,7 +89,7 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// DELETE /api/categories/:id - admin: delete a category (cascades to its sections)
+// DELETE /api/categories/:id
 router.delete('/:id', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(`DELETE FROM categories WHERE id = $1`, [req.params.id]);
@@ -108,12 +104,11 @@ const sectionSchema = z.object({
   title: z.string().trim().min(1, 'Section title is required'),
   titleKin: z.string().trim().optional(),
   items: z.array(z.string().trim().min(1)).default([]),
-  // Parallel to `items` - itemsKin[i] is the translation for items[i]. Empty means "not
-  // translated" (falls back to English), same as titleKin/nameKin being omitted.
+  // Parallel to `items`
   itemsKin: z.array(z.string()).default([]),
 });
 
-// POST /api/categories/:id/sections - admin: add a mega-menu section
+// POST /api/categories/:id/sections
 router.post('/:id/sections', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = sectionSchema.safeParse(req.body);
   if (!parsed.success) {

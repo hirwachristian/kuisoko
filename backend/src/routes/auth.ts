@@ -16,22 +16,19 @@ import { sendWelcomeEmail, sendPasswordResetEmail, sendTwoFactorCodeEmail } from
 
 const router = Router();
 
-// Leave GOOGLE_CLIENT_ID unset to disable "Sign in with Google" entirely - POST /google returns
-// 503 until it's configured, same convention as MOMO_SUBSCRIPTION_KEY/PAYPACK_CLIENT_ID/BREVO_API_KEY.
+// Leave GOOGLE_CLIENT_ID unset to disable "Sign in with Google" entirely
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
 const USER_COLUMNS = `id, name, username, email, phone_number AS "phoneNumber", address, role, profile_image AS "profileImage", is_active AS "isActive", two_factor_enabled AS "twoFactorEnabled", created_at AS "registrationDate", balance`;
 
-// Public-facing handle - shown on reviews, but also doubles as the unique login/password-reset
-// identifier now that one email can back multiple accounts (see accountLimits.ts).
+// Public-facing handle
 const usernameSchema = z.string().trim().toLowerCase()
   .min(3, 'Username must be at least 3 characters')
   .max(20, 'Username must be at most 20 characters')
   .regex(/^[a-z0-9_]+$/, 'Username can only contain lowercase letters, numbers, and underscores');
 
-/** Partially hides an email for the forgot-password "we'll send it to j***e@g****.com" preview -
- * enough for the account holder to recognize their own inbox without fully exposing it. */
+/** Partially hides an email for the forgot-password "we'll send it to j***e@g****.com" preview */
 function maskEmail(email: string): string {
   const [local, domain] = email.split('@');
   const domainParts = domain.split('.');
@@ -41,9 +38,7 @@ function maskEmail(email: string): string {
   return `${maskedLocal}@${maskedFirstLabel}.${domainParts.slice(1).join('.')}`;
 }
 
-/** Generates a 6-digit numeric code, stores its SHA-256 hash (never the raw code) with a 10-minute
- * expiry, and emails the raw code - shared by the login-2FA-challenge, resend, and enable-setup
- * flows below, which all just need "send the account holder a code and remember its hash". */
+/** Generates a 6-digit numeric code, stores its SHA-256 hash with a 10-minute expiry, and emails the raw code */
 async function issueTwoFactorCode(userId: string, email: string, name: string): Promise<void> {
   const code = crypto.randomInt(100000, 1000000).toString();
   const codeHash = crypto.createHash('sha256').update(code).digest('hex');
@@ -54,8 +49,7 @@ async function issueTwoFactorCode(userId: string, email: string, name: string): 
   sendTwoFactorCodeEmail(email, name, code); // fire-and-forget, same pattern as the other auth emails
 }
 
-/** Instagram-style "taken? here are some free ones" suggestions - built from the requested
- * username so they still look like what the person typed, rather than a random handle. */
+/** Instagram-style "taken? here are some free ones" suggestions */
 function generateUsernameSuggestions(base: string): string[] {
   const year = new Date().getFullYear();
   const randomDigits = () => crypto.randomInt(10, 1000).toString();
@@ -127,12 +121,12 @@ router.post('/signup', signupLimiter, async (req, res, next) => {
         });
         break;
       } catch (err) {
-        if (isUserIdCollision(err) && attempt < 4) continue; // vanishingly rare - just try a fresh id
+        if (isUserIdCollision(err) && attempt < 4) continue; // vanishingly rare
         throw err;
       }
     }
     const token = await issueSessionToken(user.id);
-    // The address hasn't been proven yet - email it a link instead of attaching guest orders now.
+    // The address hasn't been proven yet
     void offerGuestOrderLink(user);
     sendWelcomeEmail(user.email, user.name); // fire-and-forget - signup shouldn't fail if the email does
     return res.status(201).json({ user, token });
@@ -168,9 +162,7 @@ router.post('/login', loginLimiter, loginAccountLimiter, async (req, res, next) 
   const isEmail = identifier.includes('@');
 
   try {
-    // A username is globally unique, so this always returns at most one row. An email is no
-    // longer unique (one address can back up to MAX_ACCOUNTS_PER_EMAIL accounts) - it can return
-    // several, and the password is what disambiguates which one is actually signing in.
+    // A username is globally unique, so this always returns at most one row
     const result = await pool.query(
       `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE ${isEmail ? 'email' : 'username'} = $1`,
       [identifier]
@@ -178,8 +170,7 @@ router.post('/login', loginLimiter, loginAccountLimiter, async (req, res, next) 
 
     const matches = [];
     for (const row of result.rows) {
-      // A Google-only account (see /google below) has no password_hash to check against - it can
-      // only ever sign in via "Sign in with Google", never this form, so it's simply never a match.
+      // A Google-only account has no password_hash to check against
       if (row.password_hash && (await bcrypt.compare(password, row.password_hash))) matches.push(row);
     }
 
@@ -187,8 +178,7 @@ router.post('/login', loginLimiter, loginAccountLimiter, async (req, res, next) 
       return res.status(401).json({ error: 'Invalid email/username or password.' });
     }
     if (matches.length > 1) {
-      // Two-plus sibling accounts on this email happen to share this exact password - can't tell
-      // them apart safely, so ask for the one identifier that's guaranteed unique.
+      // Two-plus sibling accounts on this email happen to share this exact password
       return res.status(409).json({ error: 'More than one account matches. Please sign in with your username instead.' });
     }
     const row = matches[0];
@@ -197,12 +187,7 @@ router.post('/login', loginLimiter, loginAccountLimiter, async (req, res, next) 
       return res.status(403).json({ error: 'Unable to login, please contact KuISOKO for help.' });
     }
 
-    // Correct password, but not signed in yet - the account still needs to prove it received the
-    // emailed code before a real session token is issued. The pendingToken is the only thing the
-    // client gets back; it carries no role and is rejected by every authenticated route (see
-    // verifyToken in lib/auth.ts), so it can't be used to skip this step.
-    // Admins go through this every login regardless of their own toggle - an admin account is the
-    // highest-value target, so a stolen password alone must never be enough to reach /admin.
+    // Correct password, but not signed in yet
     if (row.twoFactorEnabled || row.role === 'admin') {
       await issueTwoFactorCode(row.id, row.email, row.name);
       const pendingToken = signTwoFactorPendingToken(String(row.id));
@@ -218,20 +203,11 @@ router.post('/login', loginLimiter, loginAccountLimiter, async (req, res, next) 
 });
 
 const googleAuthSchema = z.object({
-  // The ID token Google's Identity Services button hands back to the frontend - a signed JWT,
-  // not a raw password/secret, so there's nothing sensitive to redact if this ever ends up in a log.
+  // The ID token Google's Identity Services button hands back to the frontend
   credential: z.string().min(1, 'Missing Google credential.'),
 });
 
-// POST /api/auth/google - "Sign in with Google": verifies the ID token Google issued directly to
-// the browser (never trusting anything the client claims about who they are), then either logs
-// into the Google account's existing KuISOKO account or creates a fresh one.
-//
-// Deliberately does NOT search for an existing account by email and attach this Google identity to
-// it - one email can already back up to MAX_ACCOUNTS_PER_EMAIL separate accounts here (see
-// accountLimits.ts), so there'd be no single correct account to silently link to. A first-time
-// Google sign-in for a given Google account id always creates its own new account, same as a
-// normal signup would; a second one just logs back into that same account via google_id.
+// POST /api/auth/google
 router.post('/google', googleAuthLimiter, async (req, res, next) => {
   if (!googleClient || !GOOGLE_CLIENT_ID) {
     return res.status(503).json({ error: 'Sign in with Google is not available right now.' });
@@ -257,15 +233,12 @@ router.post('/google', googleAuthLimiter, async (req, res, next) => {
         return res.status(403).json({ error: 'Unable to login, please contact KuISOKO for help.' });
       }
       const token = await issueSessionToken(user.id);
-      // Google vouches for `email`; the account's stored address may have changed since, so only
-      // link when they still agree.
+      // Google vouches for `email`; the account's stored address may have changed since, so only link when they still agree
       if (user.email?.toLowerCase() === email) await linkGuestOrders(user.id, user.email).catch((err) => console.error('Could not link guest orders:', err));
       return res.json({ user, token });
     }
 
-    // First time this Google account has signed in here - create a new account for it. Built the
-    // same way check-username's suggestions are: derived from something the person actually
-    // recognizes (their email's local part / Google name) rather than a random handle.
+    // First time this Google account has signed in here
     const name = payload.name?.trim() || email.split('@')[0];
     const usernameBase = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20).padEnd(3, '0') || 'user';
 
@@ -285,8 +258,7 @@ router.post('/google', googleAuthLimiter, async (req, res, next) => {
         });
         break;
       } catch (err) {
-        // Username or generated userId collided with an existing row - vanishingly rare, just
-        // retry with a fresh suffix rather than failing the whole sign-in over it.
+        // Username or generated userId collided with an existing row
         if (err && typeof err === 'object' && 'code' in err && (err.code === '23505' || isUserIdCollision(err)) && attempt < 5) continue;
         throw err;
       }
@@ -308,8 +280,7 @@ const twoFactorVerifySchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.'),
 });
 
-// POST /api/auth/2fa/verify - the second login step when 2FA is enabled: exchanges a pendingToken
-// (from /login) + the emailed code for a real session token, exactly like /login normally returns.
+// POST /api/auth/2fa/verify
 router.post('/2fa/verify', twoFactorVerifyLimiter, twoFactorAccountLimiter, async (req, res, next) => {
   const parsed = twoFactorVerifySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -336,8 +307,7 @@ router.post('/2fa/verify', twoFactorVerifyLimiter, twoFactorAccountLimiter, asyn
         throw new HttpError(401, 'Invalid or expired code.');
       }
       await client.query(`UPDATE two_factor_codes SET used_at = now() WHERE id = $1`, [codeResult.rows[0].id]);
-      // First successful code for an admin who hadn't opted in yet - this proves they can
-      // receive it, so turn 2FA on for good rather than asking again every future login.
+      // First successful code for an admin who hadn't opted in yet
       await client.query(
         `UPDATE users SET two_factor_enabled = true WHERE id = $1 AND role = 'admin' AND two_factor_enabled = false`,
         [userId]
@@ -347,7 +317,7 @@ router.post('/2fa/verify', twoFactorVerifyLimiter, twoFactorAccountLimiter, asyn
       return userResult.rows[0];
     });
     const token = await issueSessionToken(user.id);
-    // The code just entered was emailed to this account's address, so the inbox is proven.
+    // The code just entered was emailed to this account's address, so the inbox is proven
     await linkGuestOrders(user.id, user.email).catch((err) => console.error('Could not link guest orders:', err));
     return res.json({ user, token });
   } catch (err) {
@@ -360,8 +330,7 @@ router.post('/2fa/verify', twoFactorVerifyLimiter, twoFactorAccountLimiter, asyn
 
 const twoFactorPendingSchema = z.object({ pendingToken: z.string().min(1) });
 
-// POST /api/auth/2fa/resend - issues a fresh code for the same in-progress login, invalidating
-// whatever code was sent before (in case it expired or the first email never arrived).
+// POST /api/auth/2fa/resend
 router.post('/2fa/resend', twoFactorCodeLimiter, async (req, res, next) => {
   const parsed = twoFactorPendingSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -386,9 +355,7 @@ router.post('/2fa/resend', twoFactorCodeLimiter, async (req, res, next) => {
   }
 });
 
-// POST /api/auth/2fa/enable/start - authenticated: sends a code to the current user's own email,
-// to confirm they can actually receive it before 2FA is switched on (otherwise a wrong/unreachable
-// address would lock them out of their own account at the next login).
+// POST /api/auth/2fa/enable/start
 router.post('/2fa/enable/start', authenticate, twoFactorCodeLimiter, async (req, res, next) => {
   try {
     const userResult = await pool.query(`SELECT id, name, email FROM users WHERE id = $1`, [req.authUser!.id]);
@@ -403,8 +370,7 @@ router.post('/2fa/enable/start', authenticate, twoFactorCodeLimiter, async (req,
 
 const twoFactorEnableConfirmSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') });
 
-// POST /api/auth/2fa/enable/confirm - authenticated: consumes the code from enable/start and
-// actually turns 2FA on.
+// POST /api/auth/2fa/enable/confirm
 router.post('/2fa/enable/confirm', authenticate, async (req, res, next) => {
   const parsed = twoFactorEnableConfirmSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -440,9 +406,7 @@ router.post('/2fa/enable/confirm', authenticate, async (req, res, next) => {
 
 const twoFactorDisableSchema = z.object({ password: z.string().min(1, 'Password is required') });
 
-// POST /api/auth/2fa/disable - authenticated: re-checks the account password (rather than an
-// emailed code) before turning 2FA off, so a session left signed in on a shared device can't be
-// used to silently disable the account's second factor.
+// POST /api/auth/2fa/disable
 router.post('/2fa/disable', authenticate, async (req, res, next) => {
   if (req.authUser!.role === 'admin') {
     return res.status(403).json({ error: 'Two-factor authentication is required for admin accounts and cannot be disabled.' });
@@ -454,8 +418,7 @@ router.post('/2fa/disable', authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(`SELECT password_hash FROM users WHERE id = $1`, [req.authUser!.id]);
     const row = result.rows[0];
-    // A Google-only account (see POST /google below) has no password_hash to check against -
-    // bcrypt.compare would throw on null rather than just failing the check.
+    // A Google-only account has no password_hash to check against
     if (!row || !row.password_hash || !(await bcrypt.compare(parsed.data.password, row.password_hash))) {
       return res.status(403).json({ error: 'Incorrect password.' });
     }
@@ -473,11 +436,7 @@ const forgotPasswordSchema = z.object({
   username: usernameSchema,
 });
 
-// POST /api/auth/forgot-password - looks up the account by username (an email can now back
-// several accounts, so it's no longer a safe way to find "the" account) and previews which inbox
-// a reset link would go to, without sending anything yet. Lets the user confirm it's the right
-// account - and see which of their several accounts they're about to recover - before an email
-// goes out.
+// POST /api/auth/forgot-password
 router.post('/forgot-password', forgotPasswordLookupLimiter, async (req, res, next) => {
   const parsed = forgotPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -495,10 +454,7 @@ router.post('/forgot-password', forgotPasswordLookupLimiter, async (req, res, ne
   }
 });
 
-// POST /api/auth/forgot-password/confirm - actually sends the reset link, once the client has
-// shown the user which inbox it's going to (via the lookup above) and they've confirmed. The
-// token is scoped to this specific user_id, so even if sibling accounts share the same email,
-// only the account behind this username can ever be reset by it.
+// POST /api/auth/forgot-password/confirm
 router.post('/forgot-password/confirm', forgotPasswordLimiter, async (req, res, next) => {
   const parsed = forgotPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -529,7 +485,7 @@ const resetPasswordSchema = z.object({
   newPassword: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
-// POST /api/auth/reset-password - consumes a single-use token to set a new password.
+// POST /api/auth/reset-password
 router.post('/reset-password', async (req, res, next) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -553,7 +509,7 @@ router.post('/reset-password', async (req, res, next) => {
       const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
       await client.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [passwordHash, tokenRow.userId]);
       await client.query(`UPDATE password_reset_tokens SET used_at = now() WHERE id = $1`, [tokenRow.id]);
-      // Invalidate any other outstanding reset links for this account.
+      // Invalidate any other outstanding reset links for this account
       await client.query(
         `UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,
         [tokenRow.userId]

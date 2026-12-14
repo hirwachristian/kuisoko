@@ -7,7 +7,7 @@ const Banner: React.FC = () => {
 
   if (siteAnnouncements.length === 0) return null;
 
-  // One pass through every live announcement, separated by a spacer icon.
+  // One pass through every live announcement, separated by a spacer icon
   const oneCycle = siteAnnouncements.map((announcement) => (
     <span key={announcement.id} className="inline-flex items-center gap-2 mx-8 shrink-0">
       <Sparkles size={14} className="text-white/80 shrink-0" />
@@ -15,8 +15,7 @@ const Banner: React.FC = () => {
     </span>
   ));
 
-  // Repeated enough times that the track is always wider than the viewport, so the
-  // right-to-left scroll never shows a gap regardless of how many/short the messages are.
+  // Repeated enough times that the track is always wider than the viewport
   const repeatedCycle = Array.from({ length: 4 }).flatMap((_, i) =>
     oneCycle.map((el) => React.cloneElement(el, { key: `${i}-${el.key}` }))
   );

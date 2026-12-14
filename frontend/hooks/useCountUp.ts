@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Counts an integer up from 0 to `target` over `duration` ms on an ease-out curve, starting only
- * once `active` becomes true (typically driven by a scroll-into-view check) - shared by every
- * animated counter in the app (admin overview cards, the About page's stat row) so they all move
- * the same way. */
+/** Counts an integer up from 0 to `target` over `duration` ms on an ease-out curve, starting only once `active` becomes true */
 export function useCountUp(target: number, active: boolean, duration = 1100): number {
   const [value, setValue] = useState(0);
 

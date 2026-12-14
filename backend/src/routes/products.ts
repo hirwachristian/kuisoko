@@ -27,10 +27,7 @@ const imageSearchUpload = multer({
   },
 });
 
-/** Recomputes and stores a product's image_embedding from its primary image, best-effort - a
- * failed fetch/embed (unreachable URL, corrupt file, model not ready yet) should never fail the
- * product create/update itself, it just means that product won't surface in "search by photo"
- * results until the next successful recompute. */
+/** Recomputes and stores a product's image_embedding from its primary image, best-effort */
 function updateProductImageEmbedding(productId: string, imageUrl: string | undefined) {
   if (!imageUrl) return;
   (async () => {
@@ -64,8 +61,7 @@ async function attachVariants<T extends { id: string }>(products: T[]) {
   }));
 }
 
-/** How many reviews each product has at each star rating (1-5), for the rating-breakdown hover
- * popover on product cards - hidden reviews are excluded, same as products.rating/reviews_count. */
+/** How many reviews each product has at each star rating, for the rating-breakdown hover popover on product cards */
 async function attachRatingBreakdown<T extends { id: string }>(products: T[]) {
   if (products.length === 0) return products.map((p) => ({ ...p, ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }));
   const ids = products.map((p) => p.id);
@@ -84,7 +80,7 @@ async function attachRatingBreakdown<T extends { id: string }>(products: T[]) {
   });
 }
 
-// GET /api/products - public: full catalog with variants
+// GET /api/products
 router.get('/', async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -97,7 +93,7 @@ router.get('/', async (_req, res, next) => {
   }
 });
 
-// GET /api/products/:id - public: single product with variants + reviews (admins also see hidden reviews)
+// GET /api/products/:id
 router.get('/:id', optionalAuthenticate, async (req, res, next) => {
   try {
     const productResult = await pool.query(
@@ -131,9 +127,7 @@ router.get('/:id', optionalAuthenticate, async (req, res, next) => {
   }
 });
 
-// GET /api/products/:id/also-bought - public: other products that showed up in the same orders as
-// this one, ranked by how many distinct orders paired them - a real co-purchase signal rather than
-// the subcategory-based "similar products" section, which only compares product attributes.
+// GET /api/products/:id/also-bought
 router.get('/:id/also-bought', async (req, res, next) => {
   try {
     const coPurchaseResult = await pool.query(
@@ -154,7 +148,7 @@ router.get('/:id/also-bought', async (req, res, next) => {
       `SELECT ${PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.id = ANY($1)`,
       [ids]
     );
-    // Re-sort to match the co-purchase ranking above - the ANY($1) query doesn't preserve order.
+    // Re-sort to match the co-purchase ranking above
     const byId = new Map(productsResult.rows.map((p) => [p.id, p]));
     const ordered = ids.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
 
@@ -171,9 +165,7 @@ const notifyRestockSchema = z.object({
   size: z.string().trim().optional(),
 });
 
-// POST /api/products/:id/notify-restock - public: sign up to be emailed once this product (or, if
-// it has variants, this specific color/size) is back in stock. Rejected while it's already in
-// stock, since there's nothing to wait for - the customer should just buy it.
+// POST /api/products/:id/notify-restock
 router.post('/:id/notify-restock', restockNotifyLimiter, async (req, res, next) => {
   const parsed = notifyRestockSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -186,9 +178,7 @@ router.post('/:id/notify-restock', restockNotifyLimiter, async (req, res, next) 
 
     let currentStock: number;
     if (color || size) {
-      // product_variants.color/size are stored as NULL (not '') when a variant doesn't vary by
-      // that attribute, so a plain `=` would never match those rows - IS NOT DISTINCT FROM is the
-      // NULL-safe equality already used for this same lookup in orders.ts.
+      // product_variants.color/size are stored as NULL when a variant doesn't vary by that attribute
       const variantResult = await pool.query(
         `SELECT stock FROM product_variants WHERE product_id = $1 AND color IS NOT DISTINCT FROM $2 AND size IS NOT DISTINCT FROM $3`,
         [req.params.id, color || null, size || null]
@@ -214,22 +204,16 @@ router.post('/:id/notify-restock', restockNotifyLimiter, async (req, res, next) 
 
 const variantSchema = z.object({
   sku: z.string().trim().optional(),
-  // .nullable() alongside .optional() on color/size/imageUrl: a variant fetched back from GET
-  // /products/:id (e.g. into an admin edit form, then resubmitted unchanged) carries these as
-  // `null` for whichever ones don't apply to that row - a per-image-stock row's color/size, or a
-  // color/size row's imageUrl - straight from the DB's NULL columns, never `undefined`. Without
-  // .nullable() here, Zod's .optional() only accepts undefined and rejects that null outright.
+  // .nullable alongside .optional on color/size/imageUrl
   color: z.string().trim().nullable().optional(),
   size: z.string().trim().nullable().optional(),
-  // Set instead of color/size for a per-image-stock row - one of this product's own `images`,
-  // giving that specific photo its own stock rather than varying by color or size.
+  // Set instead of color/size for a per-image-stock row
   imageUrl: z.string().nullable().optional(),
   price: z.number().nonnegative(),
   stock: z.number().int().nonnegative().default(0),
 });
 
-// A per-image name/description override, both optional - an image with neither set has no entry
-// in `imageDetails` at all (see below) and falls back to the product's own name/description.
+// A per-image name/description override, both optional
 const imageDetailSchema = z.object({
   name: z.string().trim().optional(),
   description: z.string().trim().optional(),
@@ -243,29 +227,21 @@ const productSchema = z.object({
   category: z.string().trim().min(1, 'Category is required'),
   subCategory: z.string().trim().min(1, 'Sub-category is required'),
   images: z.array(z.string()).default([]),
-  // Subset of `images` the admin picked to represent this product on cards/listings - deliberately
-  // independent of `variants`/per-image-stock, so a product with no color/size/image-stock variants
-  // at all can still have one or more thumbnails set. Falls back to images[0] when empty.
+  // Subset of `images` the admin picked to represent this product on cards/listings
   thumbnailImages: z.array(z.string()).default([]),
   videoUrls: z.array(z.string()).default([]),
   stock: z.number().int().nonnegative().default(0),
   featured: z.boolean().default(false),
   variants: z.array(variantSchema).default([]),
-  // Maps a variant color to one of `images`, so the product page can jump the gallery to that
-  // color's photo the moment it's picked.
+  // Maps a variant color to one of `images`
   colorImages: z.record(z.string(), z.string()).default({}),
   // Same idea, keyed by size instead of color, but a size can point at more than one photo
-  // (unlike a color) - each entry is the list of photos checked for that size.
   sizeImages: z.record(z.string(), z.array(z.string())).default({}),
-  // Maps an image URL to an optional name/description override - unset images (the common case)
-  // just aren't a key in here, and the frontend falls back to the product's own name/description.
+  // Maps an image URL to an optional name/description override
   imageDetails: z.record(z.string(), imageDetailSchema).default({}),
-  // Admin opt-in for "buy together" group orders (see routes/groupOrders.ts) on this product.
+  // Admin opt-in for "buy together" group orders on this product
   groupBuyEnabled: z.boolean().default(false),
-  // When true (default) and this product has no color/size or per-image-stock variants, its
-  // photos are angles/features of one item - Add to Cart/Buy Now always attach images[0]
-  // regardless of which photo was on screen. Irrelevant once either variant system is in use -
-  // those already have their own well-defined selection.
+  // When true and this product has no color/size or per-image-stock variants, its photos are angles/features of one item
   isSingleProduct: z.boolean().default(true),
 });
 
@@ -285,12 +261,7 @@ async function insertVariants(client: PoolClient, productId: string, variants: z
   }
 }
 
-/** Notifies and clears any pending back-in-stock signups that are now satisfied - called
- * (fire-and-forget) after any change that could raise a product's or variant's stock above zero:
- * an admin edit, a CSV import, or an order cancellation restoring stock. Safe to call
- * unconditionally after every such change rather than tracking "did this specific stock value just
- * cross zero" - a bucket with no pending signups (the common case) is a fast no-op, and one already
- * notified is excluded by `notified_at IS NULL`, so redundant calls never re-notify anyone. */
+/** Notifies and clears any pending back-in-stock signups that are now satisfied */
 export async function checkAndNotifyRestock(productId: string) {
   try {
     const productResult = await pool.query(`SELECT name, stock FROM products WHERE id = $1`, [productId]);
@@ -371,11 +342,7 @@ router.post('/', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// Not productSchema.partial(): zod still applies .default([]) / .default(0) / .default(false)
-// to any field omitted from the request (defaults resolve before the optional-wrapping
-// applies), which would silently wipe images/stock/featured/variants on updates that don't
-// mention them - variants especially, since `if (data.variants)` treats a resolved `[]` as
-// truthy and would delete every existing variant.
+// Not productSchema.partial: zod still applies .default / .default / .default to any field omitted from the request
 const productUpdateSchema = z.object({
   name: z.string().trim().min(1, 'Product name is required').optional(),
   description: z.string().trim().optional(),
@@ -475,11 +442,7 @@ const CSV_COLUMNS = ['id', 'name', 'description', 'price', 'discount', 'category
 
 type CsvVariant = { sku?: string | null; color?: string | null; size?: string | null; imageUrl?: string | null; price: number; stock: number };
 
-/** Packs a product's variants into one CSV cell. Plain color/size variants use the readable
- * "color:size:price:stock" entries separated by ";" (easy to edit in Excel/Sheets). As soon as any
- * variant is tied to a photo (per-image stock), the cell is a JSON array instead - a photo URL
- * contains ":" itself, so it can't survive the colon format, and dropping it would make a
- * re-import recreate those variants without their photo. */
+/** Packs a product's variants into one CSV cell */
 function variantsToCsvCell(variants: CsvVariant[]): string {
   if (!variants.length) return '';
   if (variants.some((v) => v.imageUrl)) {
@@ -495,7 +458,7 @@ function variantsToCsvCell(variants: CsvVariant[]): string {
   return variants.map((v) => `${v.color ?? ''}:${v.size ?? ''}:${v.price}:${v.stock}`).join(';');
 }
 
-/** Reads a variants cell in either format variantsToCsvCell writes. */
+/** Reads a variants cell in either format variantsToCsvCell writes */
 function variantsFromCsvCell(cell: string): CsvVariant[] {
   if (cell.startsWith('[')) {
     let parsed: unknown;
@@ -520,8 +483,7 @@ function variantsFromCsvCell(cell: string): CsvVariant[] {
   });
 }
 
-// GET /api/products/export/csv - admin: full catalog as a spreadsheet-editable CSV. Multi-value
-// fields (images, videoUrls) are pipe-separated; variants use variantsToCsvCell above.
+// GET /api/products/export/csv
 router.get('/export/csv', authenticate, requireAdmin, async (_req, res, next) => {
   try {
     const result = await pool.query(
@@ -558,10 +520,7 @@ const csvImportUpload = multer({
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB - a products spreadsheet, not a media file
 });
 
-/** Turns one raw CSV row into a partial payload matching productSchema/productUpdateSchema's
- * shape - only fields the row actually has a non-blank value for are included, so re-exporting
- * and re-importing a row unchanged doesn't accidentally blank out fields on update, and so a
- * create-row can still rely on productSchema's own defaults for anything left blank. */
+/** Turns one raw CSV row into a partial payload matching productSchema/productUpdateSchema's shape */
 function parseCsvRow(row: Record<string, string>) {
   const val = (key: string) => (row[key] ?? '').trim();
   const data: Record<string, unknown> = {};
@@ -595,11 +554,7 @@ function parseCsvRow(row: Record<string, string>) {
   return { id: val('id') || undefined, data };
 }
 
-// POST /api/products/import/csv - admin: bulk create/update products from a CSV file. A row with
-// an `id` matching an existing product updates it (only the columns present are touched, same
-// semantics as PATCH /:id); a row with no `id` (or one that matches nothing) creates a new product.
-// Each row is applied independently so one bad row (typo'd category, malformed JSON) doesn't roll
-// back an otherwise-good batch - the response reports exactly which rows failed and why.
+// POST /api/products/import/csv
 router.post('/import/csv', authenticate, requireAdmin, csvImportUpload.single('file'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: 'No CSV file uploaded.' });
 
@@ -615,7 +570,7 @@ router.post('/import/csv', authenticate, requireAdmin, csvImportUpload.single('f
   const errors: { row: number; message: string }[] = [];
 
   for (let i = 0; i < rows.length; i++) {
-    const rowNumber = i + 2; // +1 for 0-index, +1 for the header row - matches the row a spreadsheet would show
+    const rowNumber = i + 2; // +1 for 0-index, +1 for the header row
     try {
       const { id, data } = parseCsvRow(rows[i]);
       if (id) {
@@ -625,13 +580,12 @@ router.post('/import/csv', authenticate, requireAdmin, csvImportUpload.single('f
           continue;
         }
         if (parsed.data.variants) {
-          // Updating variants replaces them all, so look at what the product has now first.
+          // Updating variants replaces them all, so look at what the product has now first
           const existing = await pool.query(
             `SELECT sku, color, size, image_url AS "imageUrl" FROM product_variants WHERE product_id = $1`,
             [id]
           );
-          // Refuse a file that would silently wipe per-photo stock: an older export (before photos
-          // were written to the variants column) has no photo links for those variants.
+          // Refuse a file that would silently wipe per-photo stock: an older export has no photo links for those variants
           if (existing.rows.some((v) => v.imageUrl) && !parsed.data.variants.some((v) => v.imageUrl)) {
             errors.push({
               row: rowNumber,
@@ -639,8 +593,7 @@ router.post('/import/csv', authenticate, requireAdmin, csvImportUpload.single('f
             });
             continue;
           }
-          // Keep each variant's existing SKU when the row doesn't give one, so re-importing an
-          // export doesn't hand every variant a brand-new code.
+          // Keep each variant's existing SKU when the row doesn't give one
           const key = (v: { color?: string | null; size?: string | null; imageUrl?: string | null }) =>
             `${v.color ?? ''}\u0000${v.size ?? ''}\u0000${v.imageUrl ?? ''}`;
           const skuByKey = new Map(existing.rows.map((v) => [key(v), v.sku as string]));
@@ -680,11 +633,7 @@ router.post('/import/csv', authenticate, requireAdmin, csvImportUpload.single('f
 // expected outcome the client is expected to handle with its own "no match" messaging.
 const MAX_COSINE_DISTANCE = 0.35;
 
-// POST /api/products/search-by-image - public: find catalog products visually similar to an
-// uploaded photo (e.g. taken with a phone camera). Embeds the photo with CLIP's image encoder
-// (backend/src/lib/imageEmbedding.ts - a real vision model run locally via Transformers.js, no
-// external API) and ranks the catalog by cosine distance in pgvector, so it recognizes the same
-// product across genuinely different photos rather than only matching near-identical image files.
+// POST /api/products/search-by-image
 router.post('/search-by-image', imageSearchLimiter, imageSearchUpload.single('image'), async (req, res, next) => {
   if (!req.file) {
     return res.status(400).json({ error: 'An image file is required.' });

@@ -18,12 +18,7 @@ import { adjustBalance, isWalletMethodName, refundWalletIfNeeded } from '../lib/
 
 const router = Router();
 
-/** Generates a 4-digit numeric code, stores its SHA-256 hash (never the raw code) with a
- * 10-minute expiry against the given email, and emails the raw code. Same shape as
- * issueTwoFactorCode in routes/auth.ts, but keyed on email rather than user_id since a guest
- * checkout has no account to hang it on. Every order requires one of these verified before it can
- * be placed (see POST / below) - proves the customer actually controls the email on the order,
- * since there's no live payment gateway yet to gate on instead. */
+/** Generates a 4-digit numeric code, stores its SHA-256 hash with a 10-minute expiry against the given email */
 async function issueCheckoutVerificationCode(email: string, name: string): Promise<void> {
   const code = crypto.randomInt(1000, 10000).toString();
   const codeHash = crypto.createHash('sha256').update(code).digest('hex');
@@ -39,8 +34,7 @@ const checkoutVerificationRequestSchema = z.object({
   name: z.string().trim().min(1).optional(),
 });
 
-// POST /api/orders/verification/request - public, unauthenticated (guest checkout). Called the
-// moment the customer clicks "Place Order", before their order is actually created.
+// POST /api/orders/verification/request
 router.post('/verification/request', checkoutVerificationCodeLimiter, async (req, res, next) => {
   const parsed = checkoutVerificationRequestSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -59,8 +53,7 @@ const checkoutVerificationVerifySchema = z.object({
   code: z.string().trim().length(4, 'Enter the 4-digit code'),
 });
 
-// POST /api/orders/verification/verify - returns a short-lived token proving control of this
-// email, required by POST / below to place any order at all.
+// POST /api/orders/verification/verify
 router.post('/verification/verify', checkoutVerificationVerifyLimiter, checkoutVerificationEmailLimiter, async (req, res, next) => {
   const parsed = checkoutVerificationVerifySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -149,9 +142,7 @@ async function fetchItemsForOrders(orderIds: string[]) {
   return byOrder;
 }
 
-// Batches the rider-name lookup for a set of order rows (one query total, not one per order) and
-// attaches `riderName` to each row that has a `riderId` - the admin order list/notifications need
-// to show who's actually delivering, not just an opaque id.
+// Batches the rider-name lookup for a set of order rows and attaches `riderName` to each row that has a `riderId`
 async function attachRiderNames(rows: any[]): Promise<void> {
   const riderIds = [...new Set(rows.map((r) => r.riderId).filter(Boolean))];
   if (riderIds.length === 0) return;
@@ -162,10 +153,7 @@ async function attachRiderNames(rows: any[]): Promise<void> {
   }
 }
 
-// Batches the return-request lookup for a set of order rows (one query total) and attaches the
-// most recent request (if any) as `returnRequest` - a customer needs to see its status/rejection
-// reason on their own order, and the "Request Return" button needs to know whether one is already
-// pending/approved without a second round trip per order.
+// Batches the return-request lookup for a set of order rows and attaches the most recent request as `returnRequest`
 async function attachReturnRequests(rows: any[]): Promise<void> {
   const orderIds = rows.map((r) => r.id);
   if (orderIds.length === 0) return;
@@ -186,23 +174,12 @@ async function attachReturnRequests(rows: any[]): Promise<void> {
   }
 }
 
-// Restores the stock an order's items held - both the product's aggregate total and, for items
-// that had a color/size, that specific variant's own stock - shared by every path that releases an
-// order's inventory back (a Cancelled transition, a Returned transition, or an approved return
-// request), so the same NULL-safe variant matching isn't triplicated.
-//
-// Guarded by orders.stock_restored_at so this only ever actually happens once per order, even
-// though it can legitimately be *called* more than once for the same order - e.g. Cancelled ->
-// Returned (each transition satisfies the PATCH handler's "did the status just change into a
-// stock-releasing one" check), or a return approved via /returns/:id/approve on an order that was
-// also separately marked Cancelled through the admin status dropdown. Locks the order row first so
-// two concurrent callers can't both pass the check before either sets the flag.
+// Restores the stock an order's items held
 export async function restoreOrderStock(client: PoolClient, orderId: string): Promise<void> {
   const locked = await client.query(`SELECT stock_restored_at FROM orders WHERE id = $1 FOR UPDATE`, [orderId]);
   if (locked.rowCount === 0 || locked.rows[0].stock_restored_at) return;
 
-  // Same fixed lock order as insertOrder, so a cancellation running alongside a checkout of the
-  // same products can't deadlock with it (an UPDATE ... FROM locks rows in whatever order it scans).
+  // Same fixed lock order as insertOrder
   await client.query(
     `SELECT p.id FROM products p
      WHERE p.id IN (SELECT product_id FROM order_items WHERE order_id = $1)
@@ -227,9 +204,7 @@ export async function restoreOrderStock(client: PoolClient, orderId: string): Pr
   await client.query(`UPDATE orders SET stock_restored_at = now() WHERE id = $1`, [orderId]);
 }
 
-// Geocodes an order's delivery address exactly once (cached in `delivery_lat`/`delivery_lng`,
-// with `delivery_geocoded_at` marking the attempt regardless of outcome) - repeat callers (every
-// map poll) just read the cached result instead of hitting Nominatim again.
+// Geocodes an order's delivery address exactly once
 export async function getOrGeocodeDeliveryLocation(order: {
   id: string;
   deliveryLat: number | null;
@@ -245,10 +220,7 @@ export async function getOrGeocodeDeliveryLocation(order: {
       ? { lat: order.deliveryLat, lng: order.deliveryLng }
       : null;
   }
-  // A full street-level address (real-world Kigali addresses, e.g. informal descriptions or a
-  // road name Nominatim doesn't have mapped) often fails to match as one combined query even when
-  // the city/district would resolve fine on their own - falling back to a broader query still
-  // gets a useful district-level pin instead of nothing.
+  // A full street-level address often fails to match as one combined query even
   const fullQuery = `${order.deliveryStreetAddress}, ${order.deliveryCityTown}, ${order.deliveryDistrict}, ${order.deliveryCountry}`;
   const location = await geocodeAddress(fullQuery)
     ?? await geocodeAddress(`${order.deliveryDistrict}, ${order.deliveryCityTown}, ${order.deliveryCountry}`)
@@ -275,7 +247,7 @@ export async function fetchOrderById(id: string) {
   return formatOrder(row, itemsByOrder.get(id) ?? [], trackingResult.rows);
 }
 
-// GET /api/orders - authenticated: admin sees all, user sees own
+// GET /api/orders
 router.get('/', authenticate, async (req, res, next) => {
   try {
     const isAdmin = req.authUser!.role === 'admin';
@@ -293,7 +265,7 @@ router.get('/', authenticate, async (req, res, next) => {
   }
 });
 
-// GET /api/orders/:id - authenticated: owner or admin
+// GET /api/orders/:id
 router.get('/:id', authenticate, async (req, res, next) => {
   try {
     const order = await fetchOrderById(req.params.id);
@@ -319,9 +291,7 @@ export const deliveryAddressSchema = z.object({
   additionalInfo: z.string().trim().optional(),
 });
 
-// Every line must name a real product: the server looks up its price, name and stock and never
-// trusts what the client sends for those. (A line without a productId used to keep the client's
-// own price, which let anyone set what they pay.)
+// Every line must name a real product
 const orderItemSchema = z.object({
   productId: z.string().min(1, 'Each item must reference a product.'),
   name: z.string().trim().min(1),
@@ -336,30 +306,22 @@ export const createOrderSchema = z.object({
   customerName: z.string().trim().min(1, 'Customer name is required'),
   deliveryAddress: deliveryAddressSchema,
   currency: z.string().trim().optional(),
-  // Set directly for manual/pay-on-delivery methods; for MTN MoMo it's set once /momo/status confirms payment.
+  // Set directly for manual/pay-on-delivery methods; for MTN MoMo it's set once /momo/status confirms payment
   paymentMethod: z.string().trim().optional(),
   couponCode: z.string().trim().optional(),
   items: z.array(orderItemSchema).min(1, 'Order must include at least one item'),
-  // Required to place any order - proves control of deliveryAddress.email, see
-  // POST /verification/verify above.
+  // Required to place any order
   verificationToken: z.string().optional(),
 });
 
-// Shared by POST / below and the group-buying endpoints (routes/groupOrders.ts) - both need the
-// exact same stock-locking/pricing logic, just with a different discount source (a coupon code vs
-// a group-buy tier percentage) and, for a group participant, a group_order_id to tag the row with.
+// Shared by POST / below and the group-buying endpoints
 export async function insertOrder(
   client: PoolClient,
   data: z.infer<typeof createOrderSchema>,
   userId: string | null,
   opts?: { groupOrderId?: string; groupDiscountPercent?: number }
 ): Promise<string> {
-  // Lock every product this order touches up front, in a fixed (id) order. Without this, two
-  // concurrent checkouts with carts [A, B] and [B, A] each lock their first product and then wait
-  // on the other's - a deadlock Postgres resolves by aborting one checkout with a 500. Locking in a
-  // consistent order means the second checkout simply waits its turn. The per-item FOR UPDATE below
-  // then re-acquires a lock this transaction already holds, which is a no-op. Variant rows need no
-  // ordering of their own: a variant is only ever locked by a transaction already holding its product.
+  // Lock every product this order touches up front, in a fixed order
   const productIdsToLock = [...new Set(data.items.map((i) => i.productId).filter((id): id is string => !!id))].sort();
   if (productIdsToLock.length > 0) {
     await client.query(`SELECT id FROM products WHERE id = ANY($1) ORDER BY id FOR UPDATE`, [productIdsToLock]);
@@ -368,8 +330,7 @@ export async function insertOrder(
   const resolvedItems: (typeof data.items[number] & { name: string })[] = [];
   for (const item of data.items) {
     if (item.productId) {
-      // Lock the row so concurrent checkouts can't both oversell the same last units, and so
-      // the price this order is charged can't change out from under it either.
+      // Lock the row so concurrent checkouts can't both oversell the same last units
       const productResult = await client.query(
         `SELECT name, price, discount, stock FROM products WHERE id = $1 FOR UPDATE`,
         [item.productId]
@@ -379,17 +340,10 @@ export async function insertOrder(
       }
       const { name, price, discount, stock } = productResult.rows[0];
 
-      // A selected color/size is limited by that specific variant's own stock, not just the
-      // product's aggregate - the aggregate being non-zero doesn't mean this exact combination
-      // has any left, so checking only the total risks overselling one popular variant while
-      // the product as a whole still looks in stock.
+      // A selected color/size is limited by that specific variant's own stock, not just the product's aggregate
       let variantId: string | null = null;
       if (item.selectedColor || item.selectedSize) {
-        // A size with more than one photo checked for it (see AdminVariantManager's "Photo per
-        // size") is really several independently-stocked rows sharing that size - the image_url
-        // clause picks the exact one the customer chose. A row with no image_url at all (the
-        // ordinary, single-photo-or-none case) always matches regardless of item.image, so this
-        // is a no-op for every other product.
+        // A size with more than one photo checked for it is really several independently-stocked rows sharing that size
         const variantResult = await client.query(
           `SELECT id, stock FROM product_variants
            WHERE product_id = $1 AND color IS NOT DISTINCT FROM $2 AND size IS NOT DISTINCT FROM $3
@@ -411,10 +365,7 @@ export async function insertOrder(
           variantId = variant.id;
         }
       } else if (item.image) {
-        // No color/size on this item - it may still be one of a per-image-stock product's rows,
-        // where the exact photo the customer picked (already resolved into `image` client-side)
-        // stands in for a variant. Every other product just has zero rows with a matching
-        // image_url, so this is a harmless no-op for them.
+        // No color/size on this item
         const variantResult = await client.query(
           `SELECT id, stock FROM product_variants WHERE product_id = $1 AND image_url = $2 FOR UPDATE`,
           [item.productId, item.image]
@@ -456,9 +407,7 @@ export async function insertOrder(
   let discountAmount = 0;
   let couponCode: string | null = null;
   if (opts?.groupOrderId) {
-    // Group-buy orders never stack with a coupon (validated in the request schema) - the discount
-    // comes solely from how many people have joined the group so far, recomputed as the group grows
-    // (see finalizeGroupOrder in routes/groupOrders.ts).
+    // Group-buy orders never stack with a coupon
     if (opts.groupDiscountPercent) {
       discountAmount = Math.round(subtotal * opts.groupDiscountPercent / 100 * 100) / 100;
     }
@@ -489,11 +438,7 @@ export async function insertOrder(
   );
   const orderId = orderResult.rows[0].id;
 
-  // Wallet payment is settled synchronously, right here, rather than through the async
-  // request/poll flow MoMo/Paypack use - the balance is already known server-side, so there's
-  // nothing to wait on approval for. Still inside the same transaction as the stock deduction
-  // above: insufficient balance throws (via adjustBalance), rolling that stock decrement back too,
-  // so a declined wallet payment never leaves stock locked for an order that didn't actually pay.
+  // Wallet payment is settled synchronously, right here, rather than through the async request/poll flow MoMo/Paypack use
   if (data.paymentMethod && isWalletMethodName(data.paymentMethod)) {
     if (!userId) throw new HttpError(401, 'Sign in to pay with your wallet.');
     await adjustBalance(client, userId, -total, {
@@ -520,13 +465,7 @@ export async function insertOrder(
   return orderId;
 }
 
-// POST /api/orders - guest checkout allowed; links to the account if logged in.
-// subtotal/shipping/tax/discount/total are always computed server-side, never trusted from the
-// client - including the per-item unit price. For any item with a productId, the price the
-// client sent is ignored entirely and replaced with that product's current price/discount read
-// straight from the database (locked, so a concurrent price change can't race it either);
-// otherwise a tampered request body could buy a real, stocked product for whatever price it liked
-// and have that price honored all the way through to the MTN MoMo charge.
+// POST /api/orders
 router.post('/', orderCreateLimiter, optionalAuthenticate, requireCustomer, async (req, res, next) => {
   const parsed = createOrderSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -534,9 +473,7 @@ router.post('/', orderCreateLimiter, optionalAuthenticate, requireCustomer, asyn
   }
   const data = parsed.data;
 
-  // Every order requires proof the customer controls the email on it, gathered right before this
-  // call via POST /verification/request + /verify above - there's no live payment gateway yet to
-  // gate placing an order on instead.
+  // Every order requires proof the customer controls the email on it
   let verifiedEmail: string;
   try {
     verifiedEmail = data.verificationToken ? verifyCheckoutVerificationToken(data.verificationToken) : '';
@@ -565,7 +502,7 @@ const statusSchema = z.object({
   status: z.enum(['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned']),
 });
 
-// PATCH /api/orders/:id - admin: update order status (records a tracking event)
+// PATCH /api/orders/:id
 router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = statusSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -582,23 +519,17 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
         [req.params.id, parsed.data.status, `Status changed to ${parsed.data.status}`]
       );
 
-      // Cancelling or (manually, outside the formal request flow) marking an order Returned both
-      // release the stock it held back to inventory - the product's aggregate total and, for items
-      // that had a color/size, that specific variant's own stock.
+      // Cancelling or marking an order Returned both release the stock it held back to inventory
       if (
         (parsed.data.status === 'Cancelled' && before.rows[0].status !== 'Cancelled') ||
         (parsed.data.status === 'Returned' && before.rows[0].status !== 'Returned')
       ) {
         await restoreOrderStock(client, req.params.id);
-        // No-ops for every payment method except Wallet, and only once per order - see
-        // refundWalletIfNeeded's own guard (wallet_refunded_at).
+        // No-ops for every payment method except Wallet, and only once per order
         await refundWalletIfNeeded(client, req.params.id);
       }
 
-      // A delivery verification code is generated the moment an order goes out for delivery - the
-      // customer sees it on their tracking page, and only entering it correctly (the rider asks
-      // for it on arrival) actually completes the delivery, not a self-serve button or a wait on
-      // the admin. Only on the transition, so re-saving "Shipped" doesn't hand out a new code.
+      // A delivery verification code is generated the moment an order goes out for delivery
       if (parsed.data.status === 'Shipped' && before.rows[0].status !== 'Shipped') {
         const code = crypto.randomInt(1000, 10000).toString();
         await client.query(`UPDATE orders SET delivery_verification_code = $1 WHERE id = $2`, [code, req.params.id]);
@@ -608,13 +539,11 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
     });
 
     const order = await fetchOrderById(req.params.id);
-    // Only on the transition into Processing, not on every subsequent save of that status.
+    // Only on the transition into Processing, not on every subsequent save of that status
     if (parsed.data.status === 'Processing' && previousStatus !== 'Processing' && order?.deliveryAddress.email) {
       sendOrderProcessingEmail(order.deliveryAddress.email, order.customerName, order.orderNumber);
     }
-    // Push, not just email - only for the statuses a customer would actually want to know about
-    // right away, and only accounts with the mobile app installed (order.userId is null for guest
-    // checkouts, and sendPushToUser itself no-ops for an account with no registered device).
+    // Push, not just email
     if (order?.userId && parsed.data.status !== previousStatus && ['Processing', 'Shipped', 'Delivered', 'Cancelled'].includes(parsed.data.status)) {
       const orderLabel = `#${order.orderNumber}`;
       const pushCopy: Record<string, string> = {
@@ -625,8 +554,7 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
       };
       sendPushToUser(order.userId, 'Order update', pushCopy[parsed.data.status], { orderId: order.id, type: 'order-status' });
     }
-    // Cancelling or returning just restored stock for these items above - anyone waiting on a
-    // back-in-stock signup for one of them may now be satisfied.
+    // Cancelling or returning just restored stock for these items above
     if (
       ((parsed.data.status === 'Cancelled' && previousStatus !== 'Cancelled') ||
         (parsed.data.status === 'Returned' && previousStatus !== 'Returned')) &&
@@ -646,11 +574,7 @@ router.patch('/:id', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// PATCH /api/orders/:id/confirm-payment - admin: mark a manually-paid order (bank transfer, cash on
-// delivery, etc.) as paid once payment has been verified. MTN MoMo orders are already marked 'paid'
-// automatically when the payment succeeds (see momo.ts), so this only applies to manual methods.
-// Stock for the order's items was already reserved/deducted when the order was placed (see POST /
-// above) so no stock changes happen here - this just records that payment has been verified.
+// PATCH /api/orders/:id/confirm-payment
 router.patch('/:id/confirm-payment', authenticate, requireAdmin, async (req, res, next) => {
   try {
     await withTransaction(async (client) => {
@@ -678,7 +602,7 @@ const assignRiderSchema = z.object({
   riderId: z.string().nullable(),
 });
 
-// PATCH /api/orders/:id/rider - admin: assign (or unassign, with riderId: null) a delivery rider
+// PATCH /api/orders/:id/rider
 router.patch('/:id/rider', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = assignRiderSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -692,10 +616,7 @@ router.patch('/:id/rider', authenticate, requireAdmin, async (req, res, next) =>
     const before = await pool.query(`SELECT rider_id AS "riderId" FROM orders WHERE id = $1`, [req.params.id]);
     if (before.rowCount === 0) return res.status(404).json({ error: 'Order not found.' });
     const previousRiderId = before.rows[0].riderId;
-    // A genuine reassignment - handed from one rider straight to a different one, not a first
-    // assignment (previous was null) and not a plain unassignment (new is null) - is the only
-    // case that needs to notify anyone; those two are routine admin actions with no one left
-    // holding a stale delivery to be surprised about.
+    // A genuine reassignment
     const isReassignment = previousRiderId && parsed.data.riderId && previousRiderId !== parsed.data.riderId;
     await pool.query(
       `UPDATE orders SET rider_id = $1, previous_rider_id = $2, rider_reassigned_at = $3 WHERE id = $4`,
@@ -707,9 +628,7 @@ router.patch('/:id/rider', authenticate, requireAdmin, async (req, res, next) =>
   }
 });
 
-// GET /api/orders/:id/rider-location - authenticated: owner or admin. Only ever returns a
-// location while the order is still Shipped - once Delivered/Cancelled, a customer shouldn't
-// keep seeing a rider's live position, even if their last-known spot is still on file.
+// GET /api/orders/:id/rider-location
 router.get('/:id/rider-location', authenticate, async (req, res, next) => {
   try {
     const orderResult = await pool.query(
@@ -755,7 +674,7 @@ const sendInvoiceSchema = z.object({
   pdfBase64: z.string().min(1, 'A PDF is required'),
 });
 
-// POST /api/orders/:id/send-invoice - admin: email the given invoice PDF to the order's customer
+// POST /api/orders/:id/send-invoice
 router.post('/:id/send-invoice', authenticate, requireAdmin, async (req, res, next) => {
   const parsed = sendInvoiceSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -788,7 +707,7 @@ router.delete('/:id', authenticate, requireAdmin, async (req, res, next) => {
   }
 });
 
-// PATCH /api/orders/:id/read - admin: mark an order notification as read
+// PATCH /api/orders/:id/read
 router.patch('/:id/read', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(`UPDATE orders SET is_unread = false WHERE id = $1`, [req.params.id]);
@@ -799,9 +718,7 @@ router.patch('/:id/read', authenticate, requireAdmin, async (req, res, next) => 
   }
 });
 
-// PATCH /api/orders/:id/acknowledge-rider-stop - admin: dismiss the "rider stopped sharing"
-// notification for this order (the fact that it happened stays on record - only the unread flag
-// clears, matching how the other notification types in the admin panel behave).
+// PATCH /api/orders/:id/acknowledge-rider-stop
 router.patch('/:id/acknowledge-rider-stop', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(`UPDATE orders SET rider_stop_alert_unread = false WHERE id = $1`, [req.params.id]);
@@ -812,9 +729,7 @@ router.patch('/:id/acknowledge-rider-stop', authenticate, requireAdmin, async (r
   }
 });
 
-// PATCH /api/orders/:id/acknowledge-delivery - admin: dismiss the "delivered successfully"
-// notification for this order (the fact that it happened stays on record - only the unread flag
-// clears, matching every other notification type in the admin panel).
+// PATCH /api/orders/:id/acknowledge-delivery
 router.patch('/:id/acknowledge-delivery', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const result = await pool.query(`UPDATE orders SET delivery_confirmed_unread = false WHERE id = $1`, [req.params.id]);

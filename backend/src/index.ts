@@ -46,29 +46,16 @@ initMonitoring();
 
 const app = express();
 
-// Railway (and most hosts) sit the app behind a single reverse proxy, which sets X-Forwarded-For.
-// Without this, express-rate-limit refuses to start (ERR_ERL_UNEXPECTED_X_FORWARDED_FOR) since it
-// can't safely tell which IP to key on - crashing the whole process on the first rate-limited
-// request. `1` trusts exactly one hop (the proxy immediately in front), which matches this setup;
-// harmless locally too, since there's no proxy there to send that header in the first place.
+// Railway sit the app behind a single reverse proxy, which sets X-Forwarded-For
 app.set('trust proxy', 1);
 
-// crossOriginResourcePolicy relaxed to 'cross-origin' so the frontend (a different origin/port)
-// can load images served from /uploads - helmet's default 'same-origin' would block them.
+// crossOriginResourcePolicy relaxed to 'cross-origin' so the frontend can load images served from /uploads
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
-// Gzip every JSON response over Express's default (uncompressed) - a products/orders list can
-// easily be 30-50kb of JSON, which compresses to a fraction of that.
+// Gzip every JSON response over Express's default
 app.use(compression());
 
-// CORS_ORIGIN can be a single URL or a comma-separated list (e.g. a custom domain alongside the
-// Railway one during a migration, or a staging URL) - an explicit allowlist either way, never a
-// wildcard, since every authenticated request here carries a real Bearer token. `credentials` is
-// deliberately left at its default `false`: this app has no cookies for the browser to send
-// cross-origin in the first place, so there's nothing for that flag to protect. `methods` and
-// `allowedHeaders` are spelled out explicitly rather than left to the library's defaults (which
-// reflect back whatever the browser's preflight asks for) - functionally equivalent for this
-// app's actual traffic, but an explicit allowlist is clearer to audit than an implicit one.
+// CORS_ORIGIN can be a single URL or a comma-separated list
 const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
@@ -77,23 +64,16 @@ app.use(cors({
   origin: corsOrigins,
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
-  // Response headers are hidden from client-side JS on a cross-origin request unless explicitly
-  // exposed here - without this, a rate-limited response's Retry-After is invisible to the
-  // frontend, so a lockout screen has no way to say how long to wait.
+  // Response headers are hidden from client-side JS on a cross-origin request unless explicitly exposed here
   exposedHeaders: ['Retry-After'],
   maxAge: 86400, // lets the browser cache a preflight's result for a day instead of re-asking on every request
 }));
-// `verify` stashes the exact raw bytes of every request body onto req.rawBody - the Paypack
-// webhook needs them to check its HMAC signature, since a re-serialized JSON.stringify(req.body)
-// is not guaranteed to byte-for-byte match what Paypack actually signed.
+// `verify` stashes the exact raw bytes of every request body onto req.rawBody
 app.use(express.json({
-  limit: '10mb', // images now go through /api/uploads as real files, not base64 JSON; 10mb covers a base64-encoded invoice PDF for /orders/:id/send-invoice
+  limit: '10mb', // images now go through /api/uploads as real files, not base64 JSON
   verify: (req, _res, buf) => { (req as express.Request).rawBody = buf; }, // body-parser's own Request type predates this augmentation, hence the cast
 }));
-// Filenames are random UUIDs minted fresh on every upload (see lib/uploads.ts) - replacing an
-// image never reuses the old URL, it just orphans the old file for deleteUploadedFile to clean up
-// and uploads a new one under a new name. So unlike a typical static file, the same /uploads/ URL
-// is safe to cache forever rather than express.static's unset (effectively no-cache) default.
+// Filenames are random UUIDs minted fresh on every upload
 app.use('/uploads', imageResizeMiddleware, express.static(UPLOADS_DIR, { maxAge: '1y', immutable: true }));
 
 app.get('/api/health', (_req, res) => {
