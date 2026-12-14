@@ -4,9 +4,10 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { OAuth2Client } from 'google-auth-library';
 import { pool, withTransaction } from '../db.js';
-import { signToken, signTwoFactorPendingToken, verifyTwoFactorPendingToken } from '../lib/auth.js';
+import { linkGuestOrders, offerGuestOrderLink } from '../lib/guestOrders.js';
+import { issueSessionToken, signTwoFactorPendingToken, verifyTwoFactorPendingToken } from '../lib/auth.js';
 import { authenticate } from '../middleware/auth.js';
-import { loginLimiter, signupLimiter, forgotPasswordLimiter, forgotPasswordLookupLimiter, twoFactorVerifyLimiter, twoFactorCodeLimiter, usernameCheckLimiter, googleAuthLimiter } from '../middleware/rateLimit.js';
+import { loginLimiter, loginAccountLimiter, twoFactorAccountLimiter, signupLimiter, forgotPasswordLimiter, forgotPasswordLookupLimiter, twoFactorVerifyLimiter, twoFactorCodeLimiter, usernameCheckLimiter, googleAuthLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../lib/httpError.js';
 import { assertEmailAccountCapacity } from '../lib/accountLimits.js';
 import { getAppUrl } from '../lib/appUrl.js';
@@ -51,20 +52,6 @@ async function issueTwoFactorCode(userId: string, email: string, name: string): 
     [userId, codeHash]
   );
   sendTwoFactorCodeEmail(email, name, code); // fire-and-forget, same pattern as the other auth emails
-}
-
-/** Any past guest checkout under this email (no account existed yet, so the order has no
- * user_id) now belongs to this account - links it retroactively so it shows up under "My Orders"
- * instead of being permanently orphaned. Called wherever a session actually starts: signup, plain
- * login, and 2FA verification (2FA is available to any user, not just admins, so an order placed
- * as a guest before enabling it would otherwise never get linked). Best-effort: a failure here
- * shouldn't fail the login/signup itself. */
-async function linkGuestOrders(userId: string, email: string): Promise<void> {
-  try {
-    await pool.query(`UPDATE orders SET user_id = $1 WHERE user_id IS NULL AND customer_email = $2`, [userId, email]);
-  } catch (err) {
-    console.error('Could not link past guest orders to account:', err);
-  }
 }
 
 /** Instagram-style "taken? here are some free ones" suggestions - built from the requested
@@ -144,8 +131,9 @@ router.post('/signup', signupLimiter, async (req, res, next) => {
         throw err;
       }
     }
-    const token = signToken({ sub: user.id, role: user.role });
-    await linkGuestOrders(user.id, user.email);
+    const token = await issueSessionToken(user.id);
+    // The address hasn't been proven yet - email it a link instead of attaching guest orders now.
+    void offerGuestOrderLink(user);
     sendWelcomeEmail(user.email, user.name); // fire-and-forget - signup shouldn't fail if the email does
     return res.status(201).json({ user, token });
   } catch (err) {
@@ -170,7 +158,7 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-router.post('/login', loginLimiter, async (req, res, next) => {
+router.post('/login', loginLimiter, loginAccountLimiter, async (req, res, next) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -222,8 +210,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     }
 
     const { password_hash, ...user } = row;
-    const token = signToken({ sub: user.id, role: user.role });
-    await linkGuestOrders(user.id, user.email);
+    const token = await issueSessionToken(user.id);
     return res.json({ user, token });
   } catch (err) {
     return next(err);
@@ -269,8 +256,10 @@ router.post('/google', googleAuthLimiter, async (req, res, next) => {
       if (!user.isActive) {
         return res.status(403).json({ error: 'Unable to login, please contact KuISOKO for help.' });
       }
-      const token = signToken({ sub: user.id, role: user.role });
-      await linkGuestOrders(user.id, user.email);
+      const token = await issueSessionToken(user.id);
+      // Google vouches for `email`; the account's stored address may have changed since, so only
+      // link when they still agree.
+      if (user.email?.toLowerCase() === email) await linkGuestOrders(user.id, user.email).catch((err) => console.error('Could not link guest orders:', err));
       return res.json({ user, token });
     }
 
@@ -302,8 +291,8 @@ router.post('/google', googleAuthLimiter, async (req, res, next) => {
         throw err;
       }
     }
-    const token = signToken({ sub: user.id, role: user.role });
-    await linkGuestOrders(user.id, user.email);
+    const token = await issueSessionToken(user.id);
+    await linkGuestOrders(user.id, user.email).catch((err) => console.error('Could not link guest orders:', err)); // Google verified this email
     sendWelcomeEmail(user.email, user.name); // fire-and-forget, same as /signup
     return res.status(201).json({ user, token });
   } catch (err) {
@@ -321,7 +310,7 @@ const twoFactorVerifySchema = z.object({
 
 // POST /api/auth/2fa/verify - the second login step when 2FA is enabled: exchanges a pendingToken
 // (from /login) + the emailed code for a real session token, exactly like /login normally returns.
-router.post('/2fa/verify', twoFactorVerifyLimiter, async (req, res, next) => {
+router.post('/2fa/verify', twoFactorVerifyLimiter, twoFactorAccountLimiter, async (req, res, next) => {
   const parsed = twoFactorVerifySchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -357,8 +346,9 @@ router.post('/2fa/verify', twoFactorVerifyLimiter, async (req, res, next) => {
       const userResult = await client.query(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [userId]);
       return userResult.rows[0];
     });
-    const token = signToken({ sub: user.id, role: user.role });
-    await linkGuestOrders(user.id, user.email);
+    const token = await issueSessionToken(user.id);
+    // The code just entered was emailed to this account's address, so the inbox is proven.
+    await linkGuestOrders(user.id, user.email).catch((err) => console.error('Could not link guest orders:', err));
     return res.json({ user, token });
   } catch (err) {
     if (err instanceof HttpError) {
@@ -467,7 +457,7 @@ router.post('/2fa/disable', authenticate, async (req, res, next) => {
     // A Google-only account (see POST /google below) has no password_hash to check against -
     // bcrypt.compare would throw on null rather than just failing the check.
     if (!row || !row.password_hash || !(await bcrypt.compare(parsed.data.password, row.password_hash))) {
-      return res.status(401).json({ error: 'Incorrect password.' });
+      return res.status(403).json({ error: 'Incorrect password.' });
     }
     const userResult = await pool.query(
       `UPDATE users SET two_factor_enabled = false WHERE id = $1 RETURNING ${USER_COLUMNS}`,

@@ -8,6 +8,8 @@ export class ApiError extends Error {
   }
 }
 
+export const SESSION_EXPIRED_EVENT = 'kuisoko:session-expired';
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   // Skip forcing JSON content-type for FormData bodies (file uploads) - the browser
   // needs to set its own multipart boundary.
@@ -27,6 +29,13 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, token
     // "try again later".
     const retryAfterHeader = response.headers.get('Retry-After');
     const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : undefined;
+    // A signed-in request rejected as unauthenticated means the session itself has ended
+    // (password changed elsewhere, account deactivated, token expired). AppContext listens for
+    // this and signs the browser out, instead of leaving a stale "logged in" UI that fails
+    // every request.
+    if (response.status === 401 && token) {
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    }
     throw new ApiError(response.status, data?.error ?? 'Something went wrong.', data, retryAfterSeconds);
   }
   return data as T;

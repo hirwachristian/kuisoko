@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { verifyToken } from '../lib/auth.js';
+import { verifyToken, passwordFingerprint } from '../lib/auth.js';
 import { pool } from '../db.js';
 
 declare global {
@@ -30,29 +30,51 @@ function markAdminActive(userId: string): void {
   ).catch((err) => console.error('Could not update admin presence:', err));
 }
 
-/** Requires a valid token; rejects the request otherwise. */
-export const authenticate: RequestHandler = (req, res, next) => {
+/** Checks a token against the account as it is right now: the account must still exist and be
+ * active, and the password must not have changed since the token was issued. The role always
+ * comes from the database, never the token, so a demoted admin loses admin access immediately.
+ * Returns null when the session should no longer be accepted. */
+async function resolveSession(token: string): Promise<Express.Request['authUser'] | null> {
+  let payload;
+  try {
+    payload = verifyToken(token);
+  } catch {
+    return null;
+  }
+  // Tokens from before fingerprints existed carry no `pv` - they can't be revoked, so they're
+  // not accepted any more (a one-time sign-in again for everyone).
+  if (!payload.pv) return null;
+  const result = await pool.query(`SELECT role, is_active AS "isActive", password_hash FROM users WHERE id = $1`, [payload.sub]);
+  const row = result.rows[0];
+  if (!row || row.isActive === false) return null;
+  if (passwordFingerprint(row.password_hash) !== payload.pv) return null;
+  return { id: payload.sub, role: row.role };
+}
+
+/** Requires a valid, still-current session; rejects the request otherwise. */
+export const authenticate: RequestHandler = async (req, res, next) => {
   const token = extractToken(req.headers.authorization);
   if (!token) return res.status(401).json({ error: 'Authentication required.' });
   try {
-    const payload = verifyToken(token);
-    req.authUser = { id: payload.sub, role: payload.role };
-    if (payload.role === 'admin') markAdminActive(payload.sub);
+    const session = await resolveSession(token);
+    if (!session) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
+    req.authUser = session;
+    if (session.role === 'admin') markAdminActive(session.id);
     next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid or expired token.' });
+  } catch (err) {
+    next(err);
   }
 };
 
-/** Attaches the user if a valid token is present, but never rejects (for guest-allowed routes). */
-export const optionalAuthenticate: RequestHandler = (req, _res, next) => {
+/** Attaches the user if a valid session is present, but never rejects (for guest-allowed routes). */
+export const optionalAuthenticate: RequestHandler = async (req, _res, next) => {
   const token = extractToken(req.headers.authorization);
   if (token) {
     try {
-      const payload = verifyToken(token);
-      req.authUser = { id: payload.sub, role: payload.role };
-    } catch {
-      // ignore invalid token, proceed as guest
+      const session = await resolveSession(token);
+      if (session) req.authUser = session;
+    } catch (err) {
+      return next(err);
     }
   }
   next();

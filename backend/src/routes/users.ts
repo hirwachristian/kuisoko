@@ -2,14 +2,17 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { isOwnUploadUrl } from '../lib/uploads.js';
 import { pool, withTransaction } from '../db.js';
 import { authenticate, requireAdmin } from '../middleware/auth.js';
-import { emailChangeLimiter } from '../middleware/rateLimit.js';
+import { emailChangeLimiter, guestOrderLinkLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../lib/httpError.js';
 import { assertEmailAccountCapacity, MAX_ACCOUNTS_PER_EMAIL } from '../lib/accountLimits.js';
 import { getAppUrl } from '../lib/appUrl.js';
 import { generateUserId, isUserIdCollision } from '../lib/userId.js';
 import { sendEmailChangeVerification } from '../lib/brevo.js';
+import { issueSessionToken, verifyGuestOrderLinkToken } from '../lib/auth.js';
+import { linkGuestOrders, offerGuestOrderLink } from '../lib/guestOrders.js';
 
 const router = Router();
 
@@ -89,7 +92,7 @@ const updateSelfSchema = z.object({
   username: usernameSchema.optional(),
   phoneNumber: z.string().trim().optional(),
   address: z.string().trim().optional(),
-  profileImage: z.string().nullable().optional(), // string to set, null to remove, omitted to leave unchanged
+  profileImage: z.string().refine(isOwnUploadUrl, 'Profile photos must be uploaded through KuISOKO.').nullable().optional(), // string to set, null to remove, omitted to leave unchanged
   password: z.string().min(8).optional(),
   currentPassword: z.string().optional(),
 });
@@ -104,6 +107,9 @@ router.patch('/me', authenticate, async (req, res, next) => {
   }
   const { name, username, phoneNumber, address, profileImage, password, currentPassword } = parsed.data;
   const profileImageProvided = 'profileImage' in parsed.data;
+  if (profileImage && !isOwnUploadUrl(profileImage, req.get('host'))) {
+    return res.status(400).json({ error: 'Profile photos must be uploaded through KuISOKO.' });
+  }
 
   try {
     if (password) {
@@ -129,6 +135,11 @@ router.patch('/me', authenticate, async (req, res, next) => {
        RETURNING ${USER_COLUMNS}`,
       [name ?? null, username ?? null, phoneNumber ?? null, address ?? null, profileImageProvided, profileImage ?? null, passwordHash, req.authUser!.id]
     );
+    // A new password signs out every other session (their password fingerprint no longer
+    // matches); hand this device a fresh token so the person who made the change stays signed in.
+    if (password) {
+      return res.json({ user: result.rows[0], token: await issueSessionToken(req.authUser!.id) });
+    }
     return res.json({ user: result.rows[0] });
   } catch (err) {
     if (err && typeof err === 'object' && 'code' in err && err.code === '23505') {
@@ -227,6 +238,50 @@ const confirmEmailChangeSchema = z.object({
   token: z.string().min(1, 'Verification token is required'),
 });
 
+// POST /api/users/me/guest-orders/link-request - emails the account's own address a link that
+// attaches past guest checkouts made with it. Linking never happens on the strength of a matching
+// email alone: signup doesn't verify addresses, so that would let anyone read someone else's orders.
+router.post('/me/guest-orders/link-request', authenticate, guestOrderLinkLimiter, async (req, res, next) => {
+  try {
+    const result = await pool.query(`SELECT id, email, name FROM users WHERE id = $1`, [req.authUser!.id]);
+    const user = result.rows[0];
+    if (!user?.email) return res.status(404).json({ error: 'User not found.' });
+    // Same response whether or not anything was found, so this can't be used to probe which
+    // addresses have checked out as guests.
+    await offerGuestOrderLink(user);
+    return res.json({ message: `If there are guest orders for ${user.email}, we've sent a link there to add them to your account.` });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+const linkGuestOrdersSchema = z.object({ token: z.string().min(1) });
+
+// POST /api/users/guest-orders/link - public, like email-change/confirm: the emailed link may be
+// opened on another device. The token names the account and the address it was sent to; it only
+// works while that is still the account's email.
+router.post('/guest-orders/link', async (req, res, next) => {
+  const parsed = linkGuestOrdersSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  let claim;
+  try {
+    claim = verifyGuestOrderLinkToken(parsed.data.token);
+  } catch {
+    return res.status(400).json({ error: 'This link is invalid or has expired.' });
+  }
+  try {
+    const result = await pool.query(`SELECT email, is_active AS "isActive" FROM users WHERE id = $1`, [claim.userId]);
+    const user = result.rows[0];
+    if (!user || user.isActive === false || user.email?.toLowerCase() !== claim.email) {
+      return res.status(400).json({ error: 'This link is invalid or has expired.' });
+    }
+    const linked = await linkGuestOrders(claim.userId, claim.email);
+    return res.json({ linked });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // POST /api/users/email-change/confirm - public: consumes a single-use token to apply a
 // previously-requested email change. Not authenticated on purpose (mirrors /auth/reset-password)
 // - the confirmation link may well be opened from a different device/session than the one that
@@ -254,6 +309,8 @@ router.post('/email-change/confirm', async (req, res, next) => {
       await assertEmailAccountCapacity(client, tokenRow.newEmail);
       await client.query(`UPDATE users SET email = $1 WHERE id = $2`, [tokenRow.newEmail, tokenRow.userId]);
       await client.query(`UPDATE email_change_tokens SET used_at = now() WHERE id = $1`, [tokenRow.id]);
+      // Clicking this link proved the new inbox belongs to the account holder.
+      await linkGuestOrders(tokenRow.userId, tokenRow.newEmail, client);
       // Invalidate any other outstanding email-change links for this account.
       await client.query(
         `UPDATE email_change_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,

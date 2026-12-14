@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { isOwnUploadUrl } from '../lib/uploads.js';
 import { pool } from '../db.js';
 import { authenticate, requireAdmin } from '../middleware/auth.js';
 import { sendPushToUser } from '../lib/pushNotifications.js';
@@ -17,7 +18,7 @@ const MESSAGE_COLUMNS = `
 // A message needs text, an attachment, or both - never neither.
 const sendSchema = z.object({
   body: z.string().trim().max(2000, 'Message is too long').optional(),
-  attachmentUrl: z.string().trim().min(1).optional(),
+  attachmentUrl: z.string().trim().min(1).refine(isOwnUploadUrl, 'Attachments must be uploaded through KuISOKO.').optional(),
   attachmentType: z.string().trim().min(1).optional(),
   attachmentName: z.string().trim().min(1).optional(),
 }).refine((data) => (data.body && data.body.length > 0) || data.attachmentUrl, {
@@ -74,6 +75,9 @@ router.post('/messages', async (req, res, next) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
+  }
+  if (parsed.data.attachmentUrl && !isOwnUploadUrl(parsed.data.attachmentUrl, req.get('host'))) {
+    return res.status(400).json({ error: 'Attachments must be uploaded through KuISOKO.' });
   }
   try {
     const userId = req.authUser!.id;
@@ -151,6 +155,9 @@ router.post('/messages/:userId', requireAdmin, async (req, res, next) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
+  }
+  if (parsed.data.attachmentUrl && !isOwnUploadUrl(parsed.data.attachmentUrl, req.get('host'))) {
+    return res.status(400).json({ error: 'Attachments must be uploaded through KuISOKO.' });
   }
   try {
     const result = await pool.query(

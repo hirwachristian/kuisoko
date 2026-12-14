@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { UPLOADS_DIR, ensureUploadsDir, deleteUploadedFile } from '../lib/uploads.js';
 import { authenticate } from '../middleware/auth.js';
+import { uploadLimiter } from '../middleware/rateLimit.js';
 
 await ensureUploadsDir();
 
@@ -114,7 +115,7 @@ async function processUpload(
 const router = Router();
 
 // POST /api/uploads - authenticated: process (images) or store (videos) a file, get back its public URL
-router.post('/', authenticate, (req, res, next) => {
+router.post('/', authenticate, uploadLimiter, (req, res, next) => {
   upload.single('file')(req, res, async (err) => {
     if (err) {
       if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {

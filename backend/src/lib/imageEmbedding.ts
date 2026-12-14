@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { pipeline, RawImage, type ImageFeatureExtractionPipeline } from '@xenova/transformers';
 
 /**
@@ -29,7 +30,18 @@ function getExtractor(): Promise<ImageFeatureExtractionPipeline> {
 /** Computes a normalized (unit-length) 512-dim embedding for an image buffer. */
 export async function computeImageEmbedding(buffer: Buffer): Promise<number[]> {
   const extractor = await getExtractor();
-  const image = await RawImage.fromBlob(new Blob([buffer]));
+  // Decode with our own, up-to-date sharp - never RawImage.fromBlob, which hands the raw upload to
+  // the older sharp bundled inside @xenova/transformers (its image decoders have known
+  // vulnerabilities and the package can't be upgraded without breaking). That copy then only ever
+  // sees plain RGB pixels. The image is also shrunk here (CLIP looks at 224x224 anyway) and
+  // capped in size so a crafted "decompression bomb" can't exhaust memory.
+  const { data: pixels, info } = await sharp(buffer, { limitInputPixels: 50_000_000 })
+    .rotate()
+    .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const image = new RawImage(new Uint8ClampedArray(pixels), info.width, info.height, info.channels as 3);
   // CLIP's vision tower doesn't expose the kind of 'pooler' layer this pipeline's `pool` option
   // expects (passing it throws), but the default call already returns one pooled [1, 512] vector
   // per image - verified empirically - so no options are needed here.

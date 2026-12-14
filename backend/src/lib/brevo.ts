@@ -244,4 +244,18 @@ export function sendCheckoutVerificationEmail(to: string, name: string, code: st
   });
 }
 
+export function sendGuestOrdersLinkEmail(to: string, name: string, linkUrl: string): Promise<boolean> {
+  return sendEmail({
+    to,
+    toName: name,
+    subject: 'Add your earlier KuISOKO orders to your account',
+    htmlContent: `
+      <p>Hi ${escapeHtml(name)},</p>
+      <p>We found orders placed as a guest with this email address. To add them to your KuISOKO account, open the link below:</p>
+      <p><a href="${linkUrl}">${linkUrl}</a></p>
+      <p>This link expires in 24 hours. If you didn't create a KuISOKO account, you can safely ignore this email - nobody will see those orders.</p>
+    `,
+  });
+}
+
 export { isConfigured as isBrevoConfigured };

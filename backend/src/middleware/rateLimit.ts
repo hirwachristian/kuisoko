@@ -1,4 +1,5 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 
 /** Login: only failed attempts count (skipSuccessfulRequests) - protects against brute-forcing
  * a password without penalizing a legitimate user who logs in repeatedly across devices. */
@@ -237,4 +238,78 @@ export const orderCreateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many orders placed. Please try again in a few minutes.' },
+});
+
+/** "Find my guest orders" emails: keyed by account so one user can't use it to flood their own
+ * inbox from many IPs, and by IP otherwise. */
+export const guestOrderLinkLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.authUser ? `user:${req.authUser.id}` : ipKeyGenerator(req.ip ?? '')),
+  message: { error: 'Too many requests. Please check your inbox or try again later.' },
+});
+
+// --- Per-account limits -------------------------------------------------------------------
+// The limiters above count per IP, which a botnet or a pool of proxies gets around: each new
+// address starts with a fresh allowance against the same account. These count per target
+// account/email instead and sit alongside the IP limits, so guessing one person's password or
+// code stays slow however many addresses it comes from. Only failures count, and the caps are
+// loose enough that a stranger can't easily lock the real owner out.
+
+function bodyField(req: { body?: unknown }, field: string): string {
+  const value = (req.body as Record<string, unknown> | undefined)?.[field];
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+/** Failed logins per identifier (email or username). */
+export const loginAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `login:${bodyField(req, 'identifier')}`,
+  message: { error: 'Too many failed attempts for this account. Please try again in 15 minutes or reset your password.' },
+});
+
+/** Failed 2FA codes per account, read from the pending-login token. This only decodes the token
+ * for the key; the route still verifies its signature. */
+export const twoFactorAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => {
+    const decoded = jwt.decode(bodyField(req, 'pendingToken') ? (req.body as { pendingToken: string }).pendingToken : '');
+    const sub = decoded && typeof decoded === 'object' && decoded.sub ? decoded.sub : 'invalid';
+    return `2fa:${sub}`;
+  },
+  message: { error: 'Too many attempts. Please try again in a few minutes.' },
+});
+
+/** Failed checkout-code checks per email: the code is 4 digits, so this is what keeps it from
+ * being guessed by spreading attempts across many IPs. */
+export const checkoutVerificationEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `checkout:${bodyField(req, 'email')}`,
+  message: { error: 'Too many attempts for this email. Please request a new code in a few minutes.' },
+});
+
+/** Uploads per signed-in user (uploads are authenticated): stops one account filling storage. */
+export const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Admins upload product photos in bulk, so they're exempt.
+  skip: (req) => req.authUser?.role === 'admin',
+  keyGenerator: (req) => (req.authUser ? `upload:${req.authUser.id}` : ipKeyGenerator(req.ip ?? '')),
+  message: { error: 'Too many uploads. Please try again later.' },
 });

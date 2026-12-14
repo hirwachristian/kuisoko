@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { isHttpUrl } from '../lib/uploads.js';
 import type { PoolClient } from 'pg';
 import { pool, withTransaction } from '../db.js';
 import { authenticate, optionalAuthenticate, requireAdmin, requireCustomer } from '../middleware/auth.js';
-import { checkoutVerificationCodeLimiter, checkoutVerificationVerifyLimiter, orderCreateLimiter } from '../middleware/rateLimit.js';
+import { checkoutVerificationCodeLimiter, checkoutVerificationVerifyLimiter, checkoutVerificationEmailLimiter, orderCreateLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../lib/httpError.js';
 import { calculateShippingFee } from '../lib/shipping.js';
 import { validateCoupon } from '../lib/coupons.js';
@@ -60,7 +61,7 @@ const checkoutVerificationVerifySchema = z.object({
 
 // POST /api/orders/verification/verify - returns a short-lived token proving control of this
 // email, required by POST / below to place any order at all.
-router.post('/verification/verify', checkoutVerificationVerifyLimiter, async (req, res, next) => {
+router.post('/verification/verify', checkoutVerificationVerifyLimiter, checkoutVerificationEmailLimiter, async (req, res, next) => {
   const parsed = checkoutVerificationVerifySchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -318,10 +319,13 @@ export const deliveryAddressSchema = z.object({
   additionalInfo: z.string().trim().optional(),
 });
 
+// Every line must name a real product: the server looks up its price, name and stock and never
+// trusts what the client sends for those. (A line without a productId used to keep the client's
+// own price, which let anyone set what they pay.)
 const orderItemSchema = z.object({
-  productId: z.string().optional(),
+  productId: z.string().min(1, 'Each item must reference a product.'),
   name: z.string().trim().min(1),
-  image: z.string().optional(),
+  image: z.string().refine(isHttpUrl, 'Invalid item image.').optional(),
   price: z.number().nonnegative(),
   quantity: z.number().int().positive(),
   selectedColor: z.string().optional(),
@@ -442,7 +446,7 @@ export async function insertOrder(
       const effectivePrice = Math.round(Number(price) * (1 - Number(discount ?? 0) / 100) * 100) / 100;
       resolvedItems.push({ ...item, price: effectivePrice, name });
     } else {
-      resolvedItems.push({ ...item, name: item.name });
+      throw new HttpError(400, 'Each item must reference a product.');
     }
   }
 

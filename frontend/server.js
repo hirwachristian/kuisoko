@@ -166,7 +166,7 @@ app.get('/product/:id', async (req, res) => {
     html = html.replace(/\s*<meta property="og:image:height" content="[^"]*">\n/, '\n');
     html = html.replace(
       '</head>',
-      `  <link rel="canonical" href="${escapeHtml(url)}">\n  <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>\n</head>`
+      `  <link rel="canonical" href="${escapeHtml(url)}">\n  <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>\n</head>`
     );
 
     res.set('Cache-Control', 'no-cache');

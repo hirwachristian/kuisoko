@@ -95,7 +95,7 @@ const IconTile: React.FC<{ icon: React.ElementType; active?: boolean; big?: bool
 type SidebarTip = { label: string; count?: number; top: number; left: number } | null;
 
 const UserDashboard: React.FC = () => {
-  const { user, products, getFormattedPrice, logout, orders: userOrders, wishlist, toggleWishlist, theme, toggleTheme, updateCurrentUser, token, showToast, addToCart, requestReturn, acknowledgeReturnResult, start2FASetup, confirm2FASetup, disable2FA, t, tCategory } = useAppContext();
+  const { user, products, getFormattedPrice, logout, orders: userOrders, wishlist, toggleWishlist, theme, toggleTheme, updateCurrentUser, adoptSessionToken, token, showToast, addToCart, requestReturn, acknowledgeReturnResult, start2FASetup, confirm2FASetup, disable2FA, t, tCategory } = useAppContext();
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
@@ -304,10 +304,13 @@ const UserDashboard: React.FC = () => {
     }
     setIsSavingPassword(true);
     try {
-      await apiFetch('/users/me', {
+      const result = await apiFetch<{ token?: string }>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify({ currentPassword, password: newPassword }),
       }, token);
+      // Changing the password ends every session, this one included - keep this browser signed
+      // in with the fresh token the server issued for it.
+      if (result?.token) adoptSessionToken(result.token);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
@@ -316,6 +319,21 @@ const UserDashboard: React.FC = () => {
       setPasswordError(err instanceof ApiError ? err.message : t('dashboard_change_password_error'));
     } finally {
       setIsSavingPassword(false);
+    }
+  };
+
+  // Guest checkouts made with this account's email are only attached after the person proves they
+  // own the inbox: the server emails them a link (see /link-guest-orders).
+  const [guestLinkState, setGuestLinkState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const handleRequestGuestOrderLink = async () => {
+    setGuestLinkState('sending');
+    try {
+      await apiFetch('/users/me/guest-orders/link-request', { method: 'POST' }, token);
+      setGuestLinkState('sent');
+      showToast(t('dashboard_guest_orders_toast'), 'success');
+    } catch (err) {
+      setGuestLinkState('idle');
+      showToast(err instanceof ApiError ? err.message : t('auth_something_wrong_retry'), 'error');
     }
   };
 
@@ -1270,6 +1288,17 @@ const UserDashboard: React.FC = () => {
                             <p className="text-slate-500 dark:text-slate-400">{t('dashboard_no_orders')}</p>
                           </div>
                         )}
+                        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-slate-500 dark:text-slate-400">
+                          <span>{t('dashboard_guest_orders_prompt')}</span>
+                          <button
+                            type="button"
+                            onClick={handleRequestGuestOrderLink}
+                            disabled={guestLinkState === 'sending' || guestLinkState === 'sent'}
+                            className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-60 disabled:no-underline"
+                          >
+                            {guestLinkState === 'sent' ? t('dashboard_guest_orders_sent') : t('dashboard_guest_orders_button')}
+                          </button>
+                        </div>
                       </>
                     );
                   })()}

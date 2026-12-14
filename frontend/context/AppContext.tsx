@@ -1,7 +1,7 @@
 
 import React, { createContext, useContext, useState, ReactNode, PropsWithChildren, useEffect, useRef, useMemo } from 'react';
 import { Product, CartItem, User as UserType, Category, Order, FooterLink, ReviewNotification, SubscriberNotification, Enquiry, ReturnRequestNotification } from '../types';
-import { apiFetch, ApiError } from '../api';
+import { apiFetch, ApiError, SESSION_EXPIRED_EVENT } from '../api';
 import {
   CategorySection,
   INITIAL_FOOTER_SETTINGS,
@@ -44,6 +44,8 @@ interface AppContextType {
   signup: (fullName: string, username: string, email: string, phoneNumber: string, password: string) => Promise<boolean>;
   loginWithGoogle: (credential: string) => Promise<boolean>;
   logout: () => void;
+  /** Swaps in a fresh session token (e.g. the one returned after changing your password). */
+  adoptSessionToken: (token: string) => void;
   // Set by login() when the account has 2FA enabled - a correct password alone doesn't sign
   // anyone in at that point, this is what the sign-in page uses to show the "enter your code"
   // step instead. Cleared once verifyTwoFactorCode succeeds or cancelTwoFactorLogin is called.
@@ -1117,6 +1119,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('You have been logged out.', 'info');
   };
 
+  const adoptSessionToken = (newToken: string) => setToken(newToken);
+
+  // The server ended this session (see SESSION_EXPIRED_EVENT in api.ts): clear it locally so the
+  // UI stops acting signed in. Unlike logout() this leaves Google's remembered account alone - the
+  // person didn't choose to sign out.
+  useEffect(() => {
+    if (!token) return;
+    const onExpired = () => {
+      setUser(null);
+      setToken(null);
+      showToast(t('session_expired'), 'info');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
   const addToCart = (product: Product & { selectedColor?: string; selectedSize?: string; selectedImage?: string }, quantity: number = 1) => {
     // Rider/admin accounts aren't customers - block here (not just server-side) so the UI never
     // shows a false "added to cart" toast for an action the backend will silently reject.
@@ -1637,7 +1656,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   return (
     <AppContext.Provider value={{
-      cart, addToCart, removeFromCart, updateQuantity, clearCart, user, token, login, signup, loginWithGoogle, logout,
+      cart, addToCart, removeFromCart, updateQuantity, clearCart, user, token, login, signup, loginWithGoogle, logout, adoptSessionToken,
       twoFactorPending, verifyTwoFactorCode, resendTwoFactorCode, cancelTwoFactorLogin,
       start2FASetup, confirm2FASetup, disable2FA,
       categories, categoryHierarchy, categoryTranslations: dbCategoryTranslations,

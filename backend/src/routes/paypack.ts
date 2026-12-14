@@ -24,7 +24,13 @@ const requestSchema = z.object({
 
 async function settleTransaction(txId: string, orderId: string, status: 'SUCCESSFUL' | 'FAILED') {
   await withTransaction(async (client) => {
-    await client.query(`UPDATE paypack_transactions SET status = $1 WHERE id = $2`, [status, txId]);
+    // First settle wins (see settleTopup in wallet.ts): a webhook and a poll can race, and a late
+    // FAILED must never overwrite an order that's already been marked paid.
+    const claimed = await client.query(
+      `UPDATE paypack_transactions SET status = $1 WHERE id = $2 AND status = 'PENDING' RETURNING id`,
+      [status, txId]
+    );
+    if (claimed.rowCount === 0) return;
     if (status === 'SUCCESSFUL') {
       const paid = await client.query(
         `UPDATE orders SET payment_status = 'paid', payment_method = 'Paypack' WHERE id = $1 RETURNING status`,

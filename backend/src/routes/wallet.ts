@@ -141,7 +141,14 @@ router.post('/topup/paypack', walletTopupLimiter, authenticate, async (req, res,
 
 async function settleTopup(topupId: string, userId: string, amount: number, status: 'SUCCESSFUL' | 'FAILED', reason?: string) {
   await withTransaction(async (client) => {
-    await client.query(`UPDATE wallet_topups SET status = $1, reason = $2 WHERE id = $3`, [status, reason ?? null, topupId]);
+    // Only the first caller to move the row out of PENDING gets to act on it. A status poll and the
+    // provider's webhook (or two overlapping polls) can arrive together; without this check both
+    // would read PENDING and both would credit the wallet.
+    const claimed = await client.query(
+      `UPDATE wallet_topups SET status = $1, reason = $2 WHERE id = $3 AND status = 'PENDING' RETURNING id`,
+      [status, reason ?? null, topupId]
+    );
+    if (claimed.rowCount === 0) return;
     if (status === 'SUCCESSFUL') {
       await adjustBalance(client, userId, amount, { type: 'topup', reference: topupId, description: 'Wallet top-up' });
     }

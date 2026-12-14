@@ -44,6 +44,7 @@ const AdminLayout = lazy(() => import('./AdminLayout'));
 const ForgotPassword = lazy(() => import('../pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('../pages/ResetPassword'));
 const ConfirmEmailChange = lazy(() => import('../pages/ConfirmEmailChange'));
+const LinkGuestOrders = lazy(() => import('../pages/LinkGuestOrders'));
 const Unsubscribe = lazy(() => import('../pages/Unsubscribe'));
 const RiderDashboard = lazy(() => import('../pages/RiderDashboard'));
 const GroupOrderPage = lazy(() => import('../pages/GroupOrderPage'));
@@ -155,6 +156,7 @@ const MainLayout: React.FC = () => {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/confirm-email-change" element={<ConfirmEmailChange />} />
+            <Route path="/link-guest-orders" element={<LinkGuestOrders />} />
             <Route path="/maintenance" element={<Maintenance />} />
             <Route path="/unsubscribe" element={<Unsubscribe />} />
           </Routes>

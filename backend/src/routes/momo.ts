@@ -72,7 +72,12 @@ router.get('/status/:referenceId', optionalAuthenticate, async (req, res, next) 
     const { status, reason } = await getTransactionStatus(req.params.referenceId);
     if (status !== 'PENDING') {
       await withTransaction(async (client) => {
-        await client.query(`UPDATE momo_transactions SET status = $1, reason = $2 WHERE id = $3`, [status, reason ?? null, tx.id]);
+        // First settle wins: overlapping polls must not each mark the order (see settleTopup).
+        const claimed = await client.query(
+          `UPDATE momo_transactions SET status = $1, reason = $2 WHERE id = $3 AND status = 'PENDING' RETURNING id`,
+          [status, reason ?? null, tx.id]
+        );
+        if (claimed.rowCount === 0) return;
         if (status === 'SUCCESSFUL') {
           const paid = await client.query(
             `UPDATE orders SET payment_status = 'paid', payment_method = 'MTN Mobile Money' WHERE id = $1 RETURNING status`,
