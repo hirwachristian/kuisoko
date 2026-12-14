@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db.js';
 import { authenticate, requireRider } from '../middleware/auth.js';
-import { riderLocationLimiter } from '../middleware/rateLimit.js';
+import { riderLocationLimiter, riderReportLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../lib/httpError.js';
 import { distanceMeters } from '../lib/geo.js';
 import { sendDeliveryArrivingEmail } from '../lib/brevo.js';
@@ -94,10 +94,23 @@ router.get('/me/orders', authenticate, requireRider, async (req, res, next) => {
        FROM orders WHERE rider_id = $1 AND status = 'Shipped' ORDER BY order_date`,
       [req.authUser!.id]
     );
+    // What's in each parcel, so the rider can check they picked up the right one (no prices)
+    const ids = result.rows.map((row) => row.id);
+    const itemsResult = ids.length
+      ? await pool.query(
+          `SELECT order_id AS "orderId", product_name AS "name", image, quantity,
+                  selected_color AS "selectedColor", selected_size AS "selectedSize"
+           FROM order_items WHERE order_id = ANY($1) ORDER BY product_name`,
+          [ids]
+        )
+      : { rows: [] as { orderId: string }[] };
     const orders = await Promise.all(result.rows.map(async (row) => {
       const { deliveryLat, deliveryLng, deliveryGeocodedAt, deliveryCountry, ...rest } = row;
       const destination = await getOrGeocodeDeliveryLocation({ ...row, id: row.id });
-      return { ...rest, destination };
+      const items = itemsResult.rows
+        .filter((item) => item.orderId === row.id)
+        .map(({ orderId, ...item }) => item);
+      return { ...rest, destination, items };
     }));
     return res.json({ orders });
   } catch (err) {
@@ -182,6 +195,60 @@ router.post('/me/orders/:id/verify-delivery', authenticate, requireRider, async 
 });
 
 // GET /api/riders/me/history
+const REPORT_REASONS = {
+  customer_unreachable: 'Customer not answering',
+  wrong_address: 'Wrong or unclear address',
+  customer_refused: 'Customer refused the order',
+  package_issue: 'Problem with the package',
+  other: 'Other',
+} as const;
+
+const reportSchema = z.object({
+  reason: z.enum(Object.keys(REPORT_REASONS) as [keyof typeof REPORT_REASONS, ...(keyof typeof REPORT_REASONS)[]]),
+  note: z.string().trim().max(500).optional(),
+});
+
+// POST /api/riders/me/orders/:id/report
+// Lands in the admin Enquiries inbox, where admins already get an unread badge and can reply by email
+router.post('/me/orders/:id/report', authenticate, requireRider, riderReportLimiter, async (req, res, next) => {
+  const parsed = reportSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0].message });
+  }
+  try {
+    const orderResult = await pool.query(
+      `SELECT 'KS-' || o.order_number AS "orderNumber", o.customer_name AS "customerName",
+              o.delivery_phone_number AS "phone", o.delivery_street_address AS "street",
+              o.delivery_city_town AS "city", o.delivery_district AS "district",
+              u.name AS "riderName", u.email AS "riderEmail"
+       FROM orders o JOIN users u ON u.id = o.rider_id
+       WHERE o.id = $1 AND o.rider_id = $2 AND o.status = 'Shipped'`,
+      [req.params.id, req.authUser!.id]
+    );
+    const order = orderResult.rows[0];
+    if (!order) return res.status(404).json({ error: 'This delivery is not assigned to you.' });
+
+    const reason = REPORT_REASONS[parsed.data.reason];
+    const message = [
+      `Rider ${order.riderName} reported a problem with order ${order.orderNumber}.`,
+      '',
+      `Reason: ${reason}`,
+      parsed.data.note ? `Note: ${parsed.data.note}` : null,
+      '',
+      `Customer: ${order.customerName} (${order.phone})`,
+      `Address: ${[order.street, order.city, order.district].filter(Boolean).join(', ')}`,
+    ].filter((line) => line !== null).join('\n');
+
+    await pool.query(
+      `INSERT INTO enquiries (name, email, subject, message) VALUES ($1, $2, $3, $4)`,
+      [`Rider · ${order.riderName}`, order.riderEmail, `Delivery problem · ${order.orderNumber} · ${reason}`, message]
+    );
+    return res.status(201).json({ message: 'Reported. The KuISOKO team has been notified.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/me/history', authenticate, requireRider, async (req, res, next) => {
   try {
     const result = await pool.query(

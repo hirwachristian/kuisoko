@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bike, LogOut, MapPin, Phone, Package, LocateFixed, Navigation, KeyRound, CheckCircle2, History, Moon, Sun, Clock, ChevronRight, Info, Loader2 } from 'lucide-react';
+import { Bike, LogOut, MapPin, Phone, Package, LocateFixed, Navigation, KeyRound, CheckCircle2, History, Moon, Sun, Clock, ChevronRight, Info, Loader2, RefreshCw, BellRing, AlertTriangle, X } from 'lucide-react';
+import { playNotificationSound } from '../utils';
 import KuISOKOLogoSVG from '../components/KuISOKOLogoSVG';
 import { useAppContext } from '../context/AppContext';
 import { usePolling } from '../hooks/usePolling';
@@ -25,7 +26,31 @@ interface RiderOrder {
   deliveryAdditionalInfo: string | null;
   destination: MapPoint | null;
   acceptedAt: string | null;
+  items?: RiderOrderItem[];
 }
+
+interface RiderOrderItem {
+  name: string;
+  image: string | null;
+  quantity: number;
+  selectedColor: string | null;
+  selectedSize: string | null;
+}
+
+type ReportReason = 'customer_unreachable' | 'wrong_address' | 'customer_refused' | 'package_issue' | 'other';
+const REPORT_REASONS: ReportReason[] = ['customer_unreachable', 'wrong_address', 'customer_refused', 'package_issue', 'other'];
+
+// Straight-line distance in km between two points
+function distanceKm(a: MapPoint, b: MapPoint): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+
+// Roads aren't straight and Kigali traffic is slow: assume ~30% extra distance at ~22 km/h on a moto
+const estimateMinutes = (km: number) => Math.max(1, Math.round(((km * 1.3) / 22) * 60));
 
 interface RiderHistoryOrder {
   id: string;
@@ -58,13 +83,57 @@ const RiderDashboard: React.FC = () => {
   const watchIdRef = useRef<number | null>(null);
   const lastSentAtRef = useRef(0);
   const shownReassignmentIdsRef = useRef<Set<string>>(new Set());
+  const knownOrderIdsRef = useRef<Set<string> | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [newAlertCount, setNewAlertCount] = useState(0);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<ReportReason>('customer_unreachable');
+  const [reportNote, setReportNote] = useState('');
+  const [isReporting, setIsReporting] = useState(false);
+
+  // Sound + vibration when the admin assigns something new (not on the first load)
+  const announceNewOrders = (fetched: RiderOrder[]) => {
+    const known = knownOrderIdsRef.current;
+    knownOrderIdsRef.current = new Set(fetched.map((o) => o.id));
+    if (!known) return;
+    const fresh = fetched.filter((o) => !known.has(o.id)).length;
+    if (!fresh) return;
+    playNotificationSound();
+    navigator.vibrate?.([200, 100, 200]);
+    setNewAlertCount(fresh);
+  };
 
   const fetchOrders = () => {
     return apiFetch<{ orders: RiderOrder[] }>('/riders/me/orders', {}, token)
-      .then(({ orders: fetched }) => setOrders(fetched))
+      .then(({ orders: fetched }) => {
+        announceNewOrders(fetched);
+        setOrders(fetched);
+        setLastUpdated(Date.now());
+      })
       .catch((e) => console.error('Could not load assigned deliveries:', e))
       .finally(() => setIsLoading(false));
   };
+
+  const refreshNow = async () => {
+    setIsRefreshing(true);
+    await fetchOrders();
+    setIsRefreshing(false);
+  };
+
+  // Keeps "updated x min ago" honest
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // The new-delivery banner hides itself after a while
+  useEffect(() => {
+    if (!newAlertCount) return;
+    const id = window.setTimeout(() => setNewAlertCount(0), 10000);
+    return () => window.clearTimeout(id);
+  }, [newAlertCount]);
 
   useEffect(() => {
     if (!user || user.role !== 'rider') return;
@@ -211,6 +280,23 @@ const RiderDashboard: React.FC = () => {
     }
   };
 
+  const handleReport = async (orderId: string) => {
+    setIsReporting(true);
+    try {
+      await apiFetch(`/riders/me/orders/${orderId}/report`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reportReason, note: reportNote.trim() || undefined }),
+      }, token);
+      showToast(t('rider_report_sent'), 'success');
+      setReportOpen(false);
+      setReportNote('');
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : t('auth_something_wrong_retry'), 'error');
+    } finally {
+      setIsReporting(false);
+    }
+  };
+
   if (!user || user.role !== 'rider') {
     return (
       <div className="flex items-center justify-center min-h-screen bg-slate-50 text-slate-900 px-4 text-center">
@@ -223,7 +309,29 @@ const RiderDashboard: React.FC = () => {
   const currentOrder = orders.find((o) => o.acceptedAt) ?? null;
   const queuedOrders = orders.filter((o) => o.id !== currentOrder?.id);
   const firstName = user.name?.split(' ')[0] || user.name;
-  const deliveredCount = history ? (history.length >= 50 ? '50+' : String(history.length)) : '–';
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const today = startOfDay(new Date(now));
+  const dayMs = 86400000;
+  const deliveredToday = history ? history.filter((o) => o.deliveredAt && startOfDay(new Date(o.deliveredAt)) === today).length : null;
+  const historyGroups = (() => {
+    const groups: { label: string; orders: RiderHistoryOrder[] }[] = [
+      { label: t('rider_group_today'), orders: [] },
+      { label: t('rider_group_yesterday'), orders: [] },
+      { label: t('rider_group_week'), orders: [] },
+      { label: t('rider_group_earlier'), orders: [] },
+    ];
+    for (const order of history ?? []) {
+      const day = order.deliveredAt ? startOfDay(new Date(order.deliveredAt)) : 0;
+      const idx = day === today ? 0 : day === today - dayMs ? 1 : day > today - 7 * dayMs ? 2 : 3;
+      groups[idx].orders.push(order);
+    }
+    return groups.filter((g) => g.orders.length);
+  })();
+  const minutesAgo = lastUpdated ? Math.floor((now - lastUpdated) / 60000) : null;
+  const updatedLabel = minutesAgo === null ? '' : minutesAgo < 1 ? t('rider_updated_just_now') : t('rider_updated_minutes', { minutes: minutesAgo });
+  const itemCount = (o: RiderOrder) => (o.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
+  const itemsLabel = (o: RiderOrder) => t('rider_items_count', { count: itemCount(o) });
+  const variantLabel = (item: RiderOrderItem) => [item.selectedColor, item.selectedSize].filter(Boolean).join(' · ');
   const fullAddress = (o: { deliveryStreetAddress: string; deliveryCityTown: string; deliveryDistrict: string }) =>
     [o.deliveryStreetAddress, o.deliveryCityTown, o.deliveryDistrict].filter(Boolean).join(', ');
   const initials = (name: string) => name.split(' ').map((part) => part[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -238,11 +346,53 @@ const RiderDashboard: React.FC = () => {
   const stats = [
     { label: t('rider_stat_active'), value: String(orders.length), icon: Package },
     { label: t('rider_stat_queued'), value: String(currentOrder ? queuedOrders.length : 0), icon: Clock },
-    { label: t('rider_stat_delivered'), value: deliveredCount, icon: CheckCircle2 },
+    { label: t('rider_stat_today'), value: deliveredToday === null ? '–' : String(deliveredToday), icon: CheckCircle2 },
   ];
 
   const steps = [t('rider_step_accepted'), t('rider_step_on_the_way'), t('rider_step_delivered')];
   const stepIndex = isSharing ? 1 : 0;
+
+  const distance = currentOrder?.destination && riderPosition ? distanceKm(riderPosition, currentOrder.destination) : null;
+
+  const packageList = (o: RiderOrder, compact = false) =>
+    o.items && o.items.length > 0 ? (
+      compact ? (
+        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <div className="flex -space-x-2 shrink-0">
+            {o.items.slice(0, 3).map((item, i) => (
+              item.image
+                ? <img key={i} src={item.image} alt="" className="w-7 h-7 rounded-lg object-cover ring-2 ring-white dark:ring-slate-900 bg-slate-100" />
+                : <span key={i} className="w-7 h-7 rounded-lg ring-2 ring-white dark:ring-slate-900 bg-slate-100 dark:bg-slate-800 flex items-center justify-center"><Package size={13} className="text-slate-400" /></span>
+            ))}
+          </div>
+          <span className="min-w-0 truncate">
+            <span className="font-semibold">{itemsLabel(o)}</span>
+            <span className="text-slate-400 dark:text-slate-500"> · {o.items.map((item) => item.name).join(', ')}</span>
+          </span>
+        </div>
+      ) : (
+        <div className="rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 overflow-hidden">
+          <p className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950/60 text-xs font-bold text-slate-600 dark:text-slate-300">
+            <span className="flex items-center gap-1.5"><Package size={14} /> {t('rider_package')}</span>
+            <span className="text-slate-400 dark:text-slate-500">{itemsLabel(o)}</span>
+          </p>
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {o.items.map((item, i) => (
+              <li key={i} className="flex items-center gap-3 px-3.5 py-2.5">
+                {item.image
+                  ? <img src={item.image} alt="" className="w-10 h-10 rounded-lg object-cover bg-slate-100 shrink-0" />
+                  : <span className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0"><Package size={16} className="text-slate-400" /></span>}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold truncate">{item.name}</p>
+                  {variantLabel(item) && <p className="text-xs text-slate-500 dark:text-slate-400">{variantLabel(item)}</p>}
+                </div>
+                <span className="shrink-0 text-sm font-black text-slate-700 dark:text-slate-200">×{item.quantity}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    ) : null;
 
   const loadingSkeleton = (
     <div className="space-y-3">
@@ -327,6 +477,24 @@ const RiderDashboard: React.FC = () => {
           </div>
         </section>
 
+        {newAlertCount > 0 && (
+          <button
+            onClick={() => { setActiveTab('active'); setNewAlertCount(0); }}
+            className="w-full flex items-center gap-3 rounded-2xl bg-orange-500 text-white px-4 py-3 text-left shadow-lg shadow-orange-500/25 animate-[pulse_1.5s_ease-in-out_2]"
+          >
+            <span className="shrink-0 w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+              <BellRing size={18} />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-black">
+                {newAlertCount === 1 ? t('rider_new_delivery_alert') : t('rider_new_deliveries_alert', { count: newAlertCount })}
+              </span>
+              <span className="block text-xs text-orange-100">{t('rider_new_delivery_alert_sub')}</span>
+            </span>
+            <X size={16} className="shrink-0 text-orange-100" />
+          </button>
+        )}
+
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/70">
           {tabs.map(({ id, label, icon: Icon, count }) => (
             <button
@@ -348,6 +516,21 @@ const RiderDashboard: React.FC = () => {
           ))}
         </div>
 
+        {activeTab === 'active' && lastUpdated && (
+          <div className="flex items-center justify-between -mt-3 text-xs text-slate-400 dark:text-slate-500">
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {updatedLabel}
+            </span>
+            <button
+              onClick={refreshNow}
+              disabled={isRefreshing}
+              className="flex items-center gap-1.5 font-semibold text-slate-500 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400 disabled:opacity-60"
+            >
+              <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} /> {t('rider_refresh')}
+            </button>
+          </div>
+        )}
+
         {activeTab === 'history' ? (
           <section>
             {sectionTitle(t('rider_history_title'))}
@@ -362,28 +545,40 @@ const RiderDashboard: React.FC = () => {
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t('rider_history_empty_sub')}</p>
               </div>
             ) : (
-              <ul className={`${card} divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden`}>
-                {history.map((order) => (
-                  <li key={order.id} className="flex items-center gap-3 px-4 py-3.5">
-                    <span className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 flex items-center justify-center">
-                      <CheckCircle2 size={18} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="font-bold text-sm truncate">{order.customerName}</p>
-                        {order.deliveredAt && (
-                          <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
-                            {new Date(order.deliveredAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+              <div className="space-y-5">
+                {historyGroups.map((group) => (
+                  <div key={group.label}>
+                    <p className="flex items-center justify-between text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 px-1">
+                      <span>{group.label}</span>
+                      <span>{t('rider_group_count', { count: group.orders.length })}</span>
+                    </p>
+                    <ul className={`${card} divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden`}>
+                      {group.orders.map((order) => (
+                        <li key={order.id} className="flex items-center gap-3 px-4 py-3.5">
+                          <span className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 flex items-center justify-center">
+                            <CheckCircle2 size={18} />
                           </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        <span className="font-semibold text-slate-600 dark:text-slate-300">#{order.orderNumber}</span> · {fullAddress(order)}
-                      </p>
-                    </div>
-                  </li>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="font-bold text-sm truncate">{order.customerName}</p>
+                              {order.deliveredAt && (
+                                <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
+                                  {startOfDay(new Date(order.deliveredAt)) >= today - dayMs
+                                    ? new Date(order.deliveredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                    : new Date(order.deliveredAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                              <span className="font-semibold text-slate-600 dark:text-slate-300">#{order.orderNumber}</span> · {fullAddress(order)}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
           </section>
         ) : currentOrder ? (
@@ -450,6 +645,8 @@ const RiderDashboard: React.FC = () => {
                     </div>
                   </div>
 
+                  {packageList(currentOrder)}
+
                   <div className={`flex items-center gap-3 rounded-xl p-3.5 ring-1 transition-colors ${isSharing ? 'bg-emerald-50 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/30' : 'bg-white ring-slate-200 dark:bg-slate-900 dark:ring-slate-700'}`}>
                     <span className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${isSharing ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
                       <LocateFixed size={18} className={isSharing ? 'animate-pulse' : ''} />
@@ -469,6 +666,20 @@ const RiderDashboard: React.FC = () => {
                     </button>
                   </div>
                   {geoError && <p className="text-xs text-rose-600 dark:text-rose-400 -mt-2">{geoError}</p>}
+
+                  {distance !== null && (
+                    <div className="flex items-center gap-3 rounded-xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-4 py-3">
+                      <Navigation size={18} className="shrink-0 text-emerald-400 dark:text-emerald-600" />
+                      {distance < 0.15 ? (
+                        <p className="text-sm font-bold">{t('rider_arrived')}</p>
+                      ) : (
+                        <p className="text-sm">
+                          <span className="font-black text-base">{distance < 1 ? `${Math.round(distance * 1000)} m` : `${distance.toFixed(1)} km`}</span>
+                          <span className="opacity-70"> · {t('rider_eta_minutes', { minutes: estimateMinutes(distance) })}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {riderPosition ? (
                     <DeliveryMap
@@ -494,6 +705,13 @@ const RiderDashboard: React.FC = () => {
                       <Navigation size={16} /> {t('rider_open_in_maps')}
                     </a>
                   )}
+
+                  <button
+                    onClick={() => setReportOpen(true)}
+                    className="w-full flex items-center justify-center gap-1.5 text-xs font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors"
+                  >
+                    <AlertTriangle size={14} /> {t('rider_report_button')}
+                  </button>
                 </div>
 
                 <div className="p-5 bg-slate-50/80 dark:bg-slate-950/40 border-t border-slate-100 dark:border-slate-800">
@@ -537,7 +755,7 @@ const RiderDashboard: React.FC = () => {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold truncate">{order.customerName}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">#{order.orderNumber} · {order.deliveryDistrict}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">#{order.orderNumber} · {order.deliveryDistrict}{order.items?.length ? ` · ${itemsLabel(order)}` : ''}</p>
                       </div>
                       <ChevronRight size={16} className="text-slate-300 dark:text-slate-600" />
                     </li>
@@ -589,6 +807,9 @@ const RiderDashboard: React.FC = () => {
                         <Phone size={15} className="shrink-0" /> {order.deliveryPhoneNumber}
                       </a>
                     </div>
+                    {order.items && order.items.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">{packageList(order, true)}</div>
+                    )}
                     <button
                       onClick={() => handleAccept(order.id)}
                       disabled={acceptingId === order.id}
@@ -604,6 +825,61 @@ const RiderDashboard: React.FC = () => {
           </section>
         )}
       </main>
+
+      {reportOpen && currentOrder && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4" onClick={() => !isReporting && setReportOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rider-report-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="rider-report-title" className="text-lg font-black">{t('rider_report_title')}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t('rider_report_sub', { orderNumber: currentOrder.orderNumber })}</p>
+              </div>
+              <button onClick={() => setReportOpen(false)} aria-label={t('rider_report_cancel')} className="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {REPORT_REASONS.map((reason) => (
+                <label
+                  key={reason}
+                  className={`flex items-center gap-3 rounded-xl px-3.5 py-3 ring-1 cursor-pointer transition-colors ${
+                    reportReason === reason ? 'ring-2 ring-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'ring-slate-200 dark:ring-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  <input type="radio" name="report-reason" value={reason} checked={reportReason === reason} onChange={() => setReportReason(reason)} className="accent-emerald-600" />
+                  <span className="text-sm font-semibold">{t(`rider_report_reason_${reason}`)}</span>
+                </label>
+              ))}
+            </div>
+            <textarea
+              value={reportNote}
+              onChange={(e) => setReportNote(e.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder={t('rider_report_note_placeholder')}
+              className="mt-3 w-full px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 resize-none"
+            />
+            <div className="mt-4 flex gap-2">
+              <button onClick={() => setReportOpen(false)} disabled={isReporting} className="flex-1 py-3 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700">
+                {t('rider_report_cancel')}
+              </button>
+              <button
+                onClick={() => handleReport(currentOrder.id)}
+                disabled={isReporting}
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60"
+              >
+                {isReporting && <Loader2 size={16} className="animate-spin" />} {t('rider_report_send')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

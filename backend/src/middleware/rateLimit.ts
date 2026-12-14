@@ -272,3 +272,13 @@ export const uploadLimiter = rateLimit({
   keyGenerator: (req) => (req.authUser ? `upload:${req.authUser.id}` : ipKeyGenerator(req.ip ?? '')),
   message: { error: 'Too many uploads. Please try again later.' },
 });
+
+// Delivery problem reports from riders, per rider
+export const riderReportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.authUser ? `rider-report:${req.authUser.id}` : ipKeyGenerator(req.ip ?? '')),
+  message: { error: 'Too many reports. Please call the KuISOKO team instead.' },
+});
